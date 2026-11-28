@@ -32,4 +32,3 @@ TMessagesProj/jni/ffmpeg/build_android
 # Local temp environment
 temp/
 *.swp
-BLOCK_REVIEW.md
