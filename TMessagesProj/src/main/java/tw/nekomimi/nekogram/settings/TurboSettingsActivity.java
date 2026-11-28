@@ -3,32 +3,11 @@ package tw.nekomimi.nekogram.settings;
 import static org.telegram.messenger.LocaleController.getString;
 
 import android.annotation.SuppressLint;
-import android.animation.ValueAnimator;
 import android.content.Context;
-import androidx.core.graphics.ColorUtils;
-import android.os.Bundle;
-import android.graphics.Canvas;
-import android.graphics.Color;
-import android.graphics.Paint;
 import android.app.NotificationChannel;
 import android.app.NotificationManager;
-import android.graphics.drawable.Drawable;
-import android.graphics.drawable.GradientDrawable;
-import android.graphics.PorterDuff;
-import android.graphics.PorterDuffColorFilter;
-import android.graphics.Typeface;
-import android.text.TextPaint;
-import android.text.TextUtils;
-import android.util.TypedValue;
-import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
-import android.view.accessibility.AccessibilityNodeInfo;
-import android.widget.FrameLayout;
-import android.widget.HorizontalScrollView;
-import android.widget.ImageView;
-import android.widget.LinearLayout;
-import android.widget.TextView;
 
 import androidx.annotation.NonNull;
 import androidx.core.app.NotificationCompat;
@@ -43,7 +22,6 @@ import org.telegram.messenger.ApplicationLoader;
 import org.telegram.messenger.BuildVars;
 import org.telegram.messenger.FileLog;
 import org.telegram.messenger.LocaleController;
-import org.telegram.messenger.LiteMode;
 import org.telegram.messenger.NotificationCenter;
 import org.telegram.messenger.NotificationsController;
 import org.telegram.messenger.R;
@@ -53,28 +31,16 @@ import org.telegram.messenger.Utilities;
 import org.telegram.ui.ActionBar.AlertDialog;
 import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.Components.ChatActivityEnterView;
-import org.telegram.ui.Components.Easings;
-import org.telegram.ui.Components.SeekBarView;
-import org.telegram.ui.Components.CheckBoxSquare;
 import org.telegram.ui.Cells.AppIconsSelectorCell;
 import org.telegram.ui.Cells.ChatMessageCell;
 import org.telegram.ui.Cells.TextCell;
-import org.telegram.ui.Cells.TextCheckCell;
 import org.telegram.ui.Cells.TextSettingsCell;
 import org.telegram.ui.Components.Bulletin;
 import org.telegram.ui.Components.BulletinFactory;
-import org.telegram.ui.Components.LayoutHelper;
 import org.telegram.ui.Components.ItemOptions;
 import org.telegram.ui.Components.RecyclerListView;
 import org.telegram.ui.Components.UndoView;
 import org.telegram.ui.Components.BlurredRecyclerView;
-import org.telegram.ui.Components.blur3.BlurredBackgroundDrawableViewFactory;
-import org.telegram.ui.Components.blur3.drawable.BlurredBackgroundDrawable;
-import org.telegram.ui.Components.blur3.drawable.color.BlurredBackgroundColorProviderThemed;
-import org.telegram.utils.glass.source.GlassSource;
-import org.telegram.utils.glass.source.GlassSourceColor;
-import org.telegram.utils.glass.source.GlassSourceWrapped;
-import org.telegram.ui.Components.chat.WallpaperBitmapProvider;
 import org.telegram.ui.Components.ActionButtonStyle;
 import org.telegram.ui.LaunchActivity;
 import org.telegram.ui.LauncherIconController;
@@ -86,9 +52,7 @@ import java.util.Arrays;
 import java.util.List;
 
 import tw.nekomimi.nekogram.NekoConfig;
-import tw.nekomimi.nekogram.config.ConfigItem;
 import tw.nekomimi.nekogram.config.CellGroup;
-import tw.nekomimi.nekogram.helpers.HiddenChatsHelper;
 import tw.nekomimi.nekogram.config.cell.AbstractConfigCell;
 import tw.nekomimi.nekogram.config.cell.ConfigCellCustom;
 import tw.nekomimi.nekogram.config.cell.ConfigCellDivider;
@@ -98,6 +62,12 @@ import tw.nekomimi.nekogram.config.cell.ConfigCellTextCheck;
 import tw.nekomimi.nekogram.config.cell.ConfigCellTextCheckIcon;
 import tw.nekomimi.nekogram.config.cell.ConfigCellTextInput;
 import tw.nekomimi.nekogram.utils.ShareUtil;
+import tw.nekomimi.nekogram.settings.preview.BlurAndGlassCell;
+import tw.nekomimi.nekogram.settings.preview.InputBarPreviewCell;
+import tw.nekomimi.nekogram.settings.preview.NotificationMarksCell;
+import tw.nekomimi.nekogram.settings.preview.NotificationPreviewCell;
+import tw.nekomimi.nekogram.settings.preview.SaveDeletedCategoriesCell;
+import tw.nekomimi.nekogram.settings.preview.TextSizeSliderCell;
 import tw.nekomimi.nekogram.helpers.TypefaceHelper;
 import tw.nekomimi.nekogram.helpers.ChatsHelper;
 import xyz.nextalone.nagram.NaConfig;
@@ -654,490 +624,13 @@ public class TurboSettingsActivity extends BaseNekoXSettingsActivity implements 
         addRowsToMap(cellGroup);
     }
 
-    private class BlurAndGlassCell extends TextCheckCell {
+    
 
-        public BlurAndGlassCell(Context context) {
-            super(context);
-            setOnClickListener(v -> {
-                boolean enabled = LiteMode.isEnabled(LiteMode.FLAG_CHAT_BLUR) || LiteMode.isEnabled(LiteMode.FLAG_LIQUID_GLASS);
-                LiteMode.toggleFlag(LiteMode.FLAG_CHAT_BLUR, !enabled);
-                LiteMode.toggleFlag(LiteMode.FLAG_LIQUID_GLASS, !enabled);
-                setChecked(!enabled);
-            });
-        }
+    
 
-        @Override
-        protected void onAttachedToWindow() {
-            super.onAttachedToWindow();
-            boolean enabled = LiteMode.isEnabled(LiteMode.FLAG_CHAT_BLUR) || LiteMode.isEnabled(LiteMode.FLAG_LIQUID_GLASS);
-            setTextAndValueAndCheck(getString(R.string.BlurAndGlass), getString(R.string.BlurAndGlassAbout), enabled, false, cellGroup.needSetDivider(blurAndGlassRow));
-        }
-    }
+    
 
-    private class SaveDeletedCategoriesCell extends LinearLayout {
-
-        private static final int CATEGORY_COUNT = 5;
-        private static final int CHECKBOX_ZONE_DP = 44;
-        private static final int CHECKBOX_RIPPLE_RADIUS_DP = 16;
-        private static final int CHECKBOX_SIZE_DP = 18;
-        private static final int CATEGORY_ROW_START_DP = 35;
-        private static final int CATEGORY_NAME_INDENT_DP = 14;
-        private static final int CATEGORY_ROW_HEIGHT_DP = 50;
-
-        private final int[] categoryNameKeys = {
-                R.string.SaveDeletedCategoryPrivateChats,
-                R.string.SaveDeletedCategoryPublicChannels,
-                R.string.SaveDeletedCategoryPrivateChannels,
-                R.string.SaveDeletedCategoryPublicGroups,
-                R.string.SaveDeletedCategoryPrivateGroups
-        };
-        private final ConfigItem[] textConfigItems = {
-                NaConfig.INSTANCE.getSaveDeletedInPrivateChats(),
-                NaConfig.INSTANCE.getSaveDeletedInPublicChannels(),
-                NaConfig.INSTANCE.getSaveDeletedInPrivateChannels(),
-                NaConfig.INSTANCE.getSaveDeletedInPublicGroups(),
-                NaConfig.INSTANCE.getSaveDeletedInPrivateGroups()
-        };
-        private final ConfigItem[] mediaConfigItems = {
-                NaConfig.INSTANCE.getSaveMediaInPrivateChats(),
-                NaConfig.INSTANCE.getSaveMediaInPublicChannels(),
-                NaConfig.INSTANCE.getSaveMediaInPrivateChannels(),
-                NaConfig.INSTANCE.getSaveMediaInPublicGroups(),
-                NaConfig.INSTANCE.getSaveMediaInPrivateGroups()
-        };
-        private final View[] mediaZones = new View[CATEGORY_COUNT];
-        private final CheckBoxSquare[] textCheckBoxes = new CheckBoxSquare[CATEGORY_COUNT];
-        private final CheckBoxSquare[] mediaCheckBoxes = new CheckBoxSquare[CATEGORY_COUNT];
-
-        SaveDeletedCategoriesCell(Context context) {
-            super(context);
-            setOrientation(VERTICAL);
-            addView(buildCaptionsRow(context), LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
-            for (int index = 0; index < CATEGORY_COUNT; index++) {
-                addView(buildCategoryRow(context, index), LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, CATEGORY_ROW_HEIGHT_DP));
-            }
-        }
-
-        private LinearLayout buildCaptionsRow(Context context) {
-            LinearLayout captionsRow = new LinearLayout(context);
-            captionsRow.setClickable(true);
-            captionsRow.setOrientation(HORIZONTAL);
-            captionsRow.setPaddingRelative(AndroidUtilities.dp(21), AndroidUtilities.dp(6), AndroidUtilities.dp(21), 0);
-            View spacer = new View(context);
-            captionsRow.addView(spacer, LayoutHelper.createLinear(0, LayoutHelper.WRAP_CONTENT, 1f));
-            captionsRow.addView(buildCaptionText(context, R.string.SaveDeletedColumnText), LayoutHelper.createLinear(CHECKBOX_ZONE_DP, LayoutHelper.WRAP_CONTENT));
-            captionsRow.addView(buildCaptionText(context, R.string.SaveDeletedColumnMedia), LayoutHelper.createLinear(CHECKBOX_ZONE_DP, LayoutHelper.WRAP_CONTENT));
-            return captionsRow;
-        }
-
-        private TextView buildCaptionText(Context context, int stringKey) {
-            TextView caption = new TextView(context);
-            AndroidUtilities.applyCustomRegularFont(caption);
-            caption.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 12);
-            caption.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteGrayText3));
-            caption.setGravity(Gravity.CENTER);
-            caption.setSingleLine(true);
-            caption.setEllipsize(TextUtils.TruncateAt.END);
-            caption.setText(getString(stringKey));
-            return caption;
-        }
-
-        private LinearLayout buildCategoryRow(Context context, int index) {
-            LinearLayout categoryRow = new LinearLayout(context) {
-                @Override
-                protected void onDraw(Canvas canvas) {
-                    canvas.drawLine(LocaleController.isRTL ? 0 : AndroidUtilities.dp(CATEGORY_ROW_START_DP), getMeasuredHeight() - 1, getMeasuredWidth() - (LocaleController.isRTL ? AndroidUtilities.dp(CATEGORY_ROW_START_DP) : 0), getMeasuredHeight() - 1, Theme.dividerPaint);
-                }
-            };
-            categoryRow.setWillNotDraw(false);
-            categoryRow.setClickable(true);
-            categoryRow.setOrientation(HORIZONTAL);
-            categoryRow.setGravity(Gravity.CENTER_VERTICAL);
-            categoryRow.setPaddingRelative(AndroidUtilities.dp(21), 0, AndroidUtilities.dp(21), 0);
-            TextView name = new TextView(context);
-            AndroidUtilities.applyCustomRegularFont(name);
-            name.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 16);
-            name.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText));
-            name.setSingleLine(true);
-            name.setEllipsize(TextUtils.TruncateAt.END);
-            name.setText(getString(categoryNameKeys[index]));
-            LinearLayout.LayoutParams nameParams = LayoutHelper.createLinear(0, LayoutHelper.WRAP_CONTENT, 1f);
-            nameParams.setMarginStart(AndroidUtilities.dp(CATEGORY_NAME_INDENT_DP));
-            categoryRow.addView(name, nameParams);
-            View textZone = buildCheckBoxZone(context, index, true);
-            mediaZones[index] = buildCheckBoxZone(context, index, false);
-            categoryRow.addView(textZone, LayoutHelper.createLinear(CHECKBOX_ZONE_DP, LayoutHelper.MATCH_PARENT));
-            categoryRow.addView(mediaZones[index], LayoutHelper.createLinear(CHECKBOX_ZONE_DP, LayoutHelper.MATCH_PARENT));
-            return categoryRow;
-        }
-
-        private View buildCheckBoxZone(Context context, int index, boolean isTextColumn) {
-            FrameLayout zone = new FrameLayout(context);
-            zone.setBackground(Theme.createSelectorDrawable(Theme.getColor(Theme.key_listSelector), Theme.RIPPLE_MASK_CIRCLE_20DP, AndroidUtilities.dp(CHECKBOX_RIPPLE_RADIUS_DP)));
-            String columnLabel = getString(isTextColumn ? R.string.SaveDeletedColumnText : R.string.SaveDeletedColumnMedia);
-            zone.setContentDescription(columnLabel + ": " + getString(categoryNameKeys[index]));
-            zone.setFocusable(true);
-            CheckBoxSquare checkBox = new CheckBoxSquare(context, false, getResourceProvider());
-            checkBox.setDuplicateParentStateEnabled(false);
-            checkBox.setFocusable(false);
-            checkBox.setClickable(false);
-            zone.addView(checkBox, LayoutHelper.createFrame(CHECKBOX_SIZE_DP, CHECKBOX_SIZE_DP, Gravity.CENTER));
-            if (isTextColumn) {
-                textCheckBoxes[index] = checkBox;
-                zone.setOnClickListener(v -> {
-                    if (!v.isEnabled()) return;
-                    onTextZoneClicked(index);
-                });
-            } else {
-                mediaCheckBoxes[index] = checkBox;
-                zone.setOnClickListener(v -> {
-                    if (!v.isEnabled()) return;
-                    onMediaZoneClicked(index);
-                });
-            }
-            return zone;
-        }
-
-        private void onTextZoneClicked(int index) {
-            ConfigItem textConfigItem = textConfigItems[index];
-            ConfigItem mediaConfigItem = mediaConfigItems[index];
-            if (textConfigItem.Bool()) {
-                mediaConfigItem.setConfigBool(false);
-                textConfigItem.setConfigBool(false);
-            } else {
-                textConfigItem.setConfigBool(true);
-            }
-            bindStates();
-            cellGroup.runCallback(textConfigItem.getKey(), textConfigItem.Bool());
-        }
-
-        private void onMediaZoneClicked(int index) {
-            ConfigItem textConfigItem = textConfigItems[index];
-            ConfigItem mediaConfigItem = mediaConfigItems[index];
-            if (!textConfigItem.Bool()) {
-                textConfigItem.setConfigBool(true);
-                mediaConfigItem.setConfigBool(true);
-            } else {
-                mediaConfigItem.toggleConfigBool();
-            }
-            bindStates();
-            cellGroup.runCallback(mediaConfigItem.getKey(), mediaConfigItem.Bool());
-        }
-
-        public void bindStates() {
-            boolean isSaveEnabled = NaConfig.INSTANCE.getEnableSaveDeletedMessages().Bool();
-            boolean isMediaColumnEnabled = NaConfig.INSTANCE.getMessageSavingSaveMedia().Bool();
-            setAlpha(isSaveEnabled ? 1f : 0.5f);
-            for (int index = 0; index < CATEGORY_COUNT; index++) {
-                boolean isTextChecked = textConfigItems[index].Bool();
-                textCheckBoxes[index].setChecked(isTextChecked, false);
-                mediaCheckBoxes[index].setChecked(mediaConfigItems[index].Bool() && isTextChecked, false);
-                mediaZones[index].setEnabled(isSaveEnabled && isMediaColumnEnabled);
-                mediaZones[index].setAlpha(!isSaveEnabled || isMediaColumnEnabled ? 1f : 0.5f);
-            }
-        }
-    }
-
-    private abstract class TextSizeSliderCell extends FrameLayout {
-
-        private final SeekBarView sizeBar;
-        private final TextPaint digitPaint = new TextPaint(Paint.ANTI_ALIAS_FLAG);
-        private final int minSizeDp = ChatActivityEnterView.INPUT_BAR_TEXT_SIZE_MIN_DP;
-        private final int maxSizeDp = ChatActivityEnterView.INPUT_BAR_TEXT_SIZE_MAX_DP;
-
-        protected abstract int getCurrentSizeDp();
-
-        protected abstract void onSizeSelected(int sizeDp, boolean isStopped);
-
-        public TextSizeSliderCell(Context context) {
-            super(context);
-            setWillNotDraw(false);
-            digitPaint.setTextSize(AndroidUtilities.dp(16));
-            sizeBar = new SeekBarView(context);
-            sizeBar.setReportChanges(true);
-            sizeBar.setSeparatorsCount(maxSizeDp - minSizeDp + 1);
-            sizeBar.setDelegate(new SeekBarView.SeekBarViewDelegate() {
-                @Override
-                public void onSeekBarDrag(boolean stop, float progress) {
-                    int sizeDp = minSizeDp + Math.round((maxSizeDp - minSizeDp) * progress);
-                    onSizeSelected(sizeDp, stop);
-                    invalidate();
-                }
-
-                @Override
-                public CharSequence getContentDescription() {
-                    return String.valueOf(minSizeDp + Math.round((maxSizeDp - minSizeDp) * sizeBar.getProgress()));
-                }
-
-                @Override
-                public int getStepsCount() {
-                    return maxSizeDp - minSizeDp;
-                }
-            });
-            addView(sizeBar, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 38, Gravity.LEFT | Gravity.TOP, 9, 5, 43, 11));
-        }
-
-        @Override
-        public void onInitializeAccessibilityNodeInfo(AccessibilityNodeInfo info) {
-            super.onInitializeAccessibilityNodeInfo(info);
-            sizeBar.getSeekBarAccessibilityDelegate().onInitializeAccessibilityNodeInfoInternal(this, info);
-        }
-
-        @Override
-        public boolean performAccessibilityAction(int action, Bundle arguments) {
-            return super.performAccessibilityAction(action, arguments) || sizeBar.getSeekBarAccessibilityDelegate().performAccessibilityActionInternal(this, action, arguments);
-        }
-
-        @Override
-        protected void onDraw(Canvas canvas) {
-            digitPaint.setColor(Theme.getColor(Theme.key_windowBackgroundWhiteValueText, getResourceProvider()));
-            canvas.drawText(String.valueOf(getCurrentSizeDp()), getMeasuredWidth() - AndroidUtilities.dp(39), AndroidUtilities.dp(28), digitPaint);
-        }
-
-        @Override
-        protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
-            super.onMeasure(widthMeasureSpec, MeasureSpec.makeMeasureSpec(AndroidUtilities.dp(54), MeasureSpec.EXACTLY));
-            sizeBar.setProgress((getCurrentSizeDp() - minSizeDp) / (float) (maxSizeDp - minSizeDp));
-        }
-    }
-
-    private class InputBarPreviewCell extends FrameLayout implements NotificationCenter.NotificationCenterDelegate {
-
-        private static final int BUBBLE_RADIUS_DP = 22;
-        private static final int BAR_HEIGHT_DP = 44;
-        private static final int GAP_NORMAL_DP = 8;
-        private static final int GAP_COMPACT_DP = 2;
-        private static final int CELL_VERTICAL_PADDING_DP = 12;
-        private static final int CELL_BOTTOM_PADDING_DP = 20;
-
-        private final Theme.ResourcesProvider resourcesProvider;
-        private final WallpaperBitmapProvider wallpaperBitmapProvider = new WallpaperBitmapProvider();
-
-        private BlurredBackgroundDrawableViewFactory glassFactory;
-        private BlurredBackgroundColorProviderThemed colorProvider;
-        private BlurredBackgroundColorProviderThemed whiteColorProvider;
-        private BlurredBackgroundColorProviderThemed accentColorProvider;
-        private final Paint sendCirclePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-        private final TextPaint previewGreetingPaint = new TextPaint(Paint.ANTI_ALIAS_FLAG);
-        private BlurredBackgroundDrawable oneBlockDrawable;
-        private BlurredBackgroundDrawable capsuleDrawable;
-        private BlurredBackgroundDrawable leftBubbleDrawable;
-        private BlurredBackgroundDrawable rightBubbleDrawable;
-
-        private final ImageView attachIconView;
-        private final ImageView emojiIconView;
-        private final ImageView sendIconView;
-
-        private boolean isPlacementEnabled;
-        private boolean isAppearanceEnabled;
-        private boolean isCompactEnabled;
-        private int gapPx;
-
-        private Drawable lastWallpaper;
-        private boolean lastIsBlurEnabled;
-        private boolean lastIsLiquidGlassEnabled;
-        private Drawable lastDrawnWallpaper;
-
-        public InputBarPreviewCell(Context context, Theme.ResourcesProvider provider) {
-            super(context);
-            resourcesProvider = provider;
-            setWillNotDraw(false);
-            setClipChildren(false);
-            setPadding(0, AndroidUtilities.dp(CELL_VERTICAL_PADDING_DP), 0, AndroidUtilities.dp(CELL_BOTTOM_PADDING_DP));
-
-            int iconColor = Theme.getColor(Theme.key_glass_defaultIcon, provider);
-            int sendColor = Theme.getColor(Theme.key_chat_messagePanelSend, provider);
-
-            attachIconView = createIconView(context, R.drawable.msg_input_attach2, iconColor);
-            emojiIconView = createIconView(context, R.drawable.smiles_tab_smiles, iconColor);
-            sendIconView = createIconView(context, R.drawable.send_plane_24, sendColor);
-
-            buildGlassFactory();
-            updateInputBarState();
-        }
-
-        private ImageView createIconView(Context context, int resId, int color) {
-            ImageView view = new ImageView(context);
-            view.setImageResource(resId);
-            view.setScaleType(ImageView.ScaleType.CENTER);
-            view.setColorFilter(new PorterDuffColorFilter(color, PorterDuff.Mode.SRC_IN));
-            addView(view);
-            return view;
-        }
-
-        private void buildGlassFactory() {
-            Drawable wallpaper = Theme.getCachedWallpaperNonBlocking();
-            boolean isBlurEnabled = SharedConfig.chatBlurEnabled() && LiteMode.isEnabled(LiteMode.FLAG_CHAT_BLUR);
-            boolean isLiquidGlassEnabled = LiteMode.isEnabled(LiteMode.FLAG_LIQUID_GLASS);
-            if (glassFactory != null && wallpaper == lastWallpaper && isBlurEnabled == lastIsBlurEnabled && isLiquidGlassEnabled == lastIsLiquidGlassEnabled) {
-                return;
-            }
-            lastWallpaper = wallpaper;
-            lastIsBlurEnabled = isBlurEnabled;
-            lastIsLiquidGlassEnabled = isLiquidGlassEnabled;
-
-            GlassSource source;
-            if (isBlurEnabled && wallpaper != null) {
-                source = wallpaperBitmapProvider.updateSourceFromBackgroundViewDrawable(wallpaper);
-            } else {
-                source = new GlassSourceColor();
-            }
-            GlassSourceWrapped wrappedSource = new GlassSourceWrapped();
-            wrappedSource.setSource(source);
-            glassFactory = new BlurredBackgroundDrawableViewFactory(wrappedSource);
-            colorProvider = new BlurredBackgroundColorProviderThemed(resourcesProvider, Theme.key_chat_messagePanelBackground);
-            final boolean previewBlurEnabled = isBlurEnabled;
-            final boolean previewLiquidGlass = isLiquidGlassEnabled;
-            whiteColorProvider = new BlurredBackgroundColorProviderThemed(resourcesProvider, Theme.key_windowBackgroundWhite) {
-                @Override
-                public int getBackgroundColor() {
-                    if (!previewBlurEnabled) return 0xFFFFFFFF;
-                    return previewLiquidGlass ? 0xD9FFFFFF : 0xC2FFFFFF;
-                }
-            };
-            accentColorProvider = new BlurredBackgroundColorProviderThemed(resourcesProvider, Theme.key_chat_messagePanelSend);
-            if (!isBlurEnabled) {
-                colorProvider.setAlpha(1.0f);
-            }
-            glassFactory.setLiquidGlassEffectAllowed(isLiquidGlassEnabled);
-            oneBlockDrawable = createBubble();
-            capsuleDrawable = createBubble();
-            leftBubbleDrawable = createBubble();
-            rightBubbleDrawable = createBubble();
-        }
-
-        private BlurredBackgroundDrawable createBubble() {
-            BlurredBackgroundDrawable drawable = glassFactory.create(this, colorProvider);
-            drawable.setRadius(AndroidUtilities.dp(BUBBLE_RADIUS_DP));
-            return drawable;
-        }
-
-        public void updateInputBarState() {
-            isPlacementEnabled = NaConfig.INSTANCE.getIosButtonPlacement().Bool();
-            isAppearanceEnabled = NaConfig.INSTANCE.getIosInputAppearance().Bool();
-            isCompactEnabled = NaConfig.INSTANCE.getCompactInputSize().Bool() && isAppearanceEnabled;
-            int gapDp = isCompactEnabled ? GAP_COMPACT_DP : GAP_NORMAL_DP;
-            gapPx = AndroidUtilities.dp(gapDp);
-
-            ImageView leftIcon = isPlacementEnabled ? attachIconView : emojiIconView;
-            ImageView rightIcon = isPlacementEnabled ? emojiIconView : attachIconView;
-            int edgeInsetDp = isAppearanceEnabled ? gapDp : CELL_VERTICAL_PADDING_DP;
-            leftIcon.setLayoutParams(LayoutHelper.createFrame(BAR_HEIGHT_DP, BAR_HEIGHT_DP, Gravity.BOTTOM | Gravity.LEFT, edgeInsetDp, 0, 0, 0));
-            rightIcon.setLayoutParams(LayoutHelper.createFrame(BAR_HEIGHT_DP, BAR_HEIGHT_DP, Gravity.BOTTOM | Gravity.RIGHT, 0, 0, BAR_HEIGHT_DP + edgeInsetDp + gapDp, 0));
-            sendIconView.setLayoutParams(LayoutHelper.createFrame(BAR_HEIGHT_DP, BAR_HEIGHT_DP, Gravity.BOTTOM | Gravity.RIGHT, 0, 0, edgeInsetDp, 0));
-
-            if (rightBubbleDrawable != null) {
-                rightBubbleDrawable.setColorProvider(ActionButtonStyle.resolveBubbleColorProvider(whiteColorProvider, colorProvider, accentColorProvider));
-            }
-            sendIconView.setColorFilter(new PorterDuffColorFilter(
-                    ActionButtonStyle.resolveIconColor(resourcesProvider),
-                    PorterDuff.Mode.SRC_IN));
-
-            invalidate();
-        }
-
-        @Override
-        protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
-            int height = AndroidUtilities.dp(BAR_HEIGHT_DP + CELL_VERTICAL_PADDING_DP + CELL_BOTTOM_PADDING_DP);
-            super.onMeasure(widthMeasureSpec, MeasureSpec.makeMeasureSpec(height, MeasureSpec.EXACTLY));
-        }
-
-        @Override
-        protected void dispatchDraw(Canvas canvas) {
-            Drawable wallpaper = Theme.getCachedWallpaperNonBlocking();
-            if (wallpaper != null) {
-                if (wallpaper != lastDrawnWallpaper) {
-                    lastDrawnWallpaper = wallpaper;
-                    invalidate();
-                }
-                wallpaper.setBounds(0, 0, getWidth(), getHeight());
-                wallpaper.draw(canvas);
-            }
-            int padding = AndroidUtilities.dp(CELL_VERTICAL_PADDING_DP);
-            int fieldTop = attachIconView.getTop();
-            int fieldBottom = attachIconView.getBottom();
-            if (isAppearanceEnabled) {
-                ImageView leftIcon = isPlacementEnabled ? attachIconView : emojiIconView;
-                int pillLeft = leftIcon.getRight() + gapPx;
-                int pillRight = sendIconView.getLeft() - gapPx;
-                capsuleDrawable.setBounds(pillLeft, fieldTop, pillRight, fieldBottom);
-                capsuleDrawable.draw(canvas);
-                leftBubbleDrawable.setBounds(leftIcon.getLeft(), leftIcon.getTop(), leftIcon.getRight(), leftIcon.getBottom());
-                leftBubbleDrawable.draw(canvas);
-                rightBubbleDrawable.setBounds(sendIconView.getLeft(), sendIconView.getTop(), sendIconView.getRight(), sendIconView.getBottom());
-                rightBubbleDrawable.draw(canvas);
-                int rightBubbleStrokeColor = ActionButtonStyle.resolveStrokeColor(resourcesProvider);
-                if (Color.alpha(rightBubbleStrokeColor) > 0) {
-                    sendCirclePaint.setStyle(Paint.Style.STROKE);
-                    sendCirclePaint.setStrokeWidth(AndroidUtilities.dp(1));
-                    sendCirclePaint.setColor(rightBubbleStrokeColor);
-                    AndroidUtilities.rectTmp.set(
-                            sendIconView.getLeft() + AndroidUtilities.dpf2(0.5f),
-                            sendIconView.getTop() + AndroidUtilities.dpf2(0.5f),
-                            sendIconView.getRight() - AndroidUtilities.dpf2(0.5f),
-                            sendIconView.getBottom() - AndroidUtilities.dpf2(0.5f)
-                    );
-                    canvas.drawRoundRect(AndroidUtilities.rectTmp, AndroidUtilities.dp(BUBBLE_RADIUS_DP) - AndroidUtilities.dpf2(0.5f), AndroidUtilities.dp(BUBBLE_RADIUS_DP) - AndroidUtilities.dpf2(0.5f), sendCirclePaint);
-                    sendCirclePaint.setStyle(Paint.Style.FILL);
-                }
-            } else {
-                oneBlockDrawable.setBounds(padding, fieldTop, getWidth() - padding, fieldBottom);
-                oneBlockDrawable.draw(canvas);
-                sendCirclePaint.setColor(ActionButtonStyle.resolveBackgroundColor(resourcesProvider));
-                float sendCx = (sendIconView.getLeft() + sendIconView.getRight()) / 2f;
-                float sendCy = (sendIconView.getTop() + sendIconView.getBottom()) / 2f;
-                float sendCircleRadius = (sendIconView.getRight() - sendIconView.getLeft()) / 2f - AndroidUtilities.dp(3);
-                canvas.drawCircle(sendCx, sendCy, sendCircleRadius, sendCirclePaint);
-                if (ActionButtonStyle.getCurrentStyle() != ActionButtonStyle.ACCENT) {
-                    int sendCircleFillColor = sendCirclePaint.getColor();
-                    sendCirclePaint.setStyle(Paint.Style.STROKE);
-                    sendCirclePaint.setStrokeWidth(AndroidUtilities.dp(1));
-                    sendCirclePaint.setColor(ActionButtonStyle.resolveStrokeColor(resourcesProvider));
-                    canvas.drawCircle(sendCx, sendCy, sendCircleRadius - AndroidUtilities.dp(0.5f), sendCirclePaint);
-                    sendCirclePaint.setStyle(Paint.Style.FILL);
-                    sendCirclePaint.setColor(sendCircleFillColor);
-                }
-            }
-            ImageView greetingLeftIcon = isPlacementEnabled ? attachIconView : emojiIconView;
-            int greetingLeft = greetingLeftIcon.getRight() + (isAppearanceEnabled ? gapPx : 0) + AndroidUtilities.dp(12);
-            int greetingRight = sendIconView.getLeft() - AndroidUtilities.dp(12);
-            previewGreetingPaint.setColor(Theme.getColor(Theme.key_chat_messagePanelText, resourcesProvider));
-            previewGreetingPaint.setTextSize(AndroidUtilities.dp(ChatActivityEnterView.resolveInputBarTextSize()));
-            Typeface inputTypeface = tw.nekomimi.nekogram.helpers.TypefaceHelper.getCustomFontForCategory(tw.nekomimi.nekogram.helpers.TypefaceHelper.FONT_CATEGORY_REGULAR);
-            previewGreetingPaint.setTypeface(inputTypeface != null ? inputTypeface : Typeface.DEFAULT);
-            Paint.FontMetrics greetingFontMetrics = previewGreetingPaint.getFontMetrics();
-            float greetingBaseline = (fieldTop + fieldBottom) / 2f - (greetingFontMetrics.ascent + greetingFontMetrics.descent) / 2f;
-            canvas.save();
-            canvas.clipRect(greetingLeft, fieldTop, greetingRight, fieldBottom);
-            canvas.drawText(getString(R.string.InputBarTextSizePreviewText), greetingLeft, greetingBaseline, previewGreetingPaint);
-            canvas.restore();
-            super.dispatchDraw(canvas);
-        }
-
-        @Override
-        protected void onAttachedToWindow() {
-            super.onAttachedToWindow();
-            NotificationCenter.getGlobalInstance().addObserver(this, NotificationCenter.didSetNewWallpapper);
-            NotificationCenter.getGlobalInstance().addObserver(this, NotificationCenter.inputBarTextSizeChanged);
-        }
-
-        @Override
-        protected void onDetachedFromWindow() {
-            super.onDetachedFromWindow();
-            NotificationCenter.getGlobalInstance().removeObserver(this, NotificationCenter.didSetNewWallpapper);
-            NotificationCenter.getGlobalInstance().removeObserver(this, NotificationCenter.inputBarTextSizeChanged);
-        }
-
-        @Override
-        public void didReceivedNotification(int id, int account, Object... args) {
-            if (id == NotificationCenter.didSetNewWallpapper) {
-                buildGlassFactory();
-                invalidate();
-            } else if (id == NotificationCenter.inputBarTextSizeChanged) {
-                invalidate();
-            }
-        }
-    }
+    
 
     private void updateNotificationPreview() {
         if (notificationPreviewCell != null) {
@@ -1148,49 +641,7 @@ public class TurboSettingsActivity extends BaseNekoXSettingsActivity implements 
         }
     }
 
-    private class NotificationPreviewCell extends FrameLayout {
-        private final ImageView silhouetteView;
-        private final TextView labelView;
-
-        public NotificationPreviewCell(Context context) {
-            super(context);
-            setPadding(AndroidUtilities.dp(16), AndroidUtilities.dp(10), AndroidUtilities.dp(16), AndroidUtilities.dp(10));
-
-            FrameLayout statusBar = new FrameLayout(context);
-            GradientDrawable bg = new GradientDrawable();
-            bg.setColor(0xFF101014);
-            bg.setCornerRadius(AndroidUtilities.dp(9));
-            statusBar.setBackground(bg);
-            addView(statusBar, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 44, Gravity.CENTER_VERTICAL));
-
-            silhouetteView = new ImageView(context);
-            statusBar.addView(silhouetteView, LayoutHelper.createFrame(18, 18, Gravity.CENTER_VERTICAL | Gravity.LEFT, 10, 0, 0, 0));
-
-            TextView time = new TextView(context);
-            AndroidUtilities.applyCustomRegularFont(time);
-            time.setText("12:47");
-            time.setTextColor(0xFFFFFFFF);
-            time.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 11);
-            statusBar.addView(time, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER_VERTICAL | Gravity.RIGHT, 0, 0, 10, 0));
-
-            labelView = new TextView(context);
-            AndroidUtilities.applyCustomRegularFont(labelView);
-            labelView.setText(LocaleController.getString(R.string.NotificationBarIconCaption));
-            labelView.setTextColor(0xB3FFFFFF);
-            labelView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 12);
-            statusBar.addView(labelView, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER));
-
-            setOnLongClickListener(v -> {
-                postTestNotification();
-                return true;
-            });
-            updateSilhouette();
-        }
-
-        void updateSilhouette() {
-            silhouetteView.setImageResource(LauncherIconController.resolveNotificationIconResId(NaConfig.INSTANCE.getNotificationIcon().Int()));
-        }
-    }
+    
 
     private void postTestNotification() {
         Context context = ApplicationLoader.applicationContext;
@@ -1247,136 +698,7 @@ public class TurboSettingsActivity extends BaseNekoXSettingsActivity implements 
         BulletinFactory.of(this).createSimpleBulletin(R.raw.done, getString(R.string.EasterEggLockedToast)).show();
     }
 
-    private class NotificationMarksCell extends FrameLayout {
-        private final LinearLayout marksLayout;
-        private final List<Integer> markValues = new ArrayList<>();
-        private final List<MarkPlate> markViews = new ArrayList<>();
-        private boolean selectionInitialized;
-
-        private class MarkPlate extends FrameLayout {
-            private static final float STROKE_INSET = 2;
-            private static final float PLATE_RADIUS = 12;
-            private final Paint outlinePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-            private final TextView captionView;
-            private ValueAnimator animator;
-            private float progress;
-
-            public MarkPlate(Context context, TextView captionView) {
-                super(context);
-                this.captionView = captionView;
-                outlinePaint.setStyle(Paint.Style.STROKE);
-                outlinePaint.setStrokeWidth(Math.max(2, AndroidUtilities.dp(0.5f)));
-                setProgress(0);
-            }
-
-            @Override
-            public void draw(Canvas canvas) {
-                super.draw(canvas);
-                float inset = AndroidUtilities.dp(STROKE_INSET);
-                float strokeRadius = AndroidUtilities.dp(PLATE_RADIUS - STROKE_INSET);
-                AndroidUtilities.rectTmp.set(inset, inset, getWidth() - inset, getHeight() - inset);
-                canvas.drawRoundRect(AndroidUtilities.rectTmp, strokeRadius, strokeRadius, outlinePaint);
-            }
-
-            private void setProgress(float value) {
-                progress = value;
-                outlinePaint.setColor(ColorUtils.blendARGB(ColorUtils.setAlphaComponent(Theme.getColor(Theme.key_switchTrack), 0x3F), Theme.getColor(Theme.key_windowBackgroundWhiteValueText), value));
-                outlinePaint.setStrokeWidth(Math.max(2, AndroidUtilities.lerp(1.5f, 3f, value)));
-                captionView.setTextColor(ColorUtils.blendARGB(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText), Theme.getColor(Theme.key_windowBackgroundWhiteValueText), value));
-                invalidate();
-            }
-
-            public void setSelected(boolean selected, boolean animate) {
-                float to = selected ? 1 : 0;
-                if (to == progress && animate) {
-                    return;
-                }
-                if (animator != null) {
-                    animator.cancel();
-                }
-                if (animate) {
-                    animator = ValueAnimator.ofFloat(progress, to).setDuration(250);
-                    animator.setInterpolator(Easings.easeInOutQuad);
-                    animator.addUpdateListener(a -> setProgress((float) a.getAnimatedValue()));
-                    animator.start();
-                } else {
-                    setProgress(to);
-                }
-            }
-        }
-        private ImageView likeAppIcon;
-
-        public NotificationMarksCell(Context context) {
-            super(context);
-            setPadding(AndroidUtilities.dp(16), AndroidUtilities.dp(8), AndroidUtilities.dp(16), AndroidUtilities.dp(12));
-
-            HorizontalScrollView scrollView = new HorizontalScrollView(context);
-            scrollView.setHorizontalScrollBarEnabled(false);
-            addView(scrollView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
-
-            marksLayout = new LinearLayout(context);
-            marksLayout.setOrientation(LinearLayout.HORIZONTAL);
-            scrollView.addView(marksLayout, new FrameLayout.LayoutParams(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT));
-
-            likeAppIcon = addMark(context, 0, LocaleController.getString(R.string.NotificationIconLikeApp), 1);
-            addMark(context, R.drawable.notification, LocaleController.getString(R.string.MapPreviewProviderTelegram), 0);
-            addMark(context, R.drawable.neko_notification, LocaleController.getString(R.string.NekoX), 2);
-            updateSelection();
-        }
-
-        private ImageView addMark(Context context, int iconRes, String name, int value) {
-            LinearLayout chip = new LinearLayout(context);
-            chip.setOrientation(LinearLayout.VERTICAL);
-            chip.setGravity(Gravity.CENTER_HORIZONTAL);
-            LinearLayout.LayoutParams chipParams = new LinearLayout.LayoutParams(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT);
-            chipParams.rightMargin = AndroidUtilities.dp(14);
-            chip.setLayoutParams(chipParams);
-
-            TextView nameView = new TextView(context);
-            AndroidUtilities.applyCustomRegularFont(nameView);
-            nameView.setText(name);
-            nameView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 10);
-            nameView.setTextColor(getThemedColor(Theme.key_windowBackgroundWhiteBlackText));
-
-            MarkPlate plate = new MarkPlate(context, nameView);
-            GradientDrawable plateBg = new GradientDrawable();
-            plateBg.setColor(0xFF101014);
-            plateBg.setCornerRadius(AndroidUtilities.dp(12));
-            plate.setBackground(plateBg);
-            plate.setForeground(Theme.createSimpleSelectorRoundRectDrawable(AndroidUtilities.dp(12), Color.TRANSPARENT, Theme.getColor(Theme.key_listSelector), Color.BLACK));
-            ImageView icon = new ImageView(context);
-            if (iconRes != 0) {
-                icon.setImageResource(iconRes);
-            }
-            plate.addView(icon, LayoutHelper.createFrame(22, 22, Gravity.CENTER));
-            chip.addView(plate, new LinearLayout.LayoutParams(AndroidUtilities.dp(46), AndroidUtilities.dp(46)));
-
-            chip.addView(nameView, new LinearLayout.LayoutParams(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT));
-
-            plate.setOnClickListener(v -> {
-                NaConfig.INSTANCE.getNotificationIcon().setConfigInt(value);
-                NaConfig.INSTANCE.getNotificationIconAsAppIcon().setConfigBool(value == 1);
-                NotificationsController.rebuildAllAccounts();
-                updateSelection();
-                updateNotificationPreview();
-            });
-            markValues.add(value);
-            markViews.add(plate);
-            marksLayout.addView(chip);
-            return icon;
-        }
-
-        void updateSelection() {
-            int selected = NaConfig.INSTANCE.getNotificationIconAsAppIcon().Bool() ? 1 : NaConfig.INSTANCE.getNotificationIcon().Int();
-            LauncherIconController.LauncherIcon previewIcon = LauncherIconController.getActiveIcon();
-            likeAppIcon.setImageResource(previewIcon.notification);
-            boolean animate = selectionInitialized;
-            selectionInitialized = true;
-            for (int i = 0; i < markViews.size(); i++) {
-                markViews.get(i).setSelected(markValues.get(i) == selected, animate);
-            }
-        }
-    }
+    
 
     private class ListAdapter extends BaseListAdapter {
 
@@ -1404,13 +726,13 @@ public class TurboSettingsActivity extends BaseNekoXSettingsActivity implements 
             if (viewType == ConfigCellCustom.CUSTOM_ITEM_AppIconPicker) {
                 view = appIconsSelectorCell = new AppIconsSelectorCell(mContext, TurboSettingsActivity.this, UserConfig.selectedAccount);
             } else if (viewType == ConfigCellCustom.CUSTOM_ITEM_NotificationPreview) {
-                view = notificationPreviewCell = new NotificationPreviewCell(mContext);
+                view = notificationPreviewCell = new NotificationPreviewCell(mContext, TurboSettingsActivity.this::postTestNotification);
             } else if (viewType == ConfigCellCustom.CUSTOM_ITEM_NotificationMarksPicker) {
-                view = notificationMarksCell = new NotificationMarksCell(mContext);
+                view = notificationMarksCell = new NotificationMarksCell(mContext, TurboSettingsActivity.this.getResourceProvider(), TurboSettingsActivity.this::updateNotificationPreview);
             } else if (viewType == ConfigCellCustom.CUSTOM_ITEM_InputBarPreview) {
                 view = inputBarPreviewCell = new InputBarPreviewCell(mContext, getResourceProvider());
             } else if (viewType == ConfigCellCustom.CUSTOM_ITEM_InputBarTextSizeSlider) {
-                view = new TextSizeSliderCell(mContext) {
+                view = new TextSizeSliderCell(mContext, getResourceProvider()) {
                     @Override
                     protected int getCurrentSizeDp() {
                         int value = NaConfig.INSTANCE.getInputBarTextSizeValue().Int();
@@ -1427,9 +749,9 @@ public class TurboSettingsActivity extends BaseNekoXSettingsActivity implements 
                     }
                 };
             } else if (viewType == ConfigCellCustom.CUSTOM_ITEM_BlurAndGlass) {
-                view = new BlurAndGlassCell(mContext);
+                view = new BlurAndGlassCell(mContext, cellGroup, blurAndGlassRow);
             } else if (viewType == ConfigCellCustom.CUSTOM_ITEM_SaveDeletedCategories) {
-                view = saveDeletedCategoriesCell = new SaveDeletedCategoriesCell(mContext);
+                view = saveDeletedCategoriesCell = new SaveDeletedCategoriesCell(mContext, cellGroup, getResourceProvider());
             } else if (viewType == ConfigCellCustom.CUSTOM_ITEM_FontRegular ||
                     viewType == ConfigCellCustom.CUSTOM_ITEM_FontBold ||
                     viewType == ConfigCellCustom.CUSTOM_ITEM_FontItalic ||
