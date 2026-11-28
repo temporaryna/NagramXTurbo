@@ -34879,6 +34879,14 @@ public class ChatActivity extends BaseFragment implements
                     if (popupLayout.getScrollView() != null) {
                         popupLayout.getScrollView().setPadding(0, 0, 0, stickyBottomBar.getMeasuredHeight());
                     }
+                    if (popupLayout.getScrollView() != null && popupLayout.getScrollView().getChildCount() > 0
+                            && popupLayout.getScrollView().getChildAt(0) instanceof LinearLayout) {
+                        LinearLayout menuList = (LinearLayout) popupLayout.getScrollView().getChildAt(0);
+                        int rowWidth = groupedIconsView.linearLayout.getMeasuredWidth();
+                        for (int i = 0; i < menuList.getChildCount(); i++) {
+                            menuList.getChildAt(i).setMinimumWidth(rowWidth);
+                        }
+                    }
                     popupLayout.addView(stickyBottomBar, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.BOTTOM));
                     if (popupLayout.getSwipeBack() != null) {
                         popupLayout.getSwipeBack().addOnSwipeBackProgressListener((layout, toProgress, progress) -> stickyBottomBar.setAlpha(1f - progress));
