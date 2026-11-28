@@ -10518,6 +10518,12 @@ public class ChatActivityEnterView extends FrameLayout implements
         if (attachGroupWidthDp > 0) {
             layoutParams.rightMargin += dp(attachGroupWidthDp + RIGHT_CLUSTER_GAP_DP);
         }
+        boolean isBellVisible = notifyButton != null && notifyButton.getVisibility() == VISIBLE
+                && attachLayout != null && attachLayout.getVisibility() == VISIBLE;
+        if (isBellVisible) {
+            int bellClusterDp = DEFAULT_HEIGHT + RIGHT_CLUSTER_GAP_DP + Math.max(attachGroupWidthDp, DEFAULT_HEIGHT);
+            layoutParams.rightMargin = Math.max(layoutParams.rightMargin, dp(bellClusterDp));
+        }
         layoutParams.rightMargin = Math.max(layoutParams.rightMargin, Math.max(0, sendButton.width() - dp(DEFAULT_HEIGHT)));
         if (doneButton != null && doneButton.getVisibility() == VISIBLE) {
             layoutParams.rightMargin = Math.max(layoutParams.rightMargin, Math.max(0, doneButton.width() - dp(DEFAULT_HEIGHT)));
