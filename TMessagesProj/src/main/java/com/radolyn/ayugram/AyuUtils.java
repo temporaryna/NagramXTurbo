@@ -21,12 +21,10 @@ import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.ApplicationLoader;
 import org.telegram.messenger.FileLoader;
 import org.telegram.messenger.FileLog;
-import org.telegram.messenger.MessageObject;
 import org.telegram.tgnet.TLObject;
 import org.telegram.tgnet.TLRPC;
 
 import java.io.File;
-import java.util.ArrayList;
 
 public class AyuUtils {
     private static final char[] chars = "abcdefghijklmnopqrstuvwxyz1234567890".toCharArray();
@@ -250,16 +248,5 @@ public class AyuUtils {
 
     public static String getDeviceName() {
         return Build.MANUFACTURER + " " + Build.MODEL;
-    }
-
-    public static int getMinRealId(ArrayList<MessageObject> messages) {
-        for (int i = messages.size() - 1; i > 0; i--) {
-            var message = messages.get(i);
-            if (message.getId() > 0 && message.isSent()) {
-                return message.getId();
-            }
-        }
-
-        return Integer.MAX_VALUE; // no questions
     }
 }

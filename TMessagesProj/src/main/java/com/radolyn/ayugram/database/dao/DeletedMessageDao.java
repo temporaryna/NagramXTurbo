@@ -29,20 +29,16 @@ public interface DeletedMessageDao {
     String getMediaPath(long userId, long dialogId, int messageId);
 
     @Transaction
-    @Query("SELECT * FROM deletedmessage WHERE userId = :userId AND dialogId = :dialogId AND :startId <= messageId AND messageId <= :endId ORDER BY messageId LIMIT :limit")
-    List<DeletedMessageFull> getMessages(long userId, long dialogId, long startId, long endId, int limit);
+    @Query("SELECT * FROM deletedmessage WHERE userId = :userId AND dialogId = :dialogId AND :startId <= messageId AND messageId <= :endId ORDER BY messageId DESC LIMIT :limit")
+    List<DeletedMessageFull> getMessagesNewestFirst(long userId, long dialogId, long startId, long endId, int limit);
 
     @Transaction
-    @Query("SELECT * FROM deletedmessage WHERE userId = :userId AND dialogId = :dialogId AND topicId = :topicId AND :startId <= messageId AND messageId <= :endId ORDER BY messageId LIMIT :limit")
-    List<DeletedMessageFull> getTopicMessages(long userId, long dialogId, long topicId, long startId, long endId, int limit);
+    @Query("SELECT * FROM deletedmessage WHERE userId = :userId AND dialogId = :dialogId AND topicId = :topicId AND :startId <= messageId AND messageId <= :endId ORDER BY messageId DESC LIMIT :limit")
+    List<DeletedMessageFull> getTopicMessagesNewestFirst(long userId, long dialogId, long topicId, long startId, long endId, int limit);
 
     @Transaction
-    @Query("SELECT * FROM deletedmessage WHERE userId = :userId AND dialogId = :dialogId AND replyMessageId = :threadMessageId AND :startId <= messageId AND messageId <= :endId ORDER BY messageId LIMIT :limit")
-    List<DeletedMessageFull> getThreadMessages(long userId, long dialogId, long threadMessageId, long startId, long endId, int limit);
-
-    @Transaction
-    @Query("SELECT * FROM deletedmessage WHERE userId = :userId AND dialogId = :dialogId AND groupedId = :groupedId ORDER BY messageId")
-    List<DeletedMessageFull> getMessagesGrouped(long userId, long dialogId, long groupedId);
+    @Query("SELECT * FROM deletedmessage WHERE userId = :userId AND dialogId = :dialogId AND replyMessageId = :threadMessageId AND :startId <= messageId AND messageId <= :endId ORDER BY messageId DESC LIMIT :limit")
+    List<DeletedMessageFull> getThreadMessagesNewestFirst(long userId, long dialogId, long threadMessageId, long startId, long endId, int limit);
 
     @Transaction
     @Query("SELECT * FROM deletedmessage WHERE userId = :userId AND dialogId = :dialogId AND groupedId IN (:groupedIds) ORDER BY messageId")

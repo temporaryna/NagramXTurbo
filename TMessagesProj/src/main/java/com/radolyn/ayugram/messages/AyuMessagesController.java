@@ -288,16 +288,16 @@ public class AyuMessagesController {
         return deletedMessageDao.getMediaPath(userId, dialogId, messageId);
     }
 
-    public List<DeletedMessageFull> getMessages(long userId, long dialogId, long startId, long endId, int limit) {
-        return deletedMessageDao.getMessages(userId, dialogId, startId, endId, limit);
+    public List<DeletedMessageFull> getMessagesNewestFirst(long userId, long dialogId, long startId, long endId, int limit) {
+        return deletedMessageDao.getMessagesNewestFirst(userId, dialogId, startId, endId, limit);
     }
 
-    public List<DeletedMessageFull> getTopicMessages(long userId, long dialogId, long topicId, long startId, long endId, int limit) {
-        return deletedMessageDao.getTopicMessages(userId, dialogId, topicId, startId, endId, limit);
+    public List<DeletedMessageFull> getTopicMessagesNewestFirst(long userId, long dialogId, long topicId, long startId, long endId, int limit) {
+        return deletedMessageDao.getTopicMessagesNewestFirst(userId, dialogId, topicId, startId, endId, limit);
     }
 
-    public List<DeletedMessageFull> getThreadMessages(long userId, long dialogId, long threadMessageId, long startId, long endId, int limit) {
-        return deletedMessageDao.getThreadMessages(userId, dialogId, threadMessageId, startId, endId, limit);
+    public List<DeletedMessageFull> getThreadMessagesNewestFirst(long userId, long dialogId, long threadMessageId, long startId, long endId, int limit) {
+        return deletedMessageDao.getThreadMessagesNewestFirst(userId, dialogId, threadMessageId, startId, endId, limit);
     }
 
     public List<DeletedMessageFull> getMessagesGroupedIn(long userId, long dialogId, List<Long> groupedIds) {

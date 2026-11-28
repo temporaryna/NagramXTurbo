@@ -144,7 +144,6 @@ import androidx.viewpager.widget.ViewPager;
 import com.google.zxing.common.detector.MathUtils;
 
 import com.radolyn.ayugram.AyuConstants;
-import com.radolyn.ayugram.AyuUtils;
 import com.radolyn.ayugram.database.AyuData;
 import com.radolyn.ayugram.messages.AyuMessagesController;
 import com.radolyn.ayugram.messages.AyuSavePreferences;
@@ -884,6 +883,12 @@ public class ChatActivity extends BaseFragment implements
     public TLRPC.Chat replyOriginalChat;
     public boolean isComments;
     public boolean isTopic;
+    private long ayuGhostPagerDialogId;
+    private long ayuGhostPagerTopicId;
+    private long ayuGhostQueryTopicId;
+    private long ayuGhostQueryThreadMessageId;
+    private boolean ayuGhostQueryIsChannelComment;
+    private boolean ayuGhostQueryIsTopic;
     public long getThreadMessageId() {
         return threadMessageId;
     }
@@ -15544,6 +15549,9 @@ public class ChatActivity extends BaseFragment implements
                     loadingForward = true;
                 }
             }
+            if (!BuildVars.TURBO_BASE && NaConfig.INSTANCE.getEnableSaveDeletedMessages().Bool()) {
+                AyuHistoryHook.requestGhostPage(currentAccount, classGuid, dialog_id, ayuGhostQueryTopicId, ayuGhostQueryIsChannelComment, ayuGhostQueryThreadMessageId, ayuGhostQueryIsTopic);
+            }
         });
     }
 
@@ -23178,100 +23186,26 @@ public class ChatActivity extends BaseFragment implements
                 boolean isThreadChat = isThreadChat();
                 boolean isChannelComment = (isReplyChatComment || (isThreadChat && !isTopic));
 
-                int minVal = isSecretChat() ? Integer.MAX_VALUE : 0;
-                int maxVal = isSecretChat() ? Integer.MIN_VALUE : Integer.MAX_VALUE;
-
-                long startId = minVal; // top message (startId < endId)
-                // ...deleted messages
-                long endId = minVal; // bottom message
-
-                Pair<Integer, Integer> msgIds = AyuHistoryHook.getMinAndMaxIds(messArr);
-
-                if (!DialogObject.isEncryptedDialog(dialogId)) {
-                    if (!messArr.isEmpty()) {
-                        int msg1 = msgIds.first; // smaller
-                        int msg2 = msgIds.second; // bigger
-
-                        startId = Math.min(msg1, msg2);
-                        endId = Math.max(msg1, msg2);
-
-                        TLRPC.Dialog dialog = getMessagesController().getDialog(dialogId);
-
-                        TLRPC.TL_forumTopic topic = null;
-                        if (isTopic) {
-                            TLRPC.ChatFull chatFull = getCurrentChatInfo();
-                            if (chatFull != null) {
-                                topic = getMessagesController().getTopicsController().findTopic(chatFull.id, getTopicId());
-                            } else if (currentChat != null) {
-                                topic = getMessagesController().getTopicsController().findTopic(currentChat.id, getTopicId());
-                            }
-                        }
-
-                        Pair<Integer, Integer> minMaxRes = getMessagesStorage().getMinAndMaxForDialog(dialogId);
-                        if (dialog != null && DialogObject.isUserDialog(dialogId) && (startId == endId && endId == dialog.top_message) && messArr.size() <= 1) { // empty user dialog, so load as much as we can
-                            startId = minVal;
-                            endId = maxVal;
-                        } else if (isChannelComment) { // deleted messages loading in comments
-                            startId = threadMaxOutboxReadId == 0 ? minVal : threadMessageId;
-                            endId = threadMaxOutboxReadId == 0 ? minVal : threadMaxOutboxReadId;
-                        } else if (dialog != null && (dialog.top_message == endId || (minMaxRes.second == endId && dialog.top_message <= minMaxRes.second)) || topic != null && topic.top_message == endId) { // allows loading messages that are under bottom messages
-                            endId = maxVal; // startId is the smallest in the current batch
-                        } else if (messArr.size() == 1 && messArr.get(0).messageOwner instanceof TLRPC.TL_messageService) { // TL_messageService
-                            startId = minVal;
-                            endId = AyuUtils.getMinRealId(messages);
-                        } else if (messArr.size() < count && !isCache && (load_type == 2 || load_type == 1) && !messArr.isEmpty()) { // allows loading messages that are uppermore than the dialog
-                            startId = minVal;
-                            endId = Math.min(msg1, msg2);
-                        }
-                    } else {
-                        if (!messages.isEmpty() && load_type != 1) { // for loading uppermore
-                            startId = minVal;
-                            endId = AyuUtils.getMinRealId(messages);
-                        } else if (DialogObject.isUserDialog(dialogId)) { // empty(new) user dialog, so load as much as we can
-                            startId = minVal;
-                            endId = maxVal;
-                        }
-                        if (isCache) {
-                            startId = minVal;
-                            endId = minVal;
-                        }
+                if (!DialogObject.isEncryptedDialog(dialogId) && !isSecretChat() && !isInScheduleMode() && chatMode != MODE_PINNED) {
+                    if (ayuGhostPagerDialogId != dialogId || ayuGhostPagerTopicId != topicId) {
+                        ayuGhostPagerDialogId = dialogId;
+                        ayuGhostPagerTopicId = topicId;
+                        AyuHistoryHook.clearGhostPages(classGuid);
                     }
-                } else { // works for secret chats only, because they're all cached
-                    Pair<Integer, Integer> secretRes = getMessagesStorage().getMinAndMaxForDialog(dialogId);
-                    int secretStartId = secretRes.second; // bigger
-                    int secretEndId = secretRes.first; // smaller
+                    ayuGhostQueryTopicId = topicId;
+                    ayuGhostQueryThreadMessageId = threadMessageId;
+                    ayuGhostQueryIsChannelComment = isChannelComment;
+                    ayuGhostQueryIsTopic = isTopic;
 
-                    int msg1 = msgIds.second; // bigger
-                    int msg2 = msgIds.first; // smaller
-
-                    if (Math.abs(secretStartId - secretEndId) == 1 || (secretStartId == msg1 && secretEndId == msg2)) { // empty dialog, so load as much as we can
-                        startId = minVal;
-                        endId = maxVal;
-                    } else if (secretStartId == msg1) { // loaded up to top
-                        startId = minVal;
-                        endId = msg2;
-                    } else if (secretEndId == msg2) { // loaded up to bottom
-                        startId = msg1;
-                        endId = maxVal;
-                    } else { // just between some messages
-                        startId = msg1;
-                        endId = msg2;
+                    Pair<Integer, Integer> pageIds = AyuHistoryHook.getMinAndMaxIds(messArr);
+                    boolean hasPageBounds = pageIds.first != ConnectionsManager.DEFAULT_DATACENTER_ID && pageIds.second != Integer.MIN_VALUE;
+                    if (hasPageBounds && !(messArr.size() <= 1 && DialogObject.isUserDialog(dialogId))) {
+                        AyuHistoryHook.enqueueGhostPage(classGuid, Math.min(pageIds.first, pageIds.second), Math.max(pageIds.first, pageIds.second));
+                    } else if (messArr.isEmpty() || DialogObject.isUserDialog(dialogId) || isChannelComment) {
+                        // лента пуста или всё в ней удалено: страницы удалённых идут от свежих к старым
+                        AyuHistoryHook.enqueueGhostPage(classGuid, 0, Integer.MAX_VALUE);
                     }
-                }
-
-                if (startId > endId) {
-                    long t = startId;
-                    startId = endId;
-                    endId = t;
-                }
-
-                if (!isChannelComment && !isInScheduleMode() && chatMode != MODE_PINNED && (startId != minVal || endId != minVal)) {
-                    boolean needToReset = messArr.size() == count;
-                    int limit = 50;
-                    AyuHistoryHook.doHookAsync(currentAccount, startId, endId, dialogId, limit, topicId, load_type, isChannelComment, threadMessageId, isTopic);
-                    if (needToReset) {
-                        count = messArr.size();
-                    }
+                    AyuHistoryHook.requestGhostPage(currentAccount, classGuid, dialogId, topicId, isChannelComment, threadMessageId, isTopic);
                 }
             }
             // --- AyuGram history hook end
