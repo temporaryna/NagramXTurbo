@@ -96,7 +96,7 @@ jobs:
             exit 1
           fi
           export LOCAL_PROPERTIES="${{ secrets.LOCAL_PROPERTIES }}"
-          export BUILD_TIMESTAMP=$(date +%s)
+          export BUILD_TIMESTAMP=$(git log -1 --format=%ct)
           echo "build_timestamp=$BUILD_TIMESTAMP" >> "$GITHUB_OUTPUT"
           echo "Turbo build: T${TURBO_BUILD_NUMBER}"
           ./gradlew --build-cache TMessagesProj:assembleStaging
