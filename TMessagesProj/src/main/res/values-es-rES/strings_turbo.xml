@@ -228,4 +228,7 @@
     <string name="BlurAndGlass">Desenfoque y cristal</string>
     <string name="BlurAndGlassAbout">Sincronizado con los ajustes de ahorro de energía.</string>
     <string name="DisableComplexAnimations">Desactivar animaciones complejas</string>
+    <string name="FolderTabsOutline">Contorno de la pestaña activa</string>
+    <string name="FolderTabsCounter">Mostrar contadores de no leídos</string>
+    <string name="FolderTabs">Pestañas de carpetas</string>
 </resources>

@@ -228,4 +228,7 @@
     <string name="BlurAndGlass">محو و شیشه‌ای</string>
     <string name="BlurAndGlassAbout">همگام با تنظیمات صرفه‌جویی در مصرف انرژی.</string>
     <string name="DisableComplexAnimations">غیرفعال کردن انیمیشن‌های پیچیده</string>
+    <string name="FolderTabsOutline">قاب زبانه فعال</string>
+    <string name="FolderTabsCounter">نمایش شمارنده‌های خوانده‌نشده</string>
+    <string name="FolderTabs">زبانه‌های پوشه</string>
 </resources>

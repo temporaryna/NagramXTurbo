@@ -228,4 +228,7 @@
     <string name="BlurAndGlass">Làm mờ và kính</string>
     <string name="BlurAndGlassAbout">Đồng bộ với cài đặt tiết kiệm năng lượng.</string>
     <string name="DisableComplexAnimations">Tắt hoạt ảnh phức tạp</string>
+    <string name="FolderTabsOutline">Viền tab đang chọn</string>
+    <string name="FolderTabsCounter">Hiện số chưa đọc</string>
+    <string name="FolderTabs">Tab thư mục</string>
 </resources>

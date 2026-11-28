@@ -228,4 +228,7 @@
     <string name="BlurAndGlass">Desfoque e vidro</string>
     <string name="BlurAndGlassAbout">Sincronizado com as configurações de economia de energia.</string>
     <string name="DisableComplexAnimations">Desativar animações complexas</string>
+    <string name="FolderTabsOutline">Contorno da aba ativa</string>
+    <string name="FolderTabsCounter">Mostrar contadores de não lidos</string>
+    <string name="FolderTabs">Abas de pastas</string>
 </resources>

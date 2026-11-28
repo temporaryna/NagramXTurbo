@@ -218,6 +218,8 @@
     <string name="HideAiButtonInInputField">Hide AI button in the input field</string>
     <string name="HideAiButtonInInputFieldAbout">The AI button appears over the input field when the text is long.</string>
     <string name="HidePinnedMessagesBar">Hide pinned messages</string>
+    <string name="FolderTabsOutline">Active tab outline</string>
+    <string name="FolderTabsCounter">Show unread counters</string>
     <string name="HideCallEncryptionEmoji">Hide encryption emoji in calls</string>
     <string name="HideCallEncryptionEmojiAbout">The emoji row in calls that looks like an encryption status.</string>
     <string name="AutoMuteOnJoin">Mute channels and groups on join</string>
@@ -229,4 +231,5 @@
     <string name="DisableComplexAnimations">Disable complex animations</string>
     <string name="BlurAndGlass">Blur and glass</string>
     <string name="BlurAndGlassAbout">Synced with the power saving settings.</string>
+    <string name="FolderTabs">Folder tabs</string>
 </resources>

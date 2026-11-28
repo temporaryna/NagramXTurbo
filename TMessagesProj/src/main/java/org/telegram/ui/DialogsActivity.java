@@ -6986,6 +6986,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
     }
 
     private boolean scrollBarVisible = true;
+    private boolean lastHideAllTab = NekoConfig.hideAllTab.Bool();
 
     private void showScrollbars(boolean show) {
         if (viewPages == null || scrollBarVisible == show) {
@@ -10810,6 +10811,15 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         } else if (id == NotificationCenter.updateInterfaces) {
             Integer mask = (Integer) args[0];
             updateVisibleRows(mask);
+            if (filterTabsView != null) {
+                if (lastHideAllTab != NekoConfig.hideAllTab.Bool()) {
+                    lastHideAllTab = NekoConfig.hideAllTab.Bool();
+                    filterTabsView.showAllChatsTab = !lastHideAllTab;
+                    updateFilterTabs(true, true);
+                }
+                filterTabsView.invalidate();
+                filterTabsView.getTabsContainer().invalidateViews();
+            }
             if (filterTabsView != null && filterTabsView.getVisibility() == View.VISIBLE && (mask & MessagesController.UPDATE_MASK_READ_DIALOG_MESSAGE) != 0) {
                 filterTabsView.checkTabsCounter();
             }

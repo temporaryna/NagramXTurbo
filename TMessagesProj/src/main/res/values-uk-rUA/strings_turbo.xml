@@ -230,4 +230,7 @@
     <string name="BlurAndGlass">Розмиття та скло</string>
     <string name="BlurAndGlassAbout">Синхронізовано з налаштуваннями енергозбереження.</string>
     <string name="DisableComplexAnimations">Вимкнути складні анімації</string>
+    <string name="FolderTabsOutline">Обведення активної вкладки</string>
+    <string name="FolderTabsCounter">Показувати лічильники непрочитаних</string>
+    <string name="FolderTabs">Вкладки папок</string>
 </resources>

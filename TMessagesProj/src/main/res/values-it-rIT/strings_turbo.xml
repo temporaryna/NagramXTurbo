@@ -228,4 +228,7 @@
     <string name="BlurAndGlass">Sfocatura e vetro</string>
     <string name="BlurAndGlassAbout">Sincronizzato con le impostazioni di risparmio energetico.</string>
     <string name="DisableComplexAnimations">Disattiva animazioni complesse</string>
+    <string name="FolderTabsOutline">Contorno della scheda attiva</string>
+    <string name="FolderTabsCounter">Mostra contatori non letti</string>
+    <string name="FolderTabs">Schede cartelle</string>
 </resources>

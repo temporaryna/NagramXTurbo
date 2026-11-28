@@ -230,4 +230,7 @@
     <string name="BlurAndGlass">Rozmycie i szkło</string>
     <string name="BlurAndGlassAbout">Synchronizowane z ustawieniami oszczędzania energii.</string>
     <string name="DisableComplexAnimations">Wyłącz złożone animacje</string>
+    <string name="FolderTabsOutline">Obramowanie aktywnej zakładki</string>
+    <string name="FolderTabsCounter">Pokazuj liczniki nieprzeczytanych</string>
+    <string name="FolderTabs">Zakładki folderów</string>
 </resources>

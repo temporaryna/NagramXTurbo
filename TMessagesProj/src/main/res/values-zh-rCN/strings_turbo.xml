@@ -228,4 +228,7 @@
     <string name="BlurAndGlass">模糊与玻璃效果</string>
     <string name="BlurAndGlassAbout">与省电模式设置同步。</string>
     <string name="DisableComplexAnimations">禁用复杂动画</string>
+    <string name="FolderTabsOutline">当前标签描边</string>
+    <string name="FolderTabsCounter">显示未读计数</string>
+    <string name="FolderTabs">分组标签</string>
 </resources>

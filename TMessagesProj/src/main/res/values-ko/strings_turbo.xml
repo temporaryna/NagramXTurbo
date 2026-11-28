@@ -228,4 +228,7 @@
     <string name="BlurAndGlass">흐림 및 글래스</string>
     <string name="BlurAndGlassAbout">절전 설정과 동기화됩니다.</string>
     <string name="DisableComplexAnimations">복잡한 애니메이션 비활성화</string>
+    <string name="FolderTabsOutline">활성 탭 윤곽선</string>
+    <string name="FolderTabsCounter">읽지 않은 수 표시</string>
+    <string name="FolderTabs">폴더 탭</string>
 </resources>

@@ -228,4 +228,7 @@
     <string name="BlurAndGlass">ぼかしとガラス</string>
     <string name="BlurAndGlassAbout">省電力設定と同期しています。</string>
     <string name="DisableComplexAnimations">複雑なアニメーションを無効にする</string>
+    <string name="FolderTabsOutline">選択中タブの枠線</string>
+    <string name="FolderTabsCounter">未読カウントを表示</string>
+    <string name="FolderTabs">フォルダータブ</string>
 </resources>

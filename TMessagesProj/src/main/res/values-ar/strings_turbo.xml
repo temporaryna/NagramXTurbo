@@ -232,4 +232,7 @@
     <string name="BlurAndGlass">التمويه والتأثير الزجاجي</string>
     <string name="BlurAndGlassAbout">متزامن مع إعدادات توفير الطاقة.</string>
     <string name="DisableComplexAnimations">تعطيل الرسوم المتحركة المعقدة</string>
+    <string name="FolderTabsOutline">إطار التبويب النشط</string>
+    <string name="FolderTabsCounter">إظهار عدادات غير المقروء</string>
+    <string name="FolderTabs">تبويبات المجلدات</string>
 </resources>

@@ -22,6 +22,7 @@ import org.telegram.messenger.ApplicationLoader;
 import org.telegram.messenger.BuildVars;
 import org.telegram.messenger.FileLog;
 import org.telegram.messenger.LocaleController;
+import org.telegram.messenger.MessagesController;
 import org.telegram.messenger.NotificationCenter;
 import org.telegram.messenger.NotificationsController;
 import org.telegram.messenger.R;
@@ -132,6 +133,17 @@ public class TurboSettingsActivity extends BaseNekoXSettingsActivity implements 
     private final AbstractConfigCell headerChat = cellGroup.appendCell(new ConfigCellHeader(getString(R.string.ChatSettings)));
     private final AbstractConfigCell hidePinnedMessagesBarRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getHidePinnedMessagesBar()));
     private final AbstractConfigCell dividerChat = cellGroup.appendCell(new ConfigCellDivider());
+
+    private final AbstractConfigCell headerFolders = cellGroup.appendCell(new ConfigCellHeader(getString("FolderTabs")));
+    private final AbstractConfigCell folderTabsTypeRow = cellGroup.appendCell(new ConfigCellSelectBox(null, NekoConfig.tabsTitleType, new String[]{
+            getString(R.string.TabTitleTypeText),
+            getString(R.string.TabTitleTypeIcon),
+            getString(R.string.TabTitleTypeMix)
+    }, null));
+    private final AbstractConfigCell folderTabsOutlineRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getFolderTabsOutline()));
+    private final AbstractConfigCell folderTabsCounterRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getFolderTabsCounter()));
+    private final AbstractConfigCell hideAllTabRow = cellGroup.appendCell(new ConfigCellTextCheck(NekoConfig.hideAllTab));
+    private final AbstractConfigCell dividerFolders = cellGroup.appendCell(new ConfigCellDivider());
 
     private final AbstractConfigCell headerMedia = cellGroup.appendCell(new ConfigCellHeader(getString(R.string.MediaSettings)));
     private final AbstractConfigCell swipeAllMediaRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getSwipeAllMedia(), getString(R.string.SwipeAllMediaAbout)));
@@ -354,6 +366,12 @@ public class TurboSettingsActivity extends BaseNekoXSettingsActivity implements 
             }
             if (key.equals(NaConfig.INSTANCE.getDateFormatInBubble().getKey())) {
                 NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.reloadInterface);
+            }
+            if (key.equals(NaConfig.INSTANCE.getFolderTabsOutline().getKey())
+                    || key.equals(NaConfig.INSTANCE.getFolderTabsCounter().getKey())
+                    || key.equals(NekoConfig.tabsTitleType.getKey())
+                    || key.equals(NekoConfig.hideAllTab.getKey())) {
+                NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.updateInterfaces, MessagesController.UPDATE_MASK_ALL);
             }
             if (key.equals(NaConfig.INSTANCE.getInputBarTextSizeSameAsChat().getKey())) {
                 if (!NaConfig.INSTANCE.getInputBarTextSizeSameAsChat().Bool()) {

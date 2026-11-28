@@ -142,6 +142,8 @@
     <string name="HideAiButtonInInputField">Скрывать кнопку ИИ в поле ввода</string>
     <string name="HideAiButtonInInputFieldAbout">Кнопка ИИ появляется над полем ввода при длинном тексте.</string>
     <string name="HidePinnedMessagesBar">Скрывать закреплённые сообщения</string>
+    <string name="FolderTabsOutline">Обводка активной вкладки</string>
+    <string name="FolderTabsCounter">Показывать счётчики непрочитанных</string>
     <string name="TurboArchitecture">Архитектура</string>
     <string name="TurboUpdateDownloadFailed">Не удалось скачать обновление. Проверьте подключение и попробуйте ещё раз.</string>
     <string name="TurboUpdateChannelBetaHint">У вас более новая бета — обычные обновления вернутся со следующим релизом.</string>
@@ -230,4 +232,5 @@
     <string name="BlurAndGlass">Размытие и стекло</string>
     <string name="BlurAndGlassAbout">Синхронизировано с настройками энергосбережения.</string>
     <string name="DisableComplexAnimations">Отключить сложные анимации</string>
+    <string name="FolderTabs">Вкладки папок</string>
 </resources>

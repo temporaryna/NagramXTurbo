@@ -228,4 +228,7 @@
     <string name="BlurAndGlass">Blur dan kaca</string>
     <string name="BlurAndGlassAbout">Sinkron dengan pengaturan hemat daya.</string>
     <string name="DisableComplexAnimations">Nonaktifkan animasi kompleks</string>
+    <string name="FolderTabsOutline">Garis tepi tab aktif</string>
+    <string name="FolderTabsCounter">Tampilkan penghitung belum dibaca</string>
+    <string name="FolderTabs">Tab folder</string>
 </resources>

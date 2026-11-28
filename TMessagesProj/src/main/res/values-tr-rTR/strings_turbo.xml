@@ -228,4 +228,7 @@
     <string name="BlurAndGlass">Bulanıklık ve cam efekti</string>
     <string name="BlurAndGlassAbout">Güç tasarrufu ayarlarıyla senkronize edilir.</string>
     <string name="DisableComplexAnimations">Karmaşık animasyonları devre dışı bırak</string>
+    <string name="FolderTabsOutline">Etkin sekme çerçevesi</string>
+    <string name="FolderTabsCounter">Okunmamış sayaçlarını göster</string>
+    <string name="FolderTabs">Klasör sekmeleri</string>
 </resources>

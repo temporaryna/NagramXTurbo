@@ -228,4 +228,7 @@
     <string name="BlurAndGlass">模糊與玻璃效果</string>
     <string name="BlurAndGlassAbout">與省電模式設定同步。</string>
     <string name="DisableComplexAnimations">停用複雜動畫</string>
+    <string name="FolderTabsOutline">目前分頁外框</string>
+    <string name="FolderTabsCounter">顯示未讀計數</string>
+    <string name="FolderTabs">資料夾分頁</string>
 </resources>
