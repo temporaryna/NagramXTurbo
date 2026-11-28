@@ -34,7 +34,7 @@ jobs:
       CCACHE_COMPILERCHECK: "%compiler% -dumpmachine; %compiler% -dumpversion"
       CCACHE_HARDLINK: "true"
       CCACHE_NOHASHDIR: "true"
-      CCACHE_MAXSIZE: "10G"
+      CCACHE_MAXSIZE: "2G"
       NATIVE_TARGET: "arm64-v8a,armeabi-v7a"
     steps:
       - name: Checkout
