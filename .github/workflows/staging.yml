@@ -55,15 +55,11 @@ jobs:
         continue-on-error: true
         with:
           append-timestamp: false
+          max-size: 2G
+          key: ccache-${{ hashFiles('TMessagesProj/jni/**', 'TMessagesProj/jni/CMakeLists.txt') }}
+          restore-keys: ccache-
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
-        with:
-          cache-disabled: true
-      - name: Set up Gradle cache
-        uses: actions/cache@v4
-        with:
-          path: ~/.gradle
-          key: gradle-${{ hashFiles('**/*.gradle') }}
       - name: Set up Android SDK Tools
         uses: android-actions/setup-android@v3
         with:
@@ -103,7 +99,7 @@ jobs:
           export BUILD_TIMESTAMP=$(date +%s)
           echo "build_timestamp=$BUILD_TIMESTAMP" >> "$GITHUB_OUTPUT"
           echo "Turbo build: T${TURBO_BUILD_NUMBER}"
-          ./gradlew TMessagesProj:assembleStaging
+          ./gradlew --build-cache TMessagesProj:assembleStaging
 
           APK=$(find TMessagesProj/build/outputs/apk -name '*arm64-v8a*.apk' ! -name '*_base*' | head -1)
           APK=$(dirname $APK)
@@ -147,7 +143,7 @@ jobs:
           BUILD_TIMESTAMP: ${{ steps.staging_build_step.outputs.build_timestamp }}
         run: |
           export LOCAL_PROPERTIES="${{ secrets.LOCAL_PROPERTIES }}"
-          ./gradlew TMessagesProj:assembleStaging -PTURBO_BASE=1
+          ./gradlew --build-cache TMessagesProj:assembleStaging -PTURBO_BASE=1
       - uses: actions/upload-artifact@v4
         if: github.event.inputs.upload != 'y'
         with:
