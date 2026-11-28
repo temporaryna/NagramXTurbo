@@ -4052,6 +4052,20 @@ public class ChatActivityEnterView extends FrameLayout implements
             layoutParams.rightMargin = newRightMargin;
             scheduledButton.setLayoutParams(layoutParams);
         }
+        updateDeleteRichDraftButtonMargin();
+    }
+
+    private void updateDeleteRichDraftButtonMargin() {
+        if (deleteRichDraftButton == null || !isIosButtonPlacement()) {
+            return;
+        }
+        boolean isScheduleShown = scheduledButton != null && scheduledButton.getVisibility() == VISIBLE && !scheduleButtonHidden;
+        int rightMargin = dp(emojiRightDp + (isScheduleShown ? DEFAULT_HEIGHT : 0));
+        FrameLayout.LayoutParams layoutParams = (FrameLayout.LayoutParams) deleteRichDraftButton.getLayoutParams();
+        if (layoutParams.rightMargin != rightMargin) {
+            layoutParams.rightMargin = rightMargin;
+            deleteRichDraftButton.setLayoutParams(layoutParams);
+        }
     }
 
     private ValueAnimator animateScheduledTranslationX(float to) {
@@ -12666,6 +12680,7 @@ public class ChatActivityEnterView extends FrameLayout implements
             sendButton.setLocked(false);
         }
         updateButtons();
+        updateDeleteRichDraftButtonMargin();
         if (wasActive != richDraftActive) {
             checkSendButton(true);
         }

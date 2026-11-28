@@ -151,6 +151,7 @@ Synced with Telegram 13.0.3. User-visible from upstream since 13.0.2:
 - Builds for `arm64-v8a` (64-bit) and `armeabi-v7a` (32-bit); in-app update auto-picks the matching APK by device arch
 
 ## Fixes
+- Message input: with the iOS button layout, the rich draft delete button no longer covers the scheduled messages button — while the schedule button is visible, the delete button moves one slot to the left
 - Message input: the pencil formatting menu showed "LOC_ERR:null" instead of Cut, Copy and Paste on every language — these items now have their proper titles and actually cut, copy and paste the selected text
 - Message input: with "Use Input Menu" disabled there is no empty gap next to the send button while typing — the space reserved for the hidden attach icon is reclaimed (most visible in right-to-left layouts)
 - Tablets: reactions chips no longer disappear after rotating the device in posts with media albums
