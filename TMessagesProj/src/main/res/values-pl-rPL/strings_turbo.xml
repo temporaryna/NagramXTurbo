@@ -233,4 +233,11 @@
     <string name="FolderTabsOutline">Obramowanie aktywnej zakładki</string>
     <string name="FolderTabsCounter">Pokazuj liczniki nieprzeczytanych</string>
     <string name="FolderTabs">Zakładki folderów</string>
+    <string name="AvatarCorners">Kształt awatarów</string>
+    <string name="AvatarCornersAlmostSquare">Prawie kwadrat</string>
+    <string name="AvatarCornersRound">Koło</string>
+    <string name="AvatarCornersRounded">Zaokrąglony</string>
+    <string name="AvatarCornersSquare">Kwadrat</string>
+    <string name="SingleCornerRadius">Tak samo dla forów</string>
+    <string name="SingleCornerRadiusAbout">Zastosuj to samo zaokrąglenie do awatarów forów i społeczności.</string>
 </resources>

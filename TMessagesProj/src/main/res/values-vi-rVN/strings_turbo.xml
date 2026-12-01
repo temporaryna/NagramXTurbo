@@ -231,4 +231,11 @@
     <string name="FolderTabsOutline">Viền tab đang chọn</string>
     <string name="FolderTabsCounter">Hiện số chưa đọc</string>
     <string name="FolderTabs">Tab thư mục</string>
+    <string name="AvatarCorners">Hình dạng ảnh đại diện</string>
+    <string name="AvatarCornersAlmostSquare">Gần vuông</string>
+    <string name="AvatarCornersRound">Tròn</string>
+    <string name="AvatarCornersRounded">Bo tròn</string>
+    <string name="AvatarCornersSquare">Vuông</string>
+    <string name="SingleCornerRadius">Cùng hình dạng cho diễn đàn</string>
+    <string name="SingleCornerRadiusAbout">Áp dụng cùng độ bo góc cho ảnh đại diện của diễn đàn và cộng đồng.</string>
 </resources>

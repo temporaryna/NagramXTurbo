@@ -231,4 +231,11 @@
     <string name="FolderTabsOutline">Contorno da aba ativa</string>
     <string name="FolderTabsCounter">Mostrar contadores de não lidos</string>
     <string name="FolderTabs">Abas de pastas</string>
+    <string name="AvatarCorners">Forma dos avatares</string>
+    <string name="AvatarCornersAlmostSquare">Quase quadrado</string>
+    <string name="AvatarCornersRound">Círculo</string>
+    <string name="AvatarCornersRounded">Arredondado</string>
+    <string name="AvatarCornersSquare">Quadrado</string>
+    <string name="SingleCornerRadius">Mesma forma para fóruns</string>
+    <string name="SingleCornerRadiusAbout">Aplicar o mesmo arredondamento aos avatares de fóruns e comunidades.</string>
 </resources>

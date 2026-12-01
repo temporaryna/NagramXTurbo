@@ -231,4 +231,11 @@
     <string name="FolderTabsOutline">Contorno della scheda attiva</string>
     <string name="FolderTabsCounter">Mostra contatori non letti</string>
     <string name="FolderTabs">Schede cartelle</string>
+    <string name="AvatarCorners">Forma degli avatar</string>
+    <string name="AvatarCornersAlmostSquare">Quasi quadrato</string>
+    <string name="AvatarCornersRound">Cerchio</string>
+    <string name="AvatarCornersRounded">Arrotondato</string>
+    <string name="AvatarCornersSquare">Quadrato</string>
+    <string name="SingleCornerRadius">Stessa forma per i forum</string>
+    <string name="SingleCornerRadiusAbout">Applica lo stesso arrotondamento agli avatar di forum e community.</string>
 </resources>

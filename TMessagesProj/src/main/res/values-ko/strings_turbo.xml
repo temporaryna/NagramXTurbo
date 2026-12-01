@@ -231,4 +231,11 @@
     <string name="FolderTabsOutline">활성 탭 윤곽선</string>
     <string name="FolderTabsCounter">읽지 않은 수 표시</string>
     <string name="FolderTabs">폴더 탭</string>
+    <string name="AvatarCorners">아바타 모양</string>
+    <string name="AvatarCornersAlmostSquare">거의 사각형</string>
+    <string name="AvatarCornersRound">원</string>
+    <string name="AvatarCornersRounded">둥글게</string>
+    <string name="AvatarCornersSquare">사각형</string>
+    <string name="SingleCornerRadius">포럼도 같은 모양</string>
+    <string name="SingleCornerRadiusAbout">포럼 및 커뮤니티 아바타에도 같은 모서리 둥글기를 적용합니다.</string>
 </resources>

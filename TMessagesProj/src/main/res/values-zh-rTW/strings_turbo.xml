@@ -231,4 +231,11 @@
     <string name="FolderTabsOutline">目前分頁外框</string>
     <string name="FolderTabsCounter">顯示未讀計數</string>
     <string name="FolderTabs">資料夾分頁</string>
+    <string name="AvatarCorners">頭像形狀</string>
+    <string name="AvatarCornersAlmostSquare">接近方形</string>
+    <string name="AvatarCornersRound">圓形</string>
+    <string name="AvatarCornersRounded">圓角</string>
+    <string name="AvatarCornersSquare">方形</string>
+    <string name="SingleCornerRadius">論壇頭像同樣處理</string>
+    <string name="SingleCornerRadiusAbout">對論壇和社群頭像套用相同的圓角。</string>
 </resources>

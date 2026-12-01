@@ -231,4 +231,11 @@
     <string name="FolderTabsOutline">Garis tepi tab aktif</string>
     <string name="FolderTabsCounter">Tampilkan penghitung belum dibaca</string>
     <string name="FolderTabs">Tab folder</string>
+    <string name="AvatarCorners">Bentuk avatar</string>
+    <string name="AvatarCornersAlmostSquare">Hampir persegi</string>
+    <string name="AvatarCornersRound">Lingkaran</string>
+    <string name="AvatarCornersRounded">Membulat</string>
+    <string name="AvatarCornersSquare">Persegi</string>
+    <string name="SingleCornerRadius">Bentuk sama untuk forum</string>
+    <string name="SingleCornerRadiusAbout">Terapkan pembulatan yang sama pada avatar forum dan komunitas.</string>
 </resources>

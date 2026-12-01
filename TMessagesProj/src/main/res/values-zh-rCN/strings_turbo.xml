@@ -231,4 +231,11 @@
     <string name="FolderTabsOutline">当前标签描边</string>
     <string name="FolderTabsCounter">显示未读计数</string>
     <string name="FolderTabs">分组标签</string>
+    <string name="AvatarCorners">头像形状</string>
+    <string name="AvatarCornersAlmostSquare">接近方形</string>
+    <string name="AvatarCornersRound">圆形</string>
+    <string name="AvatarCornersRounded">圆角</string>
+    <string name="AvatarCornersSquare">方形</string>
+    <string name="SingleCornerRadius">论坛头像同样处理</string>
+    <string name="SingleCornerRadiusAbout">对论坛和社区头像应用相同的圆角。</string>
 </resources>

@@ -233,4 +233,11 @@
     <string name="FolderTabsOutline">Обведення активної вкладки</string>
     <string name="FolderTabsCounter">Показувати лічильники непрочитаних</string>
     <string name="FolderTabs">Вкладки папок</string>
+    <string name="AvatarCorners">Форма аватарок</string>
+    <string name="AvatarCornersAlmostSquare">Майже квадрат</string>
+    <string name="AvatarCornersRound">Коло</string>
+    <string name="AvatarCornersRounded">Заокруглений</string>
+    <string name="AvatarCornersSquare">Квадрат</string>
+    <string name="SingleCornerRadius">Однаково для форумів</string>
+    <string name="SingleCornerRadiusAbout">Застосовувати те саме заокруглення до аватарок форумів і спільнот.</string>
 </resources>

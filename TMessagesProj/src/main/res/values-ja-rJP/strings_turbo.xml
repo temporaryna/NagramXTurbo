@@ -231,4 +231,11 @@
     <string name="FolderTabsOutline">選択中タブの枠線</string>
     <string name="FolderTabsCounter">未読カウントを表示</string>
     <string name="FolderTabs">フォルダータブ</string>
+    <string name="AvatarCorners">アバターの形</string>
+    <string name="AvatarCornersAlmostSquare">ほぼ四角</string>
+    <string name="AvatarCornersRound">円</string>
+    <string name="AvatarCornersRounded">角丸</string>
+    <string name="AvatarCornersSquare">四角</string>
+    <string name="SingleCornerRadius">フォーラムも同じ形</string>
+    <string name="SingleCornerRadiusAbout">フォーラムとコミュニティのアバターにも同じ角丸を適用します。</string>
 </resources>

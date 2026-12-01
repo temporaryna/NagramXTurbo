@@ -233,4 +233,11 @@
     <string name="BlurAndGlassAbout">Синхронизировано с настройками энергосбережения.</string>
     <string name="DisableComplexAnimations">Отключить сложные анимации</string>
     <string name="FolderTabs">Вкладки папок</string>
+    <string name="AvatarCorners">Форма аватарок</string>
+    <string name="AvatarCornersAlmostSquare">Почти квадрат</string>
+    <string name="AvatarCornersRound">Круг</string>
+    <string name="AvatarCornersRounded">Скруглённый</string>
+    <string name="AvatarCornersSquare">Квадрат</string>
+    <string name="SingleCornerRadius">Одинаково для форумов</string>
+    <string name="SingleCornerRadiusAbout">Применять то же скругление к аватаркам форумов и сообществ.</string>
 </resources>

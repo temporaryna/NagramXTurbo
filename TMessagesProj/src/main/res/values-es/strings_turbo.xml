@@ -231,4 +231,11 @@
     <string name="FolderTabsOutline">Contorno de la pestaña activa</string>
     <string name="FolderTabsCounter">Mostrar contadores de no leídos</string>
     <string name="FolderTabs">Pestañas de carpetas</string>
+    <string name="AvatarCorners">Forma de los avatares</string>
+    <string name="AvatarCornersAlmostSquare">Casi cuadrado</string>
+    <string name="AvatarCornersRound">Círculo</string>
+    <string name="AvatarCornersRounded">Redondeado</string>
+    <string name="AvatarCornersSquare">Cuadrado</string>
+    <string name="SingleCornerRadius">Misma forma para foros</string>
+    <string name="SingleCornerRadiusAbout">Aplicar el mismo redondeo a los avatares de foros y comunidades.</string>
 </resources>

@@ -231,4 +231,11 @@
     <string name="FolderTabsOutline">Etkin sekme çerçevesi</string>
     <string name="FolderTabsCounter">Okunmamış sayaçlarını göster</string>
     <string name="FolderTabs">Klasör sekmeleri</string>
+    <string name="AvatarCorners">Avatar şekli</string>
+    <string name="AvatarCornersAlmostSquare">Neredeyse kare</string>
+    <string name="AvatarCornersRound">Yuvarlak</string>
+    <string name="AvatarCornersRounded">Yuvarlatılmış</string>
+    <string name="AvatarCornersSquare">Kare</string>
+    <string name="SingleCornerRadius">Forumlar için aynı şekil</string>
+    <string name="SingleCornerRadiusAbout">Forum ve topluluk avatarlarına aynı köşe yuvarlaklığını uygula.</string>
 </resources>

@@ -232,7 +232,7 @@
     <string name="BlurAndGlass">Blur and glass</string>
     <string name="BlurAndGlassAbout">Synced with the power saving settings.</string>
     <string name="FolderTabs">Folder tabs</string>
-    <string name="AvatarCorners">Avatar corners</string>
+    <string name="AvatarCorners">Avatar shape</string>
     <string name="SingleCornerRadius">Same shape for forums</string>
     <string name="SingleCornerRadiusAbout">Apply the same corner radius to forum and community avatars.</string>
     <string name="AvatarCornersRound">Circle</string>
