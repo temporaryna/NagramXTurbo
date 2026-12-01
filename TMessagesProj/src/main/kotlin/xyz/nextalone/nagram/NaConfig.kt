@@ -1572,6 +1572,18 @@ object NaConfig {
             ConfigItem.configTypeBool,
             false
         )
+    val avatarCorners =
+        addConfig(
+            "AvatarCorners",
+            ConfigItem.configTypeInt,
+            100
+        )
+    val singleCornerRadius =
+        addConfig(
+            "SingleCornerRadius",
+            ConfigItem.configTypeBool,
+            false
+        )
     val disableComplexAnimations =
         addConfig(
             "DisableComplexAnimations",

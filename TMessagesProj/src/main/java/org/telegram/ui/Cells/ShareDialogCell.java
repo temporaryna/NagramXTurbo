@@ -452,7 +452,8 @@ public class ShareDialogCell extends FrameLayout implements NotificationCenter.N
         Theme.checkboxSquare_checkPaint.setAlpha((int) (checkBox.getProgress() * 255));
         int radius = dp(currentType == TYPE_CREATE ? 24 : 28);
         AndroidUtilities.rectTmp.set(cx - radius, cy - radius, cx + radius, cy + radius);
-        canvas.drawRoundRect(AndroidUtilities.rectTmp, imageView.getRoundRadius()[0], imageView.getRoundRadius()[0], Theme.checkboxSquare_checkPaint);
+        final int ringRadius = imageView.getImageReceiver().getEffectiveRoundRadius()[0];
+        canvas.drawRoundRect(AndroidUtilities.rectTmp, ringRadius, ringRadius, Theme.checkboxSquare_checkPaint);
         super.onDraw(canvas);
     }
 

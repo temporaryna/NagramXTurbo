@@ -394,6 +394,7 @@ import tw.nekomimi.nekogram.utils.AndroidUtil;
 import tw.nekomimi.nekogram.utils.FileUtil;
 import tw.nekomimi.nekogram.utils.ShareUtil;
 import xyz.nextalone.nagram.NaConfig;
+import xyz.nextalone.nagram.helper.AvatarCornerHelper;
 
 public class ProfileActivity extends BaseFragment implements NotificationCenter.NotificationCenterDelegate, DialogsActivity.DialogsActivityDelegate, SharedMediaLayout.SharedMediaPreloaderDelegate, ImageUpdater.ImageUpdaterDelegate, SharedMediaLayout.Delegate, MainTabsActivity.TabFragmentDelegate {
     private RecyclerListView listView;
@@ -1194,7 +1195,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                 } else {
                     rect.set(0f, 0f, thisWidth, thisHeight);
                     placeholderPaint.setAlpha((int) (alpha * foregroundAlpha * 255f));
-                    final int radius = foregroundImageReceiver.getRoundRadius()[0];
+                    final int radius = foregroundImageReceiver.getEffectiveRoundRadius()[0];
                     canvas.drawRoundRect(rect, radius, radius, placeholderPaint);
                 }
             }
@@ -6814,13 +6815,18 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         if (isTopic) {
             return 0;
         }
+        int radius = dp(50);
         if (chatId != 0) {
             TLRPC.Chat chatLocal = getMessagesController().getChat(chatId);
-            if (ChatObject.isForum(chatLocal)) {
+            if (ChatObject.isForum(chatLocal) && !NaConfig.INSTANCE.getSingleCornerRadius().Bool()) {
                 return dp(needInsetForStories() ? 24 : 38);
             }
         }
-        return dp(50);
+        if (AvatarCornerHelper.hasCustomRadius()) {
+            final int sizeDp = radius * 2;
+            return Math.max(1, Math.round(AvatarCornerHelper.getRadius(sizeDp)));
+        }
+        return radius;
     }
 
     private void updateTtlIcon() {

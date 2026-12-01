@@ -63,6 +63,7 @@ import tw.nekomimi.nekogram.config.cell.ConfigCellTextCheck;
 import tw.nekomimi.nekogram.config.cell.ConfigCellTextCheckIcon;
 import tw.nekomimi.nekogram.config.cell.ConfigCellTextInput;
 import tw.nekomimi.nekogram.utils.ShareUtil;
+import tw.nekomimi.nekogram.settings.preview.AvatarCornerPreviewCell;
 import tw.nekomimi.nekogram.settings.preview.BlurAndGlassCell;
 import tw.nekomimi.nekogram.settings.preview.InputBarPreviewCell;
 import tw.nekomimi.nekogram.settings.preview.NotificationMarksCell;
@@ -144,6 +145,11 @@ public class TurboSettingsActivity extends BaseNekoXSettingsActivity implements 
     private final AbstractConfigCell folderTabsCounterRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getFolderTabsCounter()));
     private final AbstractConfigCell hideAllTabRow = cellGroup.appendCell(new ConfigCellTextCheck(NekoConfig.hideAllTab));
     private final AbstractConfigCell dividerFolders = cellGroup.appendCell(new ConfigCellDivider());
+
+    private final AbstractConfigCell headerAvatars = cellGroup.appendCell(new ConfigCellHeader(getString("AvatarCorners")));
+    private final AbstractConfigCell avatarCornersRow = cellGroup.appendCell(new ConfigCellCustom("AvatarCorners", ConfigCellCustom.CUSTOM_ITEM_AvatarCorners, false));
+    private final AbstractConfigCell singleCornerRadiusRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getSingleCornerRadius(), getString(R.string.SingleCornerRadiusAbout)));
+    private final AbstractConfigCell dividerAvatars = cellGroup.appendCell(new ConfigCellDivider());
 
     private final AbstractConfigCell headerMedia = cellGroup.appendCell(new ConfigCellHeader(getString(R.string.MediaSettings)));
     private final AbstractConfigCell swipeAllMediaRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getSwipeAllMedia(), getString(R.string.SwipeAllMediaAbout)));
@@ -365,6 +371,10 @@ public class TurboSettingsActivity extends BaseNekoXSettingsActivity implements 
                 listAdapter.notifyDataSetChanged();
             }
             if (key.equals(NaConfig.INSTANCE.getDateFormatInBubble().getKey())) {
+                NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.reloadInterface);
+            }
+            if (key.equals(NaConfig.INSTANCE.getAvatarCorners().getKey())
+                    || key.equals(NaConfig.INSTANCE.getSingleCornerRadius().getKey())) {
                 NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.reloadInterface);
             }
             if (key.equals(NaConfig.INSTANCE.getFolderTabsOutline().getKey())
@@ -768,6 +778,8 @@ public class TurboSettingsActivity extends BaseNekoXSettingsActivity implements 
                 };
             } else if (viewType == ConfigCellCustom.CUSTOM_ITEM_BlurAndGlass) {
                 view = new BlurAndGlassCell(mContext, cellGroup, blurAndGlassRow);
+            } else if (viewType == ConfigCellCustom.CUSTOM_ITEM_AvatarCorners) {
+                view = new AvatarCornerPreviewCell(mContext, getResourceProvider());
             } else if (viewType == ConfigCellCustom.CUSTOM_ITEM_SaveDeletedCategories) {
                 view = saveDeletedCategoriesCell = new SaveDeletedCategoriesCell(mContext, cellGroup, getResourceProvider());
             } else if (viewType == ConfigCellCustom.CUSTOM_ITEM_FontRegular ||

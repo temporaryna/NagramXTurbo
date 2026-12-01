@@ -23,6 +23,7 @@ import org.telegram.messenger.UserObject;
 import org.telegram.tgnet.TLObject;
 import org.telegram.tgnet.TLRPC;
 import org.telegram.ui.ActionBar.Theme;
+import xyz.nextalone.nagram.helper.AvatarCornerHelper;
 
 public class SenderSelectView extends View implements Theme.Colorable {
     private final static float SPRING_MULTIPLIER = 100f;
@@ -113,7 +114,13 @@ public class SenderSelectView extends View implements Theme.Colorable {
 
         int alpha = (int) (menuProgress * 0xFF);
         backgroundPaint.setAlpha(alpha);
-        canvas.drawCircle(getWidth() / 2f, getHeight() / 2f, Math.min(getWidth(), getHeight()) / 2f, backgroundPaint);
+        if (AvatarCornerHelper.hasCustomRadius()) {
+            float r = AvatarCornerHelper.getRadius(Math.min(getWidth(), getHeight()));
+            AndroidUtilities.rectTmp.set(0, 0, getWidth(), getHeight());
+            canvas.drawRoundRect(AndroidUtilities.rectTmp, r, r, backgroundPaint);
+        } else {
+            canvas.drawCircle(getWidth() / 2f, getHeight() / 2f, Math.min(getWidth(), getHeight()) / 2f, backgroundPaint);
+        }
 
         canvas.save();
         menuPaint.setAlpha(alpha);

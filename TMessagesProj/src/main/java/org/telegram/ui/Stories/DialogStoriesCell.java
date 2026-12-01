@@ -105,6 +105,7 @@ import me.vkryl.android.animator.ReplaceAnimator;
 import tw.nekomimi.nekogram.NekoConfig;
 import tw.nekomimi.nekogram.helpers.TypefaceHelper;
 import tw.nekomimi.nekogram.ui.components.AnimatedTitleView;
+import xyz.nextalone.nagram.helper.AvatarCornerHelper;
 
 @SuppressLint("ViewConstructor")
 public class DialogStoriesCell extends FrameLayout implements NotificationCenter.NotificationCenterDelegate, FactorAnimator.Target {
@@ -1712,7 +1713,11 @@ public class DialogStoriesCell extends FrameLayout implements NotificationCenter
             params.originalAvatarRect.set(x, y, x + finalSize, y + finalSize);
             params.additionalInset = dpf2(1.33f) * progressToCollapsed;
             avatarImage.setAlpha(1f);
-            avatarImage.setRoundRadius((int) radius);
+            final boolean isOwnShapeAvatar = AvatarCornerHelper.shouldKeepOwnShape(currentAccount, dialogId);
+            final int avatarRadius = AvatarCornerHelper.hasCustomRadius() && !isOwnShapeAvatar
+                ? Math.max(1, Math.round(AvatarCornerHelper.getRadius(finalSize)))
+                : (int) radius;
+            avatarImage.setRoundRadius(avatarRadius);
 
             cx = x + radius;
             cy = y + radius;
@@ -1722,7 +1727,14 @@ public class DialogStoriesCell extends FrameLayout implements NotificationCenter
                 backgroundPaint.setColor(getThemedColor(Theme.key_actionBarDefaultArchived));
             }
             if (progressToCollapsed != 0) {
-                canvas.drawCircle(cx, cy, radius + dpf2(1.5f), backgroundPaint);
+                final float bgPad = dpf2(1.5f);
+                if (AvatarCornerHelper.hasCustomRadius() && !isOwnShapeAvatar) {
+                    AndroidUtilities.rectTmp.set(cx - radius - bgPad, cy - radius - bgPad, cx + radius + bgPad, cy + radius + bgPad);
+                    final float bgR = Math.max(1, Math.round(AvatarCornerHelper.getRadius(AndroidUtilities.rectTmp.width())));
+                    canvas.drawRoundRect(AndroidUtilities.rectTmp, bgR, bgR, backgroundPaint);
+                } else {
+                    canvas.drawCircle(cx, cy, radius + bgPad, backgroundPaint);
+                }
             }
 
             canvas.save();
@@ -1768,6 +1780,11 @@ public class DialogStoriesCell extends FrameLayout implements NotificationCenter
                         StoriesUtilities.getUnreadCirclePaint(avatarImage, true);
                 paint.setAlpha(255);
                 radialProgress.setPaint(paint);
+                final boolean hasRectRing = AvatarCornerHelper.hasCustomRadius() && !isOwnShapeAvatar;
+                radialProgress.setRoundRectProgress(hasRectRing);
+                if (hasRectRing) {
+                    radialProgress.setRoundRectRadius(Math.max(1, AvatarCornerHelper.getRadius(avatarImage.getImageWidth())));
+                }
                 radialProgress.setProgressRect(
                         (int) (avatarImage.getImageX() - dp(3)), (int) (avatarImage.getImageY() - dp(3)),
                         (int) (avatarImage.getImageX2() + dp(3)), (int) (avatarImage.getImageY2() + dp(3))

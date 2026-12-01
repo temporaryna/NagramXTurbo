@@ -29,6 +29,7 @@ import org.telegram.ui.Components.AvatarDrawable;
 
 import tw.nekomimi.nekogram.ui.icons.IconsResources;
 import xyz.nextalone.nagram.NaConfig;
+import xyz.nextalone.nagram.helper.AvatarCornerHelper;
 
 class QuickShareAvatarCell implements ValueAnimator.AnimatorUpdateListener {
     private static final long DURATION = 180L;
@@ -327,8 +328,11 @@ class QuickShareAvatarCell implements ValueAnimator.AnimatorUpdateListener {
             avatarDrawable.setInfo(currentAccount, chat);
             imageReceiver.setForUserOrChat(chat, avatarDrawable);
         }
-        imageReceiver.setRoundRadius(dp(QuickShareSelectorDrawable.Sizes.AVATAR / 2f));
-        imageReceiver.setImageCoords(0, 0, dp(QuickShareSelectorDrawable.Sizes.AVATAR), dp(QuickShareSelectorDrawable.Sizes.AVATAR));
+        final int avatarSizePx = dp(QuickShareSelectorDrawable.Sizes.AVATAR);
+        imageReceiver.setRoundRadius(AvatarCornerHelper.hasCustomRadius()
+            ? Math.max(1, Math.round(AvatarCornerHelper.getRadius(avatarSizePx)))
+            : avatarSizePx / 2);
+        imageReceiver.setImageCoords(0, 0, avatarSizePx, avatarSizePx);
 
         final Paint p = cell.getThemedPaint(Theme.key_paint_chatActionText);
         if (displayName != null && p != null) {
