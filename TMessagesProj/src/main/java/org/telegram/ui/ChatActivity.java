@@ -34822,6 +34822,7 @@ public class ChatActivity extends BaseFragment implements
                         }
                     }
                     popupLayout.addView(stickyBottomBar, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.BOTTOM));
+                    popupLayout.setBottomPinnedView(stickyBottomBar);
                     if (popupLayout.getSwipeBack() != null) {
                         popupLayout.getSwipeBack().addOnSwipeBackProgressListener((layout, toProgress, progress) -> stickyBottomBar.setAlpha(1f - progress));
                     }

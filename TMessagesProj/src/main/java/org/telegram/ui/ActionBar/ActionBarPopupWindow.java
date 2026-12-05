@@ -136,6 +136,7 @@ public class ActionBarPopupWindow extends PopupWindow {
         private boolean fitItems;
         private final Theme.ResourcesProvider resourcesProvider;
         private View topView;
+        private View bottomPinnedView;
         protected ActionBarPopupWindow window;
 
         public int subtractBackgroundHeight;
@@ -330,6 +331,7 @@ public class ActionBarPopupWindow extends PopupWindow {
         public void setBackScaleY(float value) {
             if (backScaleY != value) {
                 backScaleY = value;
+                updateBottomPinnedViewOffset();
                 if (animationEnabled && updateAnimation) {
                     int height = getMeasuredHeight() - dp(16);
                     if (shownFromBottom) {
@@ -663,6 +665,23 @@ public class ActionBarPopupWindow extends PopupWindow {
 
         public void setTopView(View topView) {
             this.topView = topView;
+        }
+
+        public void setBottomPinnedView(View view) {
+            bottomPinnedView = view;
+            updateBottomPinnedViewOffset();
+        }
+
+        private void updateBottomPinnedViewOffset() {
+            if (bottomPinnedView != null) {
+                bottomPinnedView.setTranslationY(shownFromBottom || swipeBackGravityBottom ? 0 : getVisibleHeight() - getMeasuredHeight());
+            }
+        }
+
+        @Override
+        protected void onLayout(boolean changed, int left, int top, int right, int bottom) {
+            super.onLayout(changed, left, top, right, bottom);
+            updateBottomPinnedViewOffset();
         }
 
         public void setSwipeBackForegroundColor(int color) {
