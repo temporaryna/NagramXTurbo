@@ -155,17 +155,14 @@ public class FilterTabsView extends FrameLayout {
         public int getWidth(boolean store) {
             final boolean isTitleOnly = NekoConfig.tabsTitleType.Int() == NekoXConfig.TITLE_TYPE_TEXT;
             iconWidth = isTitleOnly ? 0 : FolderIconHelper.getTotalIconWidth();
-            int width = titleWidth = (int) Math.ceil(HintView2.measureCorrectly(getDisplayTitle(), textPaint));
-            width += iconWidth;
+            titleWidth = (int) Math.ceil(HintView2.measureCorrectly(getDisplayTitle(), textPaint));
             int c;
             if (store) {
                 c = delegate.getTabCounter(id);
                 if (c < 0) {
                     c = 0;
                 }
-                if (store) {
-                    counter = c;
-                }
+                counter = c;
             } else {
                 c = counter;
             }
@@ -176,16 +173,21 @@ public class FilterTabsView extends FrameLayout {
             if (c > 0 && isCounterReserved) {
                 String counterText = String.format("%d", c);
                 int counterWidth = (int) Math.ceil(textCounterPaint.measureText(counterText));
-                int countWidth = Math.max(dp(TAB_COUNTER_HEIGHT - 10), counterWidth) + dp(10);
-                counterResultWidth = countWidth + (NekoConfig.tabsTitleType.Int() != NekoXConfig.TITLE_TYPE_ICON ? dp(6) : 0);
-            } else if (c <= 0 && !isDefault && isEditing) {
-                counterResultWidth = dp(TAB_COUNTER_HEIGHT - 5) + (NekoConfig.tabsTitleType.Int() != NekoXConfig.TITLE_TYPE_ICON ? dp(6) : 0);
+                counterResultWidth = Math.max(dp(TAB_COUNTER_HEIGHT - 10), counterWidth) + dp(10);
+            } else if (c <= 0 && !isDefault && isEditing && !isBadgeCounterWidth) {
+                counterResultWidth = dp(TAB_COUNTER_HEIGHT - 5);
             } else {
                 counterResultWidth = 0;
             }
-            width += counterResultWidth;
+            return Math.max(dp(16), getContentWidth(counterResultWidth, 1f));
+        }
 
-            return Math.max(dp(16), width);
+        private int getContentWidth(int countWidth, float counterGapProgress) {
+            int width = iconWidth + titleWidth;
+            if (countWidth != 0 && NekoConfig.tabsTitleType.Int() != NekoXConfig.TITLE_TYPE_ICON) {
+                width += countWidth + dp(6 * counterGapProgress);
+            }
+            return width;
         }
 
         public boolean setTitle(String newTitle, ArrayList<TLRPC.MessageEntity> newEntities, boolean noanimate) {
@@ -410,7 +412,7 @@ public class FilterTabsView extends FrameLayout {
             tabCounterVisible = (countWidth != 0 && !animateCounterRemove) ? (counterText != null ? 1.0f : editingStartAnimationProgress) : 0;
             int tabType = NekoConfig.tabsTitleType.Int();
             final boolean isBadgeCounter = tabType == NekoXConfig.TITLE_TYPE_ICON;
-            tabWidth = getMeasuredWidth() - dp(FolderIconHelper.getTabPadding());
+            tabWidth = currentTab.getContentWidth(animateCounterRemove ? 0 : countWidth, counterText != null ? 1f : editingStartAnimationProgress);
             float textX = ((getMeasuredWidth() - tabWidth) / 2f) + (tabType == NekoXConfig.TITLE_TYPE_TEXT ? 0 : currentTab.iconWidth);
             if (animateTextX) {
                 textX = textX * changeProgress + animateFromTextX * (1f - changeProgress);
@@ -719,22 +721,18 @@ public class FilterTabsView extends FrameLayout {
 
             int countWidth;
             String counterText = null;
-            if (currentTab.counter > 0) {
+            if (currentTab.counter > 0 && NaConfig.INSTANCE.getFolderTabsCounter().Bool()) {
                 counterText = String.format("%d", currentTab.counter);
                 int counterWidth = (int) Math.ceil(textCounterPaint.measureText(counterText));
                 countWidth = Math.max(dp(TAB_COUNTER_HEIGHT - 10), counterWidth) + dp(10);
             } else {
                 countWidth = 0;
             }
-            int tabWidth;
-            int tabType = NekoConfig.tabsTitleType.Int();
-            if (tabType == NekoXConfig.TITLE_TYPE_TEXT) {
-                tabWidth = currentTab.titleWidth + (countWidth != 0 ? countWidth + dp(6 * (counterText != null ? 1.0f : editingStartAnimationProgress)) : 0);
-            } else if (tabType == NekoXConfig.TITLE_TYPE_ICON) {
-                tabWidth = currentTab.iconWidth + (countWidth != 0 ? countWidth : 0);
-            } else {
-                tabWidth = currentTab.iconWidth + currentTab.titleWidth + (countWidth != 0 ? countWidth + dp(6 * (counterText != null ? 1.0f : editingStartAnimationProgress)) : 0);
+            if (!currentTab.isDefault && (isEditing || editingStartAnimationProgress != 0)) {
+                countWidth = (int) (countWidth + (dp(TAB_COUNTER_HEIGHT) - countWidth) * editingStartAnimationProgress);
             }
+            int tabType = NekoConfig.tabsTitleType.Int();
+            int tabWidth = currentTab.getContentWidth(countWidth, counterText != null ? 1.0f : editingStartAnimationProgress);
             int textX = (getMeasuredWidth() - tabWidth) / 2 + currentTab.iconWidth;
 
             if (textX != lastTextX) {
@@ -928,6 +926,7 @@ public class FilterTabsView extends FrameLayout {
     private int tabLineColorKey = Theme.key_actionBarTabLine;
     private int lastTabsTitleType = -1;
     private boolean lastFolderTabsCounter = true;
+    private boolean isTabsStyleChanged;
     private int activeTextColorKey = Theme.key_actionBarTabActiveText;
     private int unactiveTextColorKey = Theme.key_actionBarTabUnactiveText;
     private int selectorColorKey = Theme.key_actionBarTabSelector;
@@ -1691,10 +1690,17 @@ public class FilterTabsView extends FrameLayout {
 
     private void invalidateTabsWidthCache() {
         allTabsWidth = 0;
+        if (!NekoConfig.hideAllTab.Bool()) {
+            final FilterTabsView.Tab defaultTab = findDefaultTab();
+            if (defaultTab != null) {
+                defaultTab.setTitle(LocaleController.getString(R.string.FilterAllChats), null, false);
+            }
+        }
         for (int i = 0; i < tabs.size(); i++) {
             allTabsWidth += tabs.get(i).getWidth(true) + dp(FolderIconHelper.getTabPadding());
         }
         invalidated = true;
+        isTabsStyleChanged = true;
         requestLayout();
     }
 
@@ -1722,13 +1728,14 @@ public class FilterTabsView extends FrameLayout {
             }
             int prevWidth = additionalTabWidth;
             additionalTabWidth = trueTabsWidth < width ? (width - trueTabsWidth) / tabs.size() : 0;
-            if (prevWidth != additionalTabWidth) {
+            if (prevWidth != additionalTabWidth || isTabsStyleChanged) {
                 ignoreLayout = true;
                 RecyclerView.ItemAnimator animator = listView.getItemAnimator();
                 listView.setItemAnimator(null);
                 adapter.notifyDataSetChanged();
                 listView.setItemAnimator(animator);
                 ignoreLayout = false;
+                isTabsStyleChanged = false;
             }
             updateTabsWidths();
             invalidated = false;
