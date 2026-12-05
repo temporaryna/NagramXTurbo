@@ -155,6 +155,7 @@ Synced with Telegram 13.0.3. User-visible from upstream since 13.0.2:
 - Builds for `arm64-v8a` (64-bit) and `armeabi-v7a` (32-bit); in-app update auto-picks the matching APK by device arch
 
 ## Fixes
+- Share sheet: the outline around the active folder tab is no longer cut off at the top and bottom
 - Folder tabs: with only a few folders the title, icon and counter sit centered in each tab, and the highlight stays inside the row and no longer jumps at the end of a tab switch
 - Folder tabs: tabs are resized right away when the unread counters setting or the tab style is toggled in Turbo settings — no need to leave and re-enter the chat list
 - Folder tabs: in the icons-only style the tabs no longer grow wider when you start editing folders
