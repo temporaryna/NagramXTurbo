@@ -385,9 +385,24 @@ abstract class TelegramStringsTask : DefaultTask() {
             baseFiles.addAll(forkFiles)
         }
 
+        // A regional tag is not a complete translation: values-<lang>-rXX/ carries
+        // only the strings that differ from the language (17 rows upstream), so the
+        // regional asset must see the base values-<lang>/ first and overlay the
+        // region on top — the same union dev has always built. Without it the
+        // regional bin drops to a few hundred entries and the app falls back to
+        // English for everything the region does not carry.
         for ((languageTag, files) in localizedFilesByTag) {
+            val baseTag = languageTag.substringBefore('-')
+            val merged = if (languageTag != baseTag && baseTag in localizedFilesByTag) {
+                ArrayList<File>(localizedFilesByTag.getValue(baseTag)).apply {
+                    addAll(files)
+                }
+            } else {
+                files
+            }
+
             addLocalization(
-                files = files,
+                files = merged,
                 languageTag = languageTag
             )
         }

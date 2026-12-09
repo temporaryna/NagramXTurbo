@@ -56,6 +56,7 @@ import java.security.NoSuchAlgorithmException;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
 import java.util.concurrent.CopyOnWriteArrayList;
@@ -785,8 +786,20 @@ public class EmojiHelper extends BaseRemoteHelper implements NotificationCenter.
             serializedData.cleanup();
 
             AndroidUtilities.runOnUIThread(() -> {
+                // Replace only the remote packs: the list also holds the user's
+                // imported packs (EmojiPackBase, added by loadCustomEmojiPacks),
+                // and clear() would wipe them until the next app start.
+                // removeIf cannot be used — this is a CopyOnWriteArrayList and its
+                // iterator refuses removal; rebuild through a filtered copy instead.
+                List<EmojiPackBase> kept = new ArrayList<>(emojiPacksInfo.size() + complete.size());
+                for (EmojiPackBase pack : emojiPacksInfo) {
+                    if (!(pack instanceof EmojiPackInfo)) {
+                        kept.add(pack);
+                    }
+                }
+                kept.addAll(complete);
                 emojiPacksInfo.clear();
-                emojiPacksInfo.addAll(complete);
+                emojiPacksInfo.addAll(kept);
             });
         }
         delegate.onTLResponse(null, null);
