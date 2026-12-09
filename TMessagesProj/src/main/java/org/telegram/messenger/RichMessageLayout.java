@@ -144,6 +144,8 @@ import java.util.Stack;
 import java.util.concurrent.atomic.AtomicReference;
 import me.vkryl.android.util.ClickHelper;
 import me.vkryl.core.BitwiseUtils;
+import tw.nekomimi.nekogram.helpers.TypefaceHelper;
+import tw.nekomimi.nekogram.parts.RichMessageTransHelper;
 
 public class RichMessageLayout {
 
@@ -204,6 +206,8 @@ public class RichMessageLayout {
 
     private int fontSize;
     private float density;
+    private boolean translated;
+    private String translatedLanguage;
 
     public boolean isRtl() { return richMessage != null && richMessage.rtl; }
     public boolean isOut() { return messageObject != null && messageObject.isOutOwner(); }
@@ -232,6 +236,9 @@ public class RichMessageLayout {
         density = AndroidUtilities.density;
         textPaint.setTextSize(dp(fontSize));
         numTextPaint.setTextSize(dp(fontSize));
+        Typeface bodyTypeface = TypefaceHelper.resolveCustomFont(TypefaceHelper.FONT_CATEGORY_REGULAR, Typeface.DEFAULT);
+        textPaint.setTypeface(bodyTypeface);
+        numTextPaint.setTypeface(bodyTypeface);
     }
 
     /** Uses the message renderer for editable inline buttons without laying out a message. */
@@ -282,11 +289,15 @@ public class RichMessageLayout {
     }
 
     public boolean needsUpdate(TL_iv.RichMessage newRichMessage, int maxWidth) {
+        boolean newTranslated = RichMessageTransHelper.isTranslated(messageObject);
+        String newTranslatedLanguage = RichMessageTransHelper.getTranslatedLanguage(messageObject);
         return (
             richMessage != newRichMessage ||
             fontSize != SharedConfig.fontSize ||
             Math.abs(density - AndroidUtilities.density) > 0.1f ||
-            maxWidth != this.maxWidth
+            maxWidth != this.maxWidth ||
+            translated != newTranslated ||
+            !TextUtils.equals(translatedLanguage, newTranslatedLanguage)
         );
     }
 
@@ -387,8 +398,13 @@ public class RichMessageLayout {
         joinedText = "";
         fontSize = SharedConfig.fontSize;
         density = AndroidUtilities.density;
+        translated = RichMessageTransHelper.isTranslated(messageObject);
+        translatedLanguage = RichMessageTransHelper.getTranslatedLanguage(messageObject);
         textPaint.setTextSize(dp(SharedConfig.fontSize));
         numTextPaint.setTextSize(dp(SharedConfig.fontSize));
+        Typeface bodyTypeface = TypefaceHelper.resolveCustomFont(TypefaceHelper.FONT_CATEGORY_REGULAR, Typeface.DEFAULT);
+        textPaint.setTypeface(bodyTypeface);
+        numTextPaint.setTypeface(bodyTypeface);
         isPart = false;
 
         richMessage = null;
@@ -2168,7 +2184,9 @@ public class RichMessageLayout {
         if (text instanceof TL_iv.textEmpty) {
 
         } else if (text instanceof TL_iv.textPlain) {
-            out.append(((TL_iv.textPlain) text).text);
+            String plainText = ((TL_iv.textPlain) text).text;
+            String translatedText = RichMessageTransHelper.getCachedTranslation(messageObject, plainText);
+            out.append(translatedText != null ? translatedText : (plainText == null ? "" : plainText));
         } else if (text instanceof TL_iv.textDiff) {
             final TL_iv.textDiff textDiff = (TL_iv.textDiff) text;
             final boolean textEmpty = RichTextStyle.isEmpty(textDiff.text);
@@ -2459,16 +2477,16 @@ public class RichMessageLayout {
         public Typeface getTypeface() {
             final int block = flags & TEXT_FLAG_BLOCKS;
             if (block == TEXT_FLAG_BLOCK_CODE) {
-                return Typeface.MONOSPACE;
+                return TypefaceHelper.resolveCustomFont(TypefaceHelper.FONT_CATEGORY_MONO, Typeface.MONOSPACE);
             } else if (block == TEXT_FLAG_BLOCK_QUOTE_CAPTION) {
                 return AndroidUtilities.bold();
             } else if (block >= 1 && block <= 6) {
                 if (hasFlag(flags, TEXT_FLAG_ITALIC)) {
-                    return AndroidUtilities.getTypeface(AndroidUtilities.TYPEFACE_ROBOTO_MEDIUM_ITALIC);
+                    return AndroidUtilities.getTypeface(AndroidUtilities.TYPEFACE_MERRIWEATHER_BOLD_ITALIC);
                 }
-                return AndroidUtilities.bold();
+                return AndroidUtilities.getTypeface(AndroidUtilities.TYPEFACE_MERRIWEATHER_BOLD);
             } else if (hasFlag(flags, TEXT_FLAG_MONO)) {
-                return Typeface.MONOSPACE;
+                return TypefaceHelper.resolveCustomFont(TypefaceHelper.FONT_CATEGORY_MONO, Typeface.MONOSPACE);
             }
             final boolean bold = hasFlag(flags, TEXT_FLAG_BOLD);
             final boolean italic = hasFlag(flags, TEXT_FLAG_ITALIC) || block == TEXT_FLAG_BLOCK_PULLQUOTE;
@@ -7539,7 +7557,7 @@ public class RichMessageLayout {
                     imageReceiver.setImage(ImageLocation.getForWebFile(webFile), null, null, null, root.messageObject, 0);
                 }
             } else {
-                final String url = AndroidUtilities.formapMapUrl(currentAccount, block.geo.lat, block.geo._long, wDp, hDp, true, zoom, -1);
+                final String url = AndroidUtilities.formapMapUrl(false, block.geo.lat, block.geo._long, wDp, hDp, true, zoom);
                 if (url != null) {
                     imageReceiver.setImage(url, null, null, null, 0);
                 }

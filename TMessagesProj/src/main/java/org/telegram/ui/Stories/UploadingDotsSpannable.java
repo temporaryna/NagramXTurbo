@@ -112,5 +112,4 @@ public class UploadingDotsSpannable extends ReplacementSpan {
         }
         return result == null ? text : result;
     }
-
 }

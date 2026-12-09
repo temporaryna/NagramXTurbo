@@ -78,7 +78,7 @@ public class SpoilerEffectBitmapFactory {
         return shaderPaint;
     }
 
-    private void doDraw(Canvas canvas) {
+    private synchronized void doDraw(Canvas canvas) {
         for (PointsBuffer buffer : buffers) {
             buffer.reset();
         }

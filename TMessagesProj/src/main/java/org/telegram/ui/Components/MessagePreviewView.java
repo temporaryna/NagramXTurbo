@@ -73,6 +73,8 @@ import org.telegram.ui.Components.blur3.BlurredBackgroundDrawableViewFactory;
 import org.telegram.ui.Components.blur3.drawable.color.impl.BlurredBackgroundProviderImpl;
 import org.telegram.ui.PremiumPreviewFragment;
 
+import xyz.nextalone.nagram.helper.ForwardTextEdit;
+
 import java.util.ArrayList;
 import java.util.HashSet;
 
@@ -1038,6 +1040,25 @@ public class MessagePreviewView extends FrameLayout {
                     captionButton = null;
                 }
 
+                ArrayList<MessageObject> forwardEditMessages = new ArrayList<>();
+                messagePreviewParams.forwardMessages.getSelectedMessages(forwardEditMessages);
+                if (ForwardTextEdit.getEditableMessage(forwardEditMessages) != null) {
+                    ActionBarMenuSubItem editForwardTextItem = new ActionBarMenuSubItem(context, true, false, resourcesProvider);
+                    boolean isEditMode = chatActivity.isForwardTextEditModeEntered();
+                    editForwardTextItem.setTextAndIcon(LocaleController.getString(isEditMode ? R.string.ForwardTextEditMenuCancel : R.string.ForwardTextEditMenuTitle), isEditMode ? R.drawable.baseline_close_24 : R.drawable.msg_edit);
+                    editForwardTextItem.setOnClickListener(view -> {
+                        chatActivity.toggleForwardTextEditMode();
+                        boolean isEnteredNow = chatActivity.isForwardTextEditModeEntered();
+                        editForwardTextItem.setTextAndIcon(LocaleController.getString(isEnteredNow ? R.string.ForwardTextEditMenuCancel : R.string.ForwardTextEditMenuTitle), isEnteredNow ? R.drawable.baseline_close_24 : R.drawable.msg_edit);
+                    });
+                    menu.addView(editForwardTextItem, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 48));
+                } else if (!BuildVars.TURBO_BASE && forwardEditMessages.size() == 1 && forwardEditMessages.get(0) != null && forwardEditMessages.get(0).messageOwner != null && forwardEditMessages.get(0).messageOwner.rich_message != null) {
+                    ActionBarMenuSubItem editRichItem = new ActionBarMenuSubItem(context, true, false, resourcesProvider);
+                    editRichItem.setTextAndIcon(LocaleController.getString(R.string.ForwardTextEditMenuTitle), R.drawable.msg_edit);
+                    editRichItem.setOnClickListener(view -> chatActivity.startForwardRichEdit());
+                    menu.addView(editRichItem, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 48));
+                }
+
                 ActionBarMenuSubItem changeRecipientView = new ActionBarMenuSubItem(context, true, false, resourcesProvider);
                 changeRecipientView.setOnClickListener(view -> selectAnotherChat(true));
                 changeRecipientView.setTextAndIcon(LocaleController.getString(R.string.ChangeRecipient), R.drawable.msg_forward_replace);
@@ -1154,6 +1175,22 @@ public class MessagePreviewView extends FrameLayout {
                 applyChanges.setTextAndIcon(LocaleController.getString(R.string.ApplyChanges), R.drawable.msg_select);
                 applyChanges.setOnClickListener(v -> dismiss(true));
                 menu.addView(applyChanges, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 48));
+
+                ActionBarMenuSubItem sendMessagesView = new ActionBarMenuSubItem(context, false, false, resourcesProvider);
+                sendMessagesView.setTextAndIcon(LocaleController.getString(messagePreviewParams.webpage.document != null ? messagePreviewParams.isVideo ? R.string.PreviewSendVideo : R.string.PreviewSendFile : R.string.PreviewSendPhoto), R.drawable.msg_send);
+                if (messagePreviewParams.webpage.document != null || messagePreviewParams.webpage.photo != null) {
+                    menu.addView(sendMessagesView, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 48));
+                }
+                sendMessagesView.setOnClickListener(v -> {
+                    if (chatActivity.isInScheduleMode()) {
+                        AlertsCreator.createScheduleDatePickerDialog(
+                                chatActivity.getParentActivity(),
+                                chatActivity.getDialogId(),
+                                (notify, scheduleDate, scheduleRepeatPeriod) -> MessagePreviewView.this.sendWebpageMedia(notify, scheduleDate));
+                    } else {
+                        sendWebpageMedia(true, 0);
+                    }
+                });
 
                 ActionBarMenuSubItem deleteLink = new ActionBarMenuSubItem(context, true, false, true, resourcesProvider);
                 deleteLink.setTextAndIcon(LocaleController.getString(R.string.DoNotLinkPreview), R.drawable.msg_delete);
@@ -2044,6 +2081,10 @@ public class MessagePreviewView extends FrameLayout {
     }
 
     protected void didSendPressed() {
+
+    }
+
+    protected void sendWebpageMedia(boolean notify, int scheduleDate) {
 
     }
 

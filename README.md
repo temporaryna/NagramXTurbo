@@ -1,46 +1,79 @@
-## Telegram messenger for Android
+<div align="center">
+  <img src="logo.png" width="96" alt="Nagram X Turbo logo">
+</div>
 
-[Telegram](https://telegram.org) is a messaging app with a focus on speed and security. It’s superfast, simple and free.
-This repo contains the official source code for [Telegram App for Android](https://play.google.com/store/apps/details?id=org.telegram.messenger).
+# Nagram X Turbo
 
-## Creating your Telegram Application
+A fork of the [Nagram X](https://github.com/risin42/NagramX) **Telegram client for Android** with bug fixes and focused UX tweaks — no flashy widgets, just the small things that make everyday use a bit nicer. Separate package (`nu.gpu.nagramxturbo`), keystore and remote-config: an independent app that installs alongside Nagram X or the official Telegram client (chats are shared per account).
 
-We welcome all developers to use our API and source code to create applications on our platform.
-There are several things we require from **all developers** for the moment.
+Based on Nagram X [12.10.0-a6c7d0a](https://github.com/risin42/NagramX/commit/a6c7d0aec95f829a63aaa7bc591b8e809af84636) — the final Nagram X release (the project is now archived) — with Telegram updates applied directly from the official client source; currently synced to Telegram [13.2.2-21f7d109](https://github.com/DrKLO/Telegram/commit/21f7d109da6ab3506c9e9577f98c6a38771ab335).
 
-1. [**Obtain your own api_id**](https://core.telegram.org/api/obtaining_api_id) for your application.
-2. Please **do not** use the name Telegram for your app — or make sure your users understand that it is unofficial.
-3. Kindly **do not** use our standard logo (white paper plane in a blue circle) as your app's logo.
-3. Please study our [**security guidelines**](https://core.telegram.org/mtproto/security_guidelines) and take good care of your users' data and privacy.
-4. Please remember to publish **your** code too in order to comply with the licences.
+Turbo updates on its own — in-app updates work independently of Nagram X.
 
-### API, Protocol documentation
+## Features (vs Nagram X)
 
-Telegram API manuals: https://core.telegram.org/api
+- **Hidden chats (PIN zone)**: hide selected chats behind a PIN — they vanish from the chat list, unread counters, search and forwarding targets until unlocked (long-press the Chats tab; an optional hold gesture on the tab shows them in 5 seconds and hides in 2, off by default; with the bottom tab bar hidden, the same toggle sits in the chat list menu). While unlocked the Chats tab is struck through, leaving the app or the auto-lock timer re-hides everything, screenshots are blocked; notifications and incoming calls are masked (normal / without content / pseudonym / silent) with per-chat and standard pseudonyms; zone settings hold the password, fingerprint, auto-lock, masking modes, a hidden chats manager (search, pseudonyms, unhide) and a red reset action; nothing appears anywhere until a password is set.
+- **Landscape calls**: the call window follows the system auto-rotate on every device; the outgoing video keeps tracking how you hold it.
+- **Video call display modes**: a button next to the call controls cycles how the peer's video fits the screen — the full frame with black bars or edge-to-edge fill (remembered across calls); pinch zoom keeps its scale when you let go, and your own preview thumbnail shows the whole camera frame instead of a crop.
+- **Share sheet**: folder tabs with an animated swipe between folders, remembers the last opened folder, forwarding toggles (hide sender / hide caption / silent / comment position before-after), "Send later" and "Send when online", forward from protected chats as copies (ask / always / never; missing media downloads in the background with a progress notification and the copies are sent when ready; the ask covers the media viewer, profile shared-media tabs and the audio player too), edit the message text before forwarding (changed text is sent as a copy; the pencil is available in the share sheet, beside the comment field in the chat picker and in the preview bar menu), copies reference the original media on the server when possible (no re-download, albums as one group; the background download queue remains the fallback), rich posts with structured content are forwarded as full copies too — no author header, media by reference, the hide-caption toggle strips them to their media, and the text edit opens the rich editor (on free accounts the app asks before converting a rich post to plain text), text formatting in the comment field (long-press to select and style). The media viewer's forward menu, the message menu, the multi-select menu, the profile media bar and the audio player all offer a Fast forward item for this share sheet; the selection bar's right button is configurable (Forward / Fast forward / no-quote) via long-press like the left one.
+- **Complex animations toggle** (Turbo → Animations): one switch turns off the heavy per-frame effects — the profile avatar "droplet", screen-open blur, fireworks and message loading skeletons — for smoother scrolling on older devices; on low-performance devices it is enabled out of the box. The "Blur and glass" row next to it mirrors Telegram's own blur/liquid-glass power-saving switches in both directions.
+- **Turbo settings section**: all Turbo settings in one place — app icon picker, input bar (iOS), action button style, media viewer, forwarding, animations, deleted messages and fonts, next to the Nagram X settings groups.
+- **Speed boosts** (Turbo → Network, off by default): download lifts limits to Premium level — big files download faster without a Premium subscription, and stories, audio and secret-chat files download faster too; the upload boost sits next to it. Experimental: server limits may sometimes slow downloads back down.
+- **Deleted messages**: per-category save settings (text and media for private chats, channels and groups) as a checkbox list directly in the settings — no more hidden popups; all categories are on by default.
+- **About screen**: the project's own links — the Turbo channel and GitHub — plus the current build version; also opens from the Settings version menu.
+- **App icon**: 15 exclusive themes in three picker sections (Standard / Turbo / Hidden easter egg), the Turbo theme as the new default, classic themes with a "modern" look (full background, bigger plane), monochrome icons sized for the system stroke, notification mark follows the app icon (or Telegram / NekoX), test notification by long-pressing the preview; switching applies instantly on tap with an optional restart, and the mark matches the icon's visual style (classic icons use the plain Telegram plane).
+- **iOS-style input bar** (Turbo → Input Bar, off by default): glass capsule field with round button bubbles — three independent toggles (button placement, iOS appearance, compact mode). The slow mode wait timer in the send slot is always a round dial: it starts full, melts counter-clockwise as the wait goes down (countdown in the middle), matches the send button size in both bar looks, and opens the boost bypass on tap when available.
+- **Input bar text size** (Turbo → Input Bar): turn "Same as chat" off and pick a separate 12–30 text size for the message input field; changes apply to the open chat instantly, with a live "Hello" preview in the input bar mock above the setting. The same size is used by every message-typing field outside the chat bar — the media send caption, the attach menu, gallery and file picker captions, the share sheet comment and the group-call chat — and by the search fields: chats list, in-chat, settings, shared media, emoji and stickers.
+- **Action button style** (Turbo → Input Bar): Accent / Neutral / White for the send, voice and apply buttons everywhere they show (input bar in glass form, share sheet / photo picker / attach menu / rich editor as a solid circle); replaces the white-send toggle. The neutral and white styles come with a "Button outline" toggle — a thin outline colored like the button icon (theme palette), in both themes and both bar looks; the accent style has no outline.
+- **Hide AI button** (Turbo → Input Bar, off by default): hides the AI button that appears over the input field on long texts (chat bar, media captions in the send sheet, attach menu and photo viewer) so it can't be tapped by accident; a saved rich draft keeps its button.
+- **Hide encryption emoji in calls** (Turbo → Calls, off by default): the emoji row shown in calls that looks like an encryption status — one-on-one calls show no row, group calls keep the "Encrypted" cell but without the emoji.
+- **Avatar corners** (Turbo → Avatar corners): a slider sets how much avatars are rounded everywhere — the chat list, profile, search, drawer, members, headers and story rings; 100% keeps the circle (default), 0% makes them square. A preview with four sample avatars and four presets (Circle / Rounded / Almost square / Square) sit in the section, and the change applies on the spot.
+- **Hide pinned messages bar** (Turbo → Chat Settings, off by default): removes the pinned messages bar at the top of the chat.
+- **Auto-mute on join** (Turbo → Notifications, off by default): every channel or group you join — Join button, search or an invite link — starts muted; unmute it manually whenever you want.
+- **Message date in bubbles** (Turbo → Media, off by default): the sending date next to the time in every message — no need to open the message details to see when it was sent; date format selector (9 patterns with a live preview in the settings).
+- **Custom fonts**: pick by category (Regular / Bold / Italic / Mono), import your own `.ttf`/`.otf` from chat, text size in every input field, optional synthetic thickening of bold text without a real bold weight.
+- **Numeric-id profile links**: the `tg://openmessage?user_id=`, `tg://user?id=` and `t.me/@id` links our profile sheet copies now open the chat even for users not in your local cache (server-side resolve); broken links show a clear message.
+- **In-chat search by user id**: in group and supergroup search, type `from:<id>` (or `id:<id>`) and press search — all messages from that sender, even one who left the group or is only known by id (from a forwarded message, an admin log); words after the id search inside their messages; unknown ids are resolved on the server.
+- **Media viewer**: swipe GIFs with photos and videos (toggle, off by default), instant swipe in large chats, optional scroll-to-seen-photo on close, seamless video handoff (opens at preview position, resumes on close/scroll-back; off by default), auto-rotate button (off / fit content / always), Photo HDR toggle (on by default), editor pencil auto-downloads missing media (progress dialog, asks for files over 100 MB) and is available for videos too.
+- **Deleted messages**: save with filtering by chat category.
+- **Base build**: a ToS-friendlier APK without the disputable features (deleted/edited saving, ghost mode, last seen history, regex filters, protected-forward, local premium), published side by side with the regular one, with its own in-app update channel. Base builds identify themselves with a "_base" suffix in the version number; the version string in settings is two lines (architecture and build type on the second line).
+- **App updates**: in-app check and download of new builds (manual + automatic, once a day); beta channel — every staging build arrives as a regular in-app update, switchable right in the update screen.
+- **Bookmarks manager** in the chats menu (instead of a settings link).
+- **Folders**: edit folder membership from the chat list — add or remove chats to/from any folder in one go.
+- **Audio**: background music pauses or ducks when playing videos, voice messages, and round videos (resumes after).
 
-MTproto protocol manuals: https://core.telegram.org/mtproto
+Full list & history — [CHANGELOG.md](CHANGELOG.md).
 
-### Compilation Guide
+## Download
 
-**Note**: In order to support [reproducible builds](https://core.telegram.org/reproducible-builds), this repo contains dummy release.keystore,  google-services.json and filled variables inside BuildVars.java. Before publishing your own APKs please make sure to replace all these files with your own.
+- [Latest release](https://github.com/temporaryna/NagramXTurbo/releases/latest) — APKs for `arm64-v8a` (64-bit) and `armeabi-v7a` (32-bit); in-app update picks the right one automatically
+- [Telegram channel](https://t.me/nagramxturbo) — dev builds
 
-You will require Android Studio 2025.1.4, Android NDK 27.2.12479018 and Android SDK 36.
+## Discussion & support
 
-1. Clone the Telegram source code with its submodules:
+- [4pda topic](https://4pda.to/forum/index.php?showtopic=1123710)
+- [Report a bug](https://github.com/temporaryna/NagramXTurbo/issues)
+
+## Verify APK
+
+- Package name: `nu.gpu.nagramxturbo`
+- Signing certificate SHA-256: `97:A8:4E:DE:76:3B:91:F4:F3:C8:6D:AD:1F:27:BD:1A:20:61:84:81:4A:DA:B1:B5:B7:10:13:45:E8:E6:AE:8D`
+
+## Build
+
+You will require Android Studio, Android NDK 27.2.12479018 and Android SDK 36/37.
+
+1. Clone with submodules (third_party — ffmpeg/dav1d/libvpx — are submodules):
    ```bash
-   git clone --recursive --shallow-submodules https://github.com/DrKLO/Telegram.git Telegram
+   git clone --recursive https://github.com/temporaryna/NagramXTurbo.git
    ```
-   In case you forgot the `--recursive` flag, change to the `Telegram` directory and run:
+   Already cloned without submodules:
    ```bash
-   git submodule init && git submodule update --init --recursive --depth=1
+   git submodule update --init --recursive
    ```
-2. Copy your release.keystore into TMessagesProj/config
-3. Fill out RELEASE_KEY_PASSWORD, RELEASE_KEY_ALIAS, RELEASE_STORE_PASSWORD in gradle.properties to access your  release.keystore
-4.  Go to https://console.firebase.google.com/, create two android apps with application IDs org.telegram.messenger and org.telegram.messenger.beta, turn on firebase messaging and download google-services.json, which should be copied to the same folder as TMessagesProj.
-5. Open the project in the Studio (note that it should be opened, NOT imported).
-6. Fill out values in TMessagesProj/src/main/java/org/telegram/messenger/BuildVars.java – there’s a link for each of the variables showing where and which data to obtain.
-7. You are ready to compile Telegram.
+2. Put `TELEGRAM_APP_ID` / `TELEGRAM_APP_HASH` and keystore creds in `local.properties` (see the [Nagram X](https://github.com/risin42/NagramX) build guide).
+3. `./gradlew :TMessagesProj:assembleStaging` (or `assembleRelease`).
 
-### Localization
+## Acknowledgments
 
-We moved all translations to https://translations.telegram.org/en/android/. Please use it.
+Based on [Nagram X](https://github.com/risin42/NagramX).

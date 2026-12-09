@@ -100,6 +100,9 @@ import java.util.HashSet;
 import me.vkryl.android.animator.BoolAnimator;
 import me.vkryl.android.animator.FactorAnimator;
 
+import tw.nekomimi.nekogram.helpers.HiddenChatsHelper;
+import tw.nekomimi.nekogram.NekoConfig;
+
 public class GroupCreateActivity extends BaseFragment implements NotificationCenter.NotificationCenterDelegate, FactorAnimator.Target, View.OnClickListener, WindowAnimatedInsetsProvider.Listener {
     private final int ADDITIONAL_LIST_HEIGHT_DP = Build.VERSION.SDK_INT >= 31 ? 48 : 0;
 
@@ -579,7 +582,7 @@ public class GroupCreateActivity extends BaseFragment implements NotificationCen
                     }
                     if (chatType == ChatObject.CHAT_TYPE_CHAT && selectedContacts.size() == getMessagesController().maxGroupCount) {
                         AlertDialog.Builder builder = new AlertDialog.Builder(getParentActivity());
-                        builder.setTitle(getString(R.string.AppName));
+                        builder.setTitle(getString(R.string.NagramX));
                         builder.setMessage(getString(R.string.SoftUserLimitAlert));
                         builder.setPositiveButton(getString(R.string.OK), null);
                         showDialog(builder.create());
@@ -1203,6 +1206,11 @@ public class GroupCreateActivity extends BaseFragment implements NotificationCen
             }
             if (isNeverShare || isAlwaysShare || isCall) {
                 ArrayList<TLRPC.Dialog> dialogs = getMessagesController().getAllDialogs();
+                for (int i = dialogs.size() - 1; i >= 0; i--) {
+                    if (HiddenChatsHelper.isInvisibleDialog(currentAccount, dialogs.get(i).id)) {
+                        dialogs.remove(i);
+                    }
+                }
                 if (isCall) {
                     for (int a = 0, N = dialogs.size(); a < N; a++) {
                         TLRPC.Dialog dialog = dialogs.get(a);
@@ -1282,7 +1290,7 @@ public class GroupCreateActivity extends BaseFragment implements NotificationCen
                 firstName = chat.title;
                 lastName = "";
             }
-            if (LocaleController.nameDisplayOrder == 1) {
+            if (NekoConfig.nameOrder.Int() == 1) {
                 if (!TextUtils.isEmpty(firstName)) {
                     return firstName.substring(0, 1).toUpperCase();
                 } else if (!TextUtils.isEmpty(lastName)) {

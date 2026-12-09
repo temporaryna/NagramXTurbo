@@ -12,11 +12,14 @@ import android.text.util.Linkify;
 import android.util.LongSparseArray;
 import android.util.SparseBooleanArray;
 
+import org.telegram.messenger.BuildVars;
 import org.telegram.tgnet.ConnectionsManager;
 import org.telegram.tgnet.TLObject;
 import org.telegram.tgnet.TLRPC;
 import org.telegram.ui.ChatActivity;
 import org.telegram.ui.Components.MessagePreviewView;
+
+import xyz.nextalone.nagram.helper.RichCopySender;
 
 import java.util.ArrayList;
 
@@ -200,6 +203,14 @@ public class MessagePreviewParams {
         this.isSecret = secret;
         this.noforwards = secret || noforwards;
         this.monoforum = monoforum;
+    }
+
+    public MessagePreviewParams(boolean secret, boolean noforwards, boolean monoforum, boolean hideForwardSendersName, boolean hideCaption) {
+        this.isSecret = secret;
+        this.noforwards = secret || noforwards;
+        this.monoforum = monoforum;
+        this.hideForwardSendersName = hideForwardSendersName;
+        this.hideCaption = hideCaption;
     }
 
     public void updateReply(MessageObject replyMessageObject, MessageObject.GroupedMessages group, long dialogId, ChatActivity.ReplyQuote replyQuote) {
@@ -392,6 +403,8 @@ public class MessagePreviewParams {
                 MessageObject messageObject = forwardMessages.get(i);
                 if (!TextUtils.isEmpty(messageObject.caption)) {
                     hasCaption = true;
+                } else if (!BuildVars.TURBO_BASE && messageObject.messageOwner != null && messageObject.messageOwner.rich_message != null && !RichCopySender.collectRichMedia(messageObject.messageOwner.rich_message).isEmpty()) {
+                    hasCaption = true;
                 }
                 if (!isSecret) {
                     if (messageObject.messageOwner.fwd_from != null) {
@@ -552,6 +565,10 @@ public class MessagePreviewParams {
     private MessagePreviewView previewView;
     public void attach(MessagePreviewView previewView) {
         this.previewView = previewView;
+    }
+
+    public void setHideForwardSendersName(boolean hideForwardSendersName) {
+        this.hideForwardSendersName = hideForwardSendersName;
     }
 
     public void checkEdits(ArrayList<MessageObject> replaceMessageObjects) {

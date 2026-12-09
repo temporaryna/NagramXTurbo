@@ -747,9 +747,9 @@ public class ChannelCreateActivity extends BaseFragment implements NotificationC
                 isPrivate = true;
             }
             if (isGroup) {
-                radioButtonCell1.setTextAndValue(LocaleController.getString(R.string.MegaPublic), LocaleController.getString(R.string.MegaPublicInfo), false, !isPrivate);
+                radioButtonCell1.setTextAndValueAndCheck(LocaleController.getString(R.string.MegaPublic), LocaleController.getString(R.string.MegaPublicInfo), false, !isPrivate);
             } else {
-                radioButtonCell1.setTextAndValue(LocaleController.getString(R.string.ChannelPublic), LocaleController.getString(R.string.ChannelPublicInfo), false, !isPrivate);
+                radioButtonCell1.setTextAndValueAndCheck(LocaleController.getString(R.string.ChannelPublic), LocaleController.getString(R.string.ChannelPublicInfo), false, !isPrivate);
             }
             radioButtonCell1.setOnClickListener(v -> {
                 if (!canCreatePublic) {
@@ -772,9 +772,9 @@ public class ChannelCreateActivity extends BaseFragment implements NotificationC
                 isPrivate = false;
             }
             if (isGroup) {
-                radioButtonCell2.setTextAndValue(LocaleController.getString(R.string.MegaPrivate), LocaleController.getString(R.string.MegaPrivateInfo), false, isPrivate);
+                radioButtonCell2.setTextAndValueAndCheck(LocaleController.getString(R.string.MegaPrivate), LocaleController.getString(R.string.MegaPrivateInfo), false, isPrivate);
             } else {
-                radioButtonCell2.setTextAndValue(LocaleController.getString(R.string.ChannelPrivate), LocaleController.getString(R.string.ChannelPrivateInfo), false, isPrivate);
+                radioButtonCell2.setTextAndValueAndCheck(LocaleController.getString(R.string.ChannelPrivate), LocaleController.getString(R.string.ChannelPrivateInfo), false, isPrivate);
             }
             radioButtonCell2.setOnClickListener(v -> {
                 if (isPrivate) {
@@ -1362,7 +1362,7 @@ public class ChannelCreateActivity extends BaseFragment implements NotificationC
             return;
         }
         AlertDialog.Builder builder = new AlertDialog.Builder(getParentActivity());
-        builder.setTitle(LocaleController.getString(R.string.AppName));
+        builder.setTitle(LocaleController.getString(R.string.NagramX));
         switch (error) {
             case "USERNAME_INVALID":
                 builder.setMessage(LocaleController.getString(R.string.LinkInvalid));

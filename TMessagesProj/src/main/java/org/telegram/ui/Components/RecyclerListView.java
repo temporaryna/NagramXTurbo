@@ -96,6 +96,8 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
 
+import tw.nekomimi.nekogram.NekoConfig;
+
 @SuppressWarnings("JavaReflectionMemberAccess")
 public class RecyclerListView extends RecyclerView implements IBlur3Capture {
     public final static int SECTIONS_TYPE_SIMPLE = 0,
@@ -1220,14 +1222,14 @@ public class RecyclerListView extends RecyclerView implements IBlur3Capture {
                     if (onItemLongClickListener != null) {
                         if (onItemLongClickListener.onItemClick(currentChildView, currentChildPosition)) {
                             try {
-                                child.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
+                                if (!NekoConfig.disableVibration.Bool()) child.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
                             } catch (Exception ignored) {}
                             child.sendAccessibilityEvent(AccessibilityEvent.TYPE_VIEW_LONG_CLICKED);
                         }
                     } else {
                         if (onItemLongClickListenerExtended.onItemClick(currentChildView, currentChildPosition, event.getX() - currentChildView.getX(), event.getY() - currentChildView.getY())) {
                             try {
-                                child.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
+                                if (!NekoConfig.disableVibration.Bool()) child.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
                             } catch (Exception ignored) {}
                             child.sendAccessibilityEvent(AccessibilityEvent.TYPE_VIEW_LONG_CLICKED);
                             longPressCalled = true;
@@ -1756,6 +1758,10 @@ public class RecyclerListView extends RecyclerView implements IBlur3Capture {
     }
 
     public void setSelectorDrawableColor(int color) {
+        if (color == 0) {
+            selectorDrawable = null;
+            return;
+        }
         selectorDrawableColor = color;
         if (selectorDrawable != null) {
             selectorDrawable.setCallback(null);

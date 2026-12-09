@@ -185,7 +185,8 @@ public class ContactsAdapter extends RecyclerListView.SectionsAdapter {
                 return 0;
             });
             notifyDataSetChanged();
-        } catch (Exception e) {
+        } catch (
+                Exception e) {
             FileLog.e(e);
         }
     }
@@ -474,7 +475,7 @@ public class ContactsAdapter extends RecyclerListView.SectionsAdapter {
                 break;
             }
             case USER_CELL: {
-                UserCell cell = new UserCell(mContext, 58, 1, false);
+                UserCell cell = new UserCell(mContext, 58, 1, false, false, null, true);
                 cell.setCallCellStyle(58);
                 view = cell;
                 break;

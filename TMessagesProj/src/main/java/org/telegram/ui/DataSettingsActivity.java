@@ -64,6 +64,8 @@ import java.io.File;
 import java.util.ArrayList;
 import java.util.HashSet;
 
+import tw.nekomimi.nekogram.NekoConfig;
+
 public class DataSettingsActivity extends BaseFragment {
 
     private ListAdapter listAdapter;
@@ -71,7 +73,7 @@ public class DataSettingsActivity extends BaseFragment {
     @SuppressWarnings("FieldCanBeLocal")
     private LinearLayoutManager layoutManager;
 
-    private ArrayList<File> storageDirs;
+   private ArrayList<File> storageDirs;
 
     private int mediaDownloadSectionRow;
     private int mobileRow;
@@ -182,7 +184,7 @@ public class DataSettingsActivity extends BaseFragment {
 //        autoplaySectionRow = rowCount++;
         streamSectionRow = rowCount++;
         enableStreamRow = rowCount++;
-        if (BuildVars.DEBUG_VERSION) {
+        if (true || BuildVars.DEBUG_VERSION) {
             enableMkvRow = rowCount++;
             enableAllStreamRow = rowCount++;
         } else {
@@ -539,8 +541,8 @@ public class DataSettingsActivity extends BaseFragment {
                                 confirAlert.setTitle(LocaleController.getString(R.string.DecreaseSpeed));
                                 confirAlert.setMessage(LocaleController.getString(R.string.SdCardAlert));
                                 confirAlert.setPositiveButton(LocaleController.getString(R.string.Proceed), (dialog, which) -> {
-                                   setStorageDirectory(storageDir);
-                                   builder.getDismissRunnable().run();
+                                    setStorageDirectory(storageDir);
+                                    builder.getDismissRunnable().run();
                                 });
                                 confirAlert.setNegativeButton(LocaleController.getString(R.string.Back), null);
                                 confirAlert.show();
@@ -763,9 +765,9 @@ public class DataSettingsActivity extends BaseFragment {
                     } else if (position == enableCacheStreamRow) {
                         //checkCell.setTextAndCheck(LocaleController.getString(R.string.CacheStreamFile), SharedConfig.saveStreamMedia, true);
                     } else if (position == enableMkvRow) {
-                        checkCell.setTextAndCheck("(beta only) Show MKV as Video", SharedConfig.streamMkv, true);
+                        checkCell.setTextAndCheck(LocaleController.getString(R.string.StreamMkvNax), SharedConfig.streamMkv, true);
                     } else if (position == enableAllStreamRow) {
-                        checkCell.setTextAndCheck("(beta only) Stream All Videos", SharedConfig.streamAllVideo, false);
+                        checkCell.setTextAndCheck(LocaleController.getString(R.string.StreamAllVideoNax), SharedConfig.streamAllVideo, false);
                     } else if (position == autoplayGifsRow) {
                         checkCell.setTextAndCheck(LocaleController.getString(R.string.AutoplayGIF), SharedConfig.isAutoplayGifs(), true);
                     } else if (position == autoplayVideoRow) {

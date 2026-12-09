@@ -40,6 +40,8 @@ import androidx.annotation.Nullable;
 import androidx.annotation.RequiresApi;
 import androidx.core.graphics.ColorUtils;
 
+import com.radolyn.ayugram.AyuConstants;
+
 import org.json.JSONArray;
 import org.json.JSONObject;
 import org.telegram.DispatchQueuePriority;
@@ -47,6 +49,7 @@ import org.telegram.messenger.secretmedia.EncryptedFileInputStream;
 import org.telegram.messenger.utils.BitmapsCache;
 import org.telegram.utils.wallpaper.WallpaperGiftBitmapDrawable;
 import org.telegram.tgnet.ConnectionsManager;
+import tw.nekomimi.nekogram.helpers.HiddenChatsHelper;
 import org.telegram.tgnet.TLObject;
 import org.telegram.tgnet.TLRPC;
 import org.telegram.ui.Cells.ChatMessageCell;
@@ -90,6 +93,8 @@ import java.util.Objects;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.stream.Stream;
 import java.util.zip.GZIPInputStream;
+
+import xyz.nextalone.nagram.NaConfig;
 
 /**
  * image filter types
@@ -970,14 +975,18 @@ public class ImageLoader {
                 if (cacheImage.filter != null) {
                     String[] args = cacheImage.filter.split("_");
                     if (args.length >= 2) {
-                        float w_filter = Float.parseFloat(args[0]);
-                        float h_filter = Float.parseFloat(args[1]);
-                        w = Math.min(512, (int) (w_filter * AndroidUtilities.density));
-                        h = Math.min(512, (int) (h_filter * AndroidUtilities.density));
-                        if (w_filter <= 90 && h_filter <= 90 && !cacheImage.filter.contains("nolimit")) {
-                            w = Math.min(w, 160);
-                            h = Math.min(h, 160);
-                            limitFps = true;
+                        try {
+                            float w_filter = Float.parseFloat(args[0]);
+                            float h_filter = Float.parseFloat(args[1]);
+                            w = Math.min(512, (int) (w_filter * AndroidUtilities.density));
+                            h = Math.min(512, (int) (h_filter * AndroidUtilities.density));
+                            if (w_filter <= 90 && h_filter <= 90 && !cacheImage.filter.contains("nolimit")) {
+                                w = Math.min(w, 160);
+                                h = Math.min(h, 160);
+                                limitFps = true;
+                            }
+                        } catch (NumberFormatException e) {
+                            FileLog.e(e);
                         }
                         if (args.length >= 3 && "pcache".equals(args[2])) {
                             precache = true;
@@ -1094,6 +1103,30 @@ public class ImageLoader {
                     seekTo = cacheImage.imageLocation.videoSeekTo;
                 } else {
                     seekTo = 0;
+                }
+                // TURBO: seamless — resume inline autoplay in the constructor (first frame at saved pos, no blink).
+                // Cached-only: on a streaming file seekToMs blocks on countDownLatch awaiting bytes → stall.
+                if (seekTo == 0 && cacheImage.parentObject instanceof MessageObject) {
+                    MessageObject msg = (MessageObject) cacheImage.parentObject;
+                    if (NaConfig.INSTANCE.getSeamlessVideoHandoff().Bool()
+                            && (msg.isVideo() || msg.isGif()) && !msg.isRoundVideo()) {
+                        long resumeMs = msg.inlineResumeMs;
+                        if (resumeMs <= 0) {
+                            float savedFraction = msg.getVideoSavedProgress();
+                            if (savedFraction > 0 && msg.getDuration() > 0) {
+                                resumeMs = (long) (savedFraction * msg.getDuration() * 1000);
+                            }
+                        }
+                        if (resumeMs > 0) {
+                            if (MessageObject.isAttachDownloaded(cacheImage.currentAccount, msg.getDocument())) {
+                                seekTo = resumeMs;
+                                // TURBO: seamless — hand resumeMs to onAnimationReady via the field so it takes the
+                                // resume branch and syncs wall-clock, instead of fresh-resetting and drifting on reopen.
+                                msg.inlineResumeMs = resumeMs;
+                                msg.inlinePlayStartMs = Math.max(0, SystemClock.elapsedRealtime() - resumeMs);
+                            }
+                        }
+                    }
                 }
                 boolean limitFps = false;
                 boolean precache = false;
@@ -1509,7 +1542,7 @@ public class ImageLoader {
                                 image = MediaStore.Images.Thumbnails.getThumbnail(ApplicationLoader.applicationContext.getContentResolver(), mediaId, MediaStore.Images.Thumbnails.MINI_KIND, opts);
                             }
                         }
-                        if (image == null) {
+                        if (!mediaIsVideo && image == null) {
                             if (image == null) {
                                 FileInputStream is;
                                 if (secureDocumentKey != null) {
@@ -1732,6 +1765,16 @@ public class ImageLoader {
 
         private void onPostExecute(final Drawable drawable) {
             AndroidUtilities.runOnUIThread(() -> {
+                // save deleted media from cache
+                if (!BuildVars.TURBO_BASE && NaConfig.INSTANCE.getEnableSaveDeletedMessages().Bool() && cacheImage.finalFilePath != null && cacheImage.parentObject instanceof MessageObject messageObject) {
+                    if (messageObject.isAyuDeleted()) {
+                        String fileName = cacheImage.finalFilePath.getName();
+                        if (fileName.endsWith(".jpg") || fileName.endsWith(".mp4")) {
+                            NotificationCenter.getInstance(cacheImage.currentAccount).postNotificationName(AyuConstants.DELETED_MEDIA_LOADED_NOTIFICATION, fileName, cacheImage.finalFilePath);
+                        }
+                    }
+                }
+
                 Drawable toSet = null;
                 String decrementKey = null;
                 if (drawable instanceof RLottieDrawable) {
@@ -2259,12 +2302,14 @@ public class ImageLoader {
                 public void fileDidLoaded(final String location, final File finalFile, Object parentObject, final int type) {
                     fileProgresses.remove(location);
                     AndroidUtilities.runOnUIThread(() -> {
+                        boolean ayuDeleted = false;
                         if (finalFile != null && (location.endsWith(".mp4") || location.endsWith(".jpg"))) {
                             FilePathDatabase.FileMeta meta = FileLoader.getFileMetadataFromParent(currentAccount, parentObject);
                             if (meta != null) {
                                 MessageObject messageObject = null;
                                 if (parentObject instanceof MessageObject) {
                                     messageObject = (MessageObject) parentObject;
+                                    ayuDeleted = messageObject.isAyuDeleted();
                                 }
                                 long dialogId = meta.dialogId;
                                 int flag;
@@ -2277,12 +2322,16 @@ public class ImageLoader {
                                         flag = SharedConfig.SAVE_TO_GALLERY_FLAG_GROUP;
                                     }
                                 }
-                                if (SaveToGallerySettingsHelper.needSave(flag, meta, messageObject, currentAccount)) {
+                                long hiddenCheckDialogId = messageObject != null ? messageObject.getDialogId() : (meta != null ? meta.dialogId : 0);
+                                if (SaveToGallerySettingsHelper.needSave(flag, meta, messageObject, currentAccount) && !HiddenChatsHelper.isInvisibleDialog(currentAccount, hiddenCheckDialogId)) {
                                     AndroidUtilities.addMediaToGallery(finalFile.toString());
                                 }
                             }
                         }
                         NotificationCenter.getInstance(currentAccount).postNotificationName(NotificationCenter.fileLoaded, location, finalFile);
+                        if (!BuildVars.TURBO_BASE && NaConfig.INSTANCE.getEnableSaveDeletedMessages().Bool() && ayuDeleted) {
+                            NotificationCenter.getInstance(currentAccount).postNotificationName(AyuConstants.DELETED_MEDIA_LOADED_NOTIFICATION, location, finalFile);
+                        }
                         ImageLoader.this.fileDidLoaded(location, finalFile, type);
                     });
                 }
@@ -2553,6 +2602,9 @@ public class ImageLoader {
                         File imagePath = new File(telegramPath, "Telegram Images");
                         imagePath.mkdir();
                         if (imagePath.isDirectory() && canMoveFiles(cachePath, imagePath, FileLoader.MEDIA_DIR_IMAGE)) {
+                            if (BuildVars.NO_SCOPED_STORAGE) {
+                                AndroidUtilities.createEmptyFile(new File(imagePath, ".nomedia"));
+                            }
                             mediaDirs.put(FileLoader.MEDIA_DIR_IMAGE, imagePath);
                             if (BuildVars.LOGS_ENABLED) {
                                 FileLog.d("image path = " + imagePath);
@@ -2566,6 +2618,9 @@ public class ImageLoader {
                         File videoPath = new File(telegramPath, "Telegram Video");
                         videoPath.mkdir();
                         if (videoPath.isDirectory() && canMoveFiles(cachePath, videoPath, FileLoader.MEDIA_DIR_VIDEO)) {
+                            if (BuildVars.NO_SCOPED_STORAGE) {
+                                AndroidUtilities.createEmptyFile(new File(videoPath, ".nomedia"));
+                            }
                             mediaDirs.put(FileLoader.MEDIA_DIR_VIDEO, videoPath);
                             if (BuildVars.LOGS_ENABLED) {
                                 FileLog.d("video path = " + videoPath);
@@ -2884,12 +2939,26 @@ public class ImageLoader {
         }
         WebInstantView.cancelLoadPhoto(imageReceiver);
         ArrayList<Runnable> runnables = imageReceiver.getLoadingOperations();
-        if (!runnables.isEmpty()) {
+        ArrayList<Runnable> runnablesCopy;
+        synchronized (runnables) {
+            if (!runnables.isEmpty()) {
+                runnablesCopy = new ArrayList<>(runnables);
+                runnables.clear();
+            } else {
+                runnablesCopy = null;
+            }
+        }
+        if (runnablesCopy != null) {
+            for (Runnable runnable : runnablesCopy) {
+                imageLoadQueue.cancelRunnable(runnable);
+            }
+        }
+        /*if (!runnables.isEmpty()) {
             for (int i = 0; i < runnables.size(); i++) {
                 imageLoadQueue.cancelRunnable(runnables.get(i));
             }
             runnables.clear();
-        }
+        }*/
         imageReceiver.addLoadingImageRunnable(null);
         imageLoadQueue.postRunnable(() -> {
             for (int a = 0; a < 3; a++) {
@@ -4731,9 +4800,14 @@ public class ImageLoader {
                 int h = photoSize.h;
                 int w = photoSize.w;
                 PointF point = ChatMessageCell.getMessageSize(w, h);
-                String key = String.format(Locale.US, "%d_%d@%d_%d_b", photoSize.location.volume_id, photoSize.location.local_id, (int) (point.x / AndroidUtilities.density), (int) (point.y / AndroidUtilities.density));
+                int targetWidth = (int) (point.x / AndroidUtilities.density);
+                int targetHeight = (int) (point.y / AndroidUtilities.density);
+                if (targetWidth <= 0 || targetHeight <= 0) {
+                    return null;
+                }
+                String key = String.format(Locale.US, "%d_%d@%d_%d_b", photoSize.location.volume_id, photoSize.location.local_id, targetWidth, targetHeight);
                 if (!getInstance().isInMemCache(key, false)) {
-                    Bitmap bitmap = ImageLoader.loadBitmap(file.getPath(), null, (int) (point.x / AndroidUtilities.density), (int) (point.y / AndroidUtilities.density), false);
+                    Bitmap bitmap = ImageLoader.loadBitmap(file.getPath(), null, targetWidth, targetHeight, false);
                     if (bitmap != null) {
                         Utilities.blurBitmap(bitmap, 3);
                         Bitmap scaledBitmap = Bitmap.createScaledBitmap(bitmap, (int) (point.x / AndroidUtilities.density), (int) (point.y / AndroidUtilities.density), true);
@@ -4767,7 +4841,12 @@ public class ImageLoader {
                     }
 
                     PointF point = ChatMessageCell.getMessageSize(w, h);
-                    String key = String.format(Locale.US, "%s_false@%d_%d_b", ImageLocation.getStrippedKey(message, message, size), (int) (point.x / AndroidUtilities.density), (int) (point.y / AndroidUtilities.density));
+                    int targetWidth = (int) (point.x / AndroidUtilities.density);
+                    int targetHeight = (int) (point.y / AndroidUtilities.density);
+                    if (targetWidth <= 0 || targetHeight <= 0) {
+                        return null;
+                    }
+                    String key = String.format(Locale.US, "%s_false@%d_%d_b", ImageLocation.getStrippedKey(message, message, size), targetWidth, targetHeight);
                     if (!getInstance().isInMemCache(key, false)) {
                         Bitmap b = getStrippedPhotoBitmap(size.bytes, null);
                         if (b != null) {

@@ -510,7 +510,30 @@ public final class AnimatedFileDrawable extends BitmapDrawable implements Animat
         }
         this.bitmapsCache = bitmapsCache;
         if (seekTo != 0) {
-            seekTo(seekTo, false);
+            seekToSoft(seekTo);
+        }
+    }
+
+    // TURBO: soft-seek — no cancelLoadFile (contrast with hard seekTo).
+    public void seekToSoft(long ms) {
+        if (!isRunning) {
+            start();
+        }
+        synchronized (sync) {
+            pendingSeekTo = ms;
+            pendingSeekToUI = ms;
+            scheduledForSeek = false;
+            if (decoderCreated && stream != null) {
+                stream.cancel(false);
+            }
+            if (decodeSingleFrame) {
+                singleFrameDecoded = false;
+                if (loadFrameTask == null) {
+                    scheduleNextGetFrame(false, true);
+                } else {
+                    forceDecodeAfterNextFrame = true;
+                }
+            }
         }
     }
 

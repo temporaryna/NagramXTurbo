@@ -159,7 +159,7 @@ add_library(tgcalls STATIC
         ${WEBRTC_SOURCES}
 )
 target_compile_options(tgcalls PUBLIC
-        -Wall -finline-functions -ffast-math)
+        -Wall -finline-functions -ffast-math -Wno-error=c++11-narrowing-const-reference)
 set_target_properties(tgcalls PROPERTIES
         ANDROID_ARM_MODE arm)
 target_compile_definitions(tgcalls PUBLIC

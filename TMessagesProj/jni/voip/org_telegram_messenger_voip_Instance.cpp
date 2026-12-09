@@ -549,7 +549,7 @@ void initWebRTC(JNIEnv *env) {
 }
 
 extern "C"
-JNIEXPORT jlong JNICALL Java_org_telegram_messenger_voip_NativeInstance_makeGroupNativeInstance(JNIEnv *env, jclass clazz, jobject instanceObj, jstring logFilePath, jboolean highQuality, jlong videoCapturer, jboolean screencast, jboolean noiseSupression, jboolean conference, jint audioDeviceMode, jboolean referenceEngine, jstring opusDnnWeightsPath, jint dredFixedPacketLossPercent, jboolean dredReceiveEnabled) {
+JNIEXPORT jlong JNICALL Java_org_telegram_messenger_voip_NativeInstance_makeGroupNativeInstance(JNIEnv *env, jclass clazz, jobject instanceObj, jstring logFilePath, jboolean highQuality, jlong videoCapturer, jboolean screencast, jboolean noiseSupression, jboolean conference, jint audioDeviceMode, jboolean referenceEngine, jstring opusDnnWeightsPath, jint dredFixedPacketLossPercent, jboolean dredReceiveEnabled, jshort customBitrate) {
     initWebRTC(env);
 
     std::shared_ptr<VideoCaptureInterface> videoCapture;
@@ -685,6 +685,7 @@ JNIEXPORT jlong JNICALL Java_org_telegram_messenger_voip_NativeInstance_makeGrou
             .initialEnableNoiseSuppression = (bool) noiseSupression,
             .e2eEncryptDecrypt = e2eEncryptDecrypt,
             .isConference = (bool) conference,
+            .outgoingAudioBitrateKbit = customBitrate,
     };
     // a screencast's audio is the app audio it is handed (addExternalAudioSamples), tgcalls records it itself
     if (!screencast) {

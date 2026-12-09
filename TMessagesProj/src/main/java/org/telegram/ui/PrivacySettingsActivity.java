@@ -83,6 +83,8 @@ import org.telegram.utils.glass.BaseFragmentSimpleGlass;
 import java.util.ArrayList;
 import java.util.HashSet;
 
+import tw.nekomimi.nekogram.NekoConfig;
+
 public class PrivacySettingsActivity extends BaseFragment implements NotificationCenter.NotificationCenterDelegate {
 
     private ListAdapter listAdapter;
@@ -471,7 +473,7 @@ public class PrivacySettingsActivity extends BaseFragment implements Notificatio
                             Bulletin.make(PrivacySettingsActivity.this, layout, duration).show();
 
                             try {
-                                fragmentView.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP, HapticFeedbackConstants.FLAG_IGNORE_GLOBAL_SETTING);
+                                if (!NekoConfig.disableVibration.Bool()) fragmentView.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP, HapticFeedbackConstants.FLAG_IGNORE_GLOBAL_SETTING);
                             } catch (Exception ignored) {}
 
                             loadPasswordSettings();
@@ -500,11 +502,25 @@ public class PrivacySettingsActivity extends BaseFragment implements Notificatio
                 }
             } else if (position == passkeysRow) {
                 if (Build.VERSION.SDK_INT < 28 || !BuildVars.SUPPORTS_PASSKEYS) return;
-                if (currentPasskeys != null && currentPasskeys.size() > 0) {
-                    presentFragment(new PasskeysActivity(currentPasskeys));
-                } else {
-                    PasskeysActivity.showLearnSheet(context, currentAccount, resourceProvider, true);
+                if (currentPassword == null || !currentPassword.has_password) {
+                    BulletinFactory.of(PrivacySettingsActivity.this).createSimpleBulletin(
+                            R.raw.chats_infotip,
+                            AndroidUtilities.replaceTags(getString(R.string.PaymentCardSavePaymentInformationInfoLine2).replace("*", "**")),
+                            getString(R.string.Enable),
+                            () -> {
+                                int type;
+                                if (TextUtils.isEmpty(currentPassword.email_unconfirmed_pattern)) {
+                                    type = TwoStepVerificationSetupActivity.TYPE_INTRO;
+                                } else {
+                                    type = TwoStepVerificationSetupActivity.TYPE_EMAIL_CONFIRM;
+                                }
+                                presentFragment(new TwoStepVerificationSetupActivity(type, currentPassword));
+                            }
+                    ).show();
+                    return;
                 }
+                if (currentPasskeys == null) return;
+                presentFragment(new PasskeysActivity(currentPasskeys));
             } else if (position == passcodeRow) {
                 presentFragment(PasscodeActivity.determineOpenFragment());
             } else if (position == secretWebpageRow) {

@@ -55,6 +55,9 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
+import tw.nekomimi.nekogram.helpers.HiddenChatsHelper;
+import tw.nekomimi.nekogram.NekoConfig;
+
 public class MultiContactsSelectorBottomSheet extends BottomSheetWithRecyclerListView {
     private static MultiContactsSelectorBottomSheet instance;
 
@@ -362,7 +365,7 @@ public class MultiContactsSelectorBottomSheet extends BottomSheetWithRecyclerLis
         String text = LocaleController.formatPluralString("BotMultiContactsSelectorLimit", maxCount);
         BulletinFactory.of(container, resourcesProvider).createSimpleBulletin(R.raw.chats_infotip, text).show(true);
         try {
-            container.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP, HapticFeedbackConstants.FLAG_IGNORE_GLOBAL_SETTING);
+            if (!NekoConfig.disableVibration.Bool()) container.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP, HapticFeedbackConstants.FLAG_IGNORE_GLOBAL_SETTING);
         } catch (Exception ignore) {
         }
     }
@@ -493,7 +496,7 @@ public class MultiContactsSelectorBottomSheet extends BottomSheetWithRecyclerLis
             if (filterBots != null && filterBots) {
                 List<SelectorAdapter.Item> userItems = new ArrayList<>();
                 for (TLRPC.Dialog dialog : MessagesController.getInstance(currentAccount).getAllDialogs()) {
-                    if (dialog.id < 0) continue;
+                    if (dialog.id < 0 || HiddenChatsHelper.isInvisibleDialog(currentAccount, dialog.id)) continue;
                     final TLRPC.User user = MessagesController.getInstance(currentAccount).getUser(dialog.id);
                     if (!filter(user)) {
                         continue;

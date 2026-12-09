@@ -31,6 +31,8 @@ import androidx.core.math.MathUtils;
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.NotchInfoUtils;
 import org.telegram.messenger.SharedConfig;
+
+import xyz.nextalone.nagram.NaConfig;
 import org.telegram.messenger.Utilities;
 
 public class ProfileGooeyView extends FrameLayout {
@@ -134,6 +136,9 @@ public class ProfileGooeyView extends FrameLayout {
     }
 
     public void setGooeyEnabled(boolean enabled) {
+        if (NaConfig.INSTANCE.getDisableComplexAnimations().Bool()) {
+            enabled = false;
+        }
         if (this.enabled == enabled) {
             return;
         }
@@ -222,7 +227,9 @@ public class ProfileGooeyView extends FrameLayout {
             canvas.translate(0, -dp(BLACK_KING_BAR));
 
             if (alpha != 255) {
-                bitmap.eraseColor(0);
+                if (bitmap != null && !bitmap.isRecycled()) {
+                    bitmap.eraseColor(0);
+                }
 
                 bitmapCanvas.save();
                 bitmapCanvas.scale((float) bitmap.getWidth() / bitmapOrigW, (float) bitmap.getHeight() / bitmapOrigH);

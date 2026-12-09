@@ -21,6 +21,7 @@ import android.graphics.Canvas;
 import android.graphics.PorterDuff;
 import android.graphics.PorterDuffColorFilter;
 import android.graphics.Rect;
+import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.Drawable;
 import android.graphics.drawable.ShapeDrawable;
 import android.os.Build;
@@ -67,6 +68,7 @@ import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.AnimationNotificationsLocker;
 import org.telegram.messenger.ChatObject;
 import org.telegram.messenger.LocaleController;
+import org.telegram.messenger.NotificationCenter;
 import org.telegram.messenger.R;
 import org.telegram.messenger.UserConfig;
 import org.telegram.messenger.Utilities;
@@ -75,6 +77,7 @@ import org.telegram.tgnet.TLRPC;
 import org.telegram.ui.Adapters.FiltersView;
 import org.telegram.ui.Components.AnimatedEmojiDrawable;
 import org.telegram.ui.Components.BackupImageView;
+import org.telegram.ui.Components.ChatActivityEnterView;
 import org.telegram.ui.Components.CloseProgressDrawable2;
 import org.telegram.ui.Components.CombinedDrawable;
 import org.telegram.ui.Components.CubicBezierInterpolator;
@@ -95,12 +98,14 @@ import java.util.HashMap;
 import me.vkryl.android.animator.BoolAnimator;
 import me.vkryl.android.animator.FactorAnimator;
 
-public class ActionBarMenuItem extends FrameLayout {
+public class ActionBarMenuItem extends FrameLayout implements NotificationCenter.NotificationCenterDelegate {
 
     private FrameLayout wrappedSearchFrameLayout;
+    private boolean isInputBarSizeObserverAdded;
 
     public static void addText(ActionBarPopupWindow.ActionBarPopupWindowLayout popupLayout, String text, Theme.ResourcesProvider resourcesProvider) {
         final TextView textView = new TextView(popupLayout.getContext());
+        AndroidUtilities.applyCustomRegularFont(textView);
         textView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 13);
         ThemeBind.textColor(textView, Theme.key_dialogTextBlack, resourcesProvider);
         textView.setPadding(AndroidUtilities.dp(13), AndroidUtilities.dp(8), AndroidUtilities.dp(13), AndroidUtilities.dp(8));
@@ -236,6 +241,7 @@ public class ActionBarMenuItem extends FrameLayout {
     private OnClickListener onClickListener;
 
     private boolean fixBackground;
+    private boolean forceHidden;
 
     public ActionBarMenuItem(Context context, ActionBarMenu menu, int backgroundColor, int iconColor) {
         this(context, menu, backgroundColor, iconColor, false);
@@ -291,6 +297,24 @@ public class ActionBarMenuItem extends FrameLayout {
     public void setFixBackground(boolean fixBackground) {
         this.fixBackground = fixBackground;
         invalidate();
+    }
+
+    public void setForceHidden(boolean value) {
+        if (forceHidden != value) {
+            forceHidden = value;
+            if (forceHidden) {
+                super.setVisibility(GONE);
+            }
+        }
+    }
+
+    public void setVisibility(boolean visibility) {
+        this.setVisibility(visibility ? VISIBLE : GONE);
+    }
+
+    @Override
+    public void setVisibility(int visibility) {
+        super.setVisibility(forceHidden ? GONE : visibility);
     }
 
     @Override
@@ -384,6 +408,7 @@ public class ActionBarMenuItem extends FrameLayout {
                 cancelShowMenuByLongPress();
             }
             if (selectedMenuView != null) {
+                selectedMenuView.setPressed(false);
                 selectedMenuView.setSelected(false);
                 selectedMenuView.setPressed(false);
                 selectedMenuView = null;
@@ -416,7 +441,7 @@ public class ActionBarMenuItem extends FrameLayout {
             View child = popupLayout.getItemAt(a);
             Object tag = child.getTag();
             // the items of the menu, and rows with an action of their own (a nested page)
-            if (tag instanceof Integer ? (Integer) tag >= 100 : !child.hasOnClickListeners()) {
+            if (tag instanceof Integer ? (Integer) tag >= 3000 : !child.hasOnClickListeners()) {
                 continue;
             }
             // the items are in a scrolled list inside the popup: relative to their own parent
@@ -569,6 +594,7 @@ public class ActionBarMenuItem extends FrameLayout {
     public TextView addSubItem(int id, CharSequence text) {
         createPopupLayout();
         TextView textView = new TextView(getContext());
+        AndroidUtilities.applyCustomRegularFont(textView);
         ThemeBind.textColor(textView, Theme.key_actionBarDefaultSubmenuItem, resourcesProvider);
         textView.setBackgroundDrawable(Theme.getSelectorDrawable(false));
         if (!LocaleController.isRTL) {
@@ -618,6 +644,10 @@ public class ActionBarMenuItem extends FrameLayout {
 
     public ActionBarMenuSubItem addSubItem(int id, int icon, CharSequence text, Theme.ResourcesProvider resourcesProvider) {
         return addSubItem(id, icon, null, text, true, false, resourcesProvider);
+    }
+
+    public ActionBarMenuSubItem addSubItem(int id, Drawable icon, CharSequence text, Theme.ResourcesProvider resourcesProvider) {
+        return addSubItem(id, 0, icon, text, true, false, resourcesProvider);
     }
 
     public ActionBarMenuSubItem addSubItem(int id, int icon, CharSequence text, boolean needCheck) {
@@ -826,6 +856,26 @@ public class ActionBarMenuItem extends FrameLayout {
         yOffset = offset;
     }
 
+    private View anchor;
+
+    public View getAnchor() {
+        return anchor;
+    }
+
+    public void setAnchor(View anchor) {
+        this.anchor = anchor;
+    }
+
+    public boolean isShowOnTop() {
+        return showOnTop;
+    }
+
+    public void setShowOnTop(boolean showOnTop) {
+        this.showOnTop = showOnTop;
+    }
+
+    private boolean showOnTop;
+
     public void setMenuXOffset(int offset) {
         xOffset = offset;
     }
@@ -935,6 +985,10 @@ public class ActionBarMenuItem extends FrameLayout {
     }
 
     public void toggleSubMenu(View topView, View fromView) {
+        toggleSubMenu(topView, fromView, false);
+    }
+
+    public void toggleSubMenu(View topView, View fromView, boolean fromStickersAlert) {
         if (topView == null && toggleSubMenuInOverlay()) {
             return;
         }
@@ -992,7 +1046,7 @@ public class ActionBarMenuItem extends FrameLayout {
                         .setPadding(dp(8))
                         .setHasPadding(true));
                 } else {
-                    Drawable drawable = ContextCompat.getDrawable(getContext(), R.drawable.popup_fixed_alert2).mutate();
+                    Drawable drawable = ContextCompat.getDrawable(getContext(), R.drawable.popup_fixed_alert4).mutate();
                     drawable.setColorFilter(new PorterDuffColorFilter(popupLayout.getBackgroundColor(), PorterDuff.Mode.MULTIPLY));
                     frameLayout.setBackground(drawable);
                 }
@@ -1160,7 +1214,7 @@ public class ActionBarMenuItem extends FrameLayout {
             if (!currentSearchFilters.isEmpty()) {
                 if (listener != null) {
                     for (int i = 0; i < currentSearchFilters.size(); i++) {
-                        if ( currentSearchFilters.get(i).removable) {
+                        if (currentSearchFilters.get(i).removable) {
                             listener.onSearchFilterCleared(currentSearchFilters.get(i));
                         }
                     }
@@ -1381,7 +1435,7 @@ public class ActionBarMenuItem extends FrameLayout {
         checkClearButton();
     }
 
-    public static boolean checkRtl (String string) {
+    public static boolean checkRtl(String string) {
         if (TextUtils.isEmpty(string)) {
             return false;
         }
@@ -1504,6 +1558,46 @@ public class ActionBarMenuItem extends FrameLayout {
     public ActionBarMenuItem setOverrideMenuClick(boolean value) {
         overrideMenuClick = value;
         return this;
+    }
+
+    private void applySearchTextSize() {
+        if (searchField == null) {
+            return;
+        }
+        int searchFontSize = ChatActivityEnterView.resolveInputBarTextSize();
+        searchField.setTextSize(TypedValue.COMPLEX_UNIT_DIP, searchFontSize);
+        searchField.setCursorSize(AndroidUtilities.dp(searchFontSize + 2));
+        if (searchFieldCaption != null) {
+            searchFieldCaption.setTextSize(TypedValue.COMPLEX_UNIT_DIP, searchFontSize);
+        }
+    }
+
+    @Override
+    protected void onAttachedToWindow() {
+        super.onAttachedToWindow();
+        if (searchField != null) {
+            if (!isInputBarSizeObserverAdded) {
+                NotificationCenter.getGlobalInstance().addObserver(this, NotificationCenter.inputBarTextSizeChanged);
+                isInputBarSizeObserverAdded = true;
+            }
+            applySearchTextSize();
+        }
+    }
+
+    @Override
+    protected void onDetachedFromWindow() {
+        super.onDetachedFromWindow();
+        if (isInputBarSizeObserverAdded) {
+            NotificationCenter.getGlobalInstance().removeObserver(this, NotificationCenter.inputBarTextSizeChanged);
+            isInputBarSizeObserverAdded = false;
+        }
+    }
+
+    @Override
+    public void didReceivedNotification(int id, int account, Object... args) {
+        if (id == NotificationCenter.inputBarTextSizeChanged) {
+            applySearchTextSize();
+        }
     }
 
     public ActionBarMenuItem setIsSearchField(boolean value) {
@@ -1667,7 +1761,8 @@ public class ActionBarMenuItem extends FrameLayout {
             searchContainer.setVisibility(GONE);
 
             searchFieldCaption = new TextView(getContext());
-            searchFieldCaption.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 18);
+            AndroidUtilities.applyCustomRegularFont(searchFieldCaption);
+            searchFieldCaption.setTextSize(TypedValue.COMPLEX_UNIT_DIP, ChatActivityEnterView.resolveInputBarTextSize());
             ThemeBind.textColor(searchFieldCaption, Theme.key_actionBarDefaultSearch, resourcesProvider);
             searchFieldCaption.setSingleLine(true);
             searchFieldCaption.setEllipsize(TextUtils.TruncateAt.END);
@@ -1718,9 +1813,11 @@ public class ActionBarMenuItem extends FrameLayout {
                 }
             };
             searchField.setScrollContainer(false);
+            int searchFontSize = ChatActivityEnterView.resolveInputBarTextSize();
             searchField.setCursorWidth(1.5f);
+            searchField.setCursorSize(AndroidUtilities.dp(searchFontSize + 2));
             ThemeBind.cursorColor(searchField, Theme.key_actionBarDefaultSearch, resourcesProvider);
-            searchField.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 18);
+            searchField.setTextSize(TypedValue.COMPLEX_UNIT_DIP, searchFontSize);
             ThemeBind.hintTextColor(searchField, Theme.key_actionBarDefaultSearchPlaceholder, resourcesProvider);
             ThemeBind.textColor(searchField, Theme.key_actionBarDefaultSearch, resourcesProvider);
             searchField.setSingleLine(true);
@@ -1728,6 +1825,10 @@ public class ActionBarMenuItem extends FrameLayout {
             searchField.setPadding(0, 0, 0, 0);
             int inputType = searchField.getInputType() | EditorInfo.TYPE_TEXT_FLAG_NO_SUGGESTIONS;
             searchField.setInputType(inputType);
+            if (isAttachedToWindow() && !isInputBarSizeObserverAdded) {
+                NotificationCenter.getGlobalInstance().addObserver(this, NotificationCenter.inputBarTextSizeChanged);
+                isInputBarSizeObserverAdded = true;
+            }
             if (Build.VERSION.SDK_INT < 23) {
                 searchField.setCustomSelectionActionModeCallback(new ActionMode.Callback() {
                     public boolean onPrepareActionMode(ActionMode mode, Menu menu) {
@@ -2081,7 +2182,25 @@ public class ActionBarMenuItem extends FrameLayout {
     private void updateOrShowPopup(boolean show, boolean update) {
         int offsetY;
 
-        if (parentMenu != null) {
+        if (anchor != null) {
+            float scaleY = anchor.getScaleY();
+            offsetY = -(int) (anchor.getMeasuredHeight() * scaleY - anchor.getTranslationY() / scaleY) + additionalYOffset;
+            int height = AndroidUtilities.displayMetrics.heightPixels;
+            int[] location = new int[2];
+            anchor.getLocationOnScreen(location);
+            int y = location[1];
+            if (showOnTop) {
+                offsetY -= popupLayout.getMeasuredHeight();
+            } else if (height - y < popupLayout.getMeasuredHeight() + offsetY) {
+                if (height - (height - y) >= popupLayout.getMeasuredHeight()) {
+                    offsetY -= popupLayout.getMeasuredHeight();
+                } else if (popupLayout.getMeasuredHeight() > height) {
+                    offsetY -= scaleY;
+                } else {
+                    offsetY -= popupLayout.getMeasuredHeight() / 2;
+                }
+            }
+        } else if (parentMenu != null) {
             offsetY = -parentMenu.parentActionBar.getMeasuredHeight() + parentMenu.getTop() + parentMenu.getPaddingTop()/* - (int) parentMenu.parentActionBar.getTranslationY()*/;
         } else {
             float scaleY = getScaleY();
@@ -2092,8 +2211,35 @@ public class ActionBarMenuItem extends FrameLayout {
         if (show) {
             popupLayout.scrollToTop();
         }
-        View fromView = showSubMenuFrom == null ? this : showSubMenuFrom;
-        if (parentMenu != null) {
+
+        if (anchor != null) {
+            if (subMenuOpenSide == 0) {
+                //if (anchor.getParent() != null) {
+                //View parent = (View) anchor.getParent();
+                if (show) {
+                    popupWindow.showAsDropDown(anchor, anchor.getLeft() + anchor.getMeasuredWidth() - popupLayout.getMeasuredWidth() + additionalXOffset, offsetY);
+                }
+                if (update) {
+                    popupWindow.update(anchor, anchor.getLeft() + anchor.getMeasuredWidth() - popupLayout.getMeasuredWidth() + additionalXOffset, offsetY, -1, -1);
+                }
+                //}
+            } else if (subMenuOpenSide == 1) {
+                if (show) {
+                    popupWindow.showAsDropDown(anchor, -AndroidUtilities.dp(8) + additionalXOffset, offsetY);
+                }
+                if (update) {
+                    popupWindow.update(anchor, -AndroidUtilities.dp(8) + additionalXOffset, offsetY, -1, -1);
+                }
+            } else {
+                if (show) {
+                    popupWindow.showAsDropDown(anchor, anchor.getMeasuredWidth() - popupLayout.getMeasuredWidth() + additionalXOffset, offsetY);
+                }
+                if (update) {
+                    popupWindow.update(anchor, anchor.getMeasuredWidth() - popupLayout.getMeasuredWidth() + additionalXOffset, offsetY, -1, -1);
+                }
+            }
+        } else if (parentMenu != null) {
+            View fromView = showSubMenuFrom == null ? this : showSubMenuFrom;
             View parent = parentMenu.parentActionBar;
             if (subMenuOpenSide == 0) {
                 if (show) {
@@ -2205,13 +2351,22 @@ public class ActionBarMenuItem extends FrameLayout {
         return view != null && view.getVisibility() == VISIBLE;
     }
 
+    public void setSubItemVisibility(int id, boolean show) {
+        if (show) showSubItem(id);
+        else hideSubItem(id);
+    }
+
+    public ActionBarMenuSubItem getSubItem(int id) {
+        if (popupLayout == null) {
+            return null;
+        }
+        return popupLayout.findViewWithTag(id);
+    }
+
     public void showSubItem(int id) {
         showSubItem(id, false);
     }
 
-    public View getSubItem(int id) {
-        return popupLayout.findViewWithTag(id);
-    }
     public void showSubItem(int id, boolean animated) {
         Item lazyItem = findLazyItem(id);
         if (lazyItem != null) {
@@ -2422,6 +2577,7 @@ public class ActionBarMenuItem extends FrameLayout {
             addView(closeIconView, LayoutHelper.createFrame(24, 24, Gravity.CENTER_VERTICAL, 8, 0, 0, 0));
 
             titleView = new TextView(context);
+            AndroidUtilities.applyCustomRegularFont(titleView);
             titleView.setSingleLine();
             titleView.setEllipsize(TextUtils.TruncateAt.END);
             titleView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
@@ -2784,6 +2940,14 @@ public class ActionBarMenuItem extends FrameLayout {
             }
         }
 
+        public void setVisibility(boolean bvisibility) {
+            int visibility = bvisibility ? View.VISIBLE : View.GONE;
+            this.visibility = visibility;
+            if (view != null) {
+                view.setVisibility(visibility);
+            }
+        }
+
         public void setOnClickListener(View.OnClickListener onClickListener) {
             overrideClickListener = onClickListener;
             if (view != null) {
@@ -2896,13 +3060,26 @@ public class ActionBarMenuItem extends FrameLayout {
         lazyList.clear();
     }
 
+    public static FrameLayout addColoredGap(ActionBarPopupWindow.ActionBarPopupWindowLayout windowLayout, Theme.ResourcesProvider resourcesProvider) {
+        CombinedDrawable shadowDrawable = new CombinedDrawable(new ColorDrawable(Theme.getColor(Theme.key_actionBarDefaultSubmenuSeparator, resourcesProvider)), Theme.getThemedDrawable(windowLayout.getContext(), R.drawable.greydivider, Theme.getColor(Theme.key_windowBackgroundGrayShadow, resourcesProvider)));
+        shadowDrawable.setFullsize(true);
+        FrameLayout gap = new FrameLayout(windowLayout.getContext());
+        gap.setBackground(shadowDrawable);
+        windowLayout.addView(gap, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 8));
+        return gap;
+    }
+
     public static ActionBarMenuSubItem addItem(ViewGroup windowLayout, int icon, CharSequence text, boolean needCheck, Theme.ResourcesProvider resourcesProvider) {
         return addItem(false, false, windowLayout, icon, text, needCheck, resourcesProvider);
     }
 
     public static ActionBarMenuSubItem addItem(boolean first, boolean last, ViewGroup windowLayout, int icon, CharSequence text, boolean needCheck, Theme.ResourcesProvider resourcesProvider) {
+        return addItem(first, last, windowLayout, icon, null, text, needCheck, resourcesProvider);
+    }
+
+    public static ActionBarMenuSubItem addItem(boolean first, boolean last, ViewGroup windowLayout, int icon, Drawable iconDrawable, CharSequence text, boolean needCheck, Theme.ResourcesProvider resourcesProvider) {
         ActionBarMenuSubItem cell = new ActionBarMenuSubItem(windowLayout.getContext(), needCheck, first, last, resourcesProvider);
-        cell.setTextAndIcon(text, icon);
+        cell.setTextAndIcon(text, icon, iconDrawable);
         cell.setMinimumWidth(AndroidUtilities.dp(196));
         windowLayout.addView(cell);
         LinearLayout.LayoutParams layoutParams = (LinearLayout.LayoutParams) cell.getLayoutParams();

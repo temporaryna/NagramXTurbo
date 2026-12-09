@@ -117,6 +117,7 @@ public class SessionCell extends FrameLayout {
         nameTextView.setGravity((LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT) | Gravity.TOP);
 
         onlineTextView = new TextView(context);
+        AndroidUtilities.applyCustomRegularFont(onlineTextView);
         onlineTextView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, type == 0 ? 12 : 13);
         onlineTextView.setGravity((LocaleController.isRTL ? Gravity.LEFT : Gravity.RIGHT) | Gravity.TOP);
 
@@ -139,6 +140,7 @@ public class SessionCell extends FrameLayout {
         }
 
         detailTextView = new TextView(context);
+        AndroidUtilities.applyCustomRegularFont(detailTextView);
         ThemeBind.textColor(detailTextView, Theme.key_windowBackgroundWhiteBlackText);
         detailTextView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, type == 0 ? 13 : 14);
         detailTextView.setLines(1);
@@ -149,6 +151,7 @@ public class SessionCell extends FrameLayout {
         addView(detailTextView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, (LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT) | Gravity.TOP, leftMargin, type == 0 ? 28 : 36, rightMargin, 0));
 
         detailExTextView = new TextView(context);
+        AndroidUtilities.applyCustomRegularFont(detailExTextView);
         ThemeBind.textColor(detailExTextView, Theme.key_windowBackgroundWhiteGrayText3);
         detailExTextView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, type == 0 ? 13 : 14);
         detailExTextView.setLines(1);
@@ -363,6 +366,10 @@ public class SessionCell extends FrameLayout {
             iconId = R.drawable.device_desktop_osx;
             colorKey = Theme.key_avatar_backgroundCyan;
             colorKey2 = Theme.key_avatar_background2Cyan;
+        } else if (session.app_name.contains("Nagram X") || session.app_name.contains("NagramX") || session.app_name.contains("NagramXTurbo")) {
+            iconId = R.drawable.ic_notification_turbo;
+            colorKey = Theme.key_avatar_backgroundBlue;
+            colorKey2 = Theme.key_avatar_background2Blue;
         } else if (platform.contains("android")) {
             iconId = deviceModel.contains("tab") ? R.drawable.device_tablet_android : R.drawable.device_phone_android;
             colorKey = Theme.key_avatar_backgroundGreen;

@@ -23,6 +23,7 @@ import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
 import org.telegram.messenger.AndroidUtilities;
+import org.telegram.messenger.BuildVars;
 import org.telegram.messenger.ChatObject;
 import org.telegram.messenger.ContactsController;
 import org.telegram.messenger.ImageLocation;
@@ -53,6 +54,8 @@ import org.telegram.ui.Components.StatusBadgeComponent;
 
 import java.util.ArrayList;
 import java.util.HashMap;
+
+import tw.nekomimi.nekogram.filters.ReactionFilter;
 
 public class MessageSeenView extends FrameLayout implements Theme.Colorable {
 
@@ -123,6 +126,9 @@ public class MessageSeenView extends FrameLayout implements Theme.Colorable {
                         if (finalFromId == peerId) {
                             continue;
                         }
+                        if (!BuildVars.TURBO_BASE && ReactionFilter.isBlockedPeer(currentAccount, messageObject.getDialogId(), peerId)) {
+                            continue;
+                        }
                         TLRPC.User user = MessagesController.getInstance(currentAccount).getUser(peerId);
                         allPeers.add(new Pair<>(peerId, date));
                         if (true || user == null) {
@@ -133,6 +139,9 @@ public class MessageSeenView extends FrameLayout implements Theme.Colorable {
                     } else if (object instanceof Long) {
                         Long peerId = (Long) object;
                         if (finalFromId == peerId) {
+                            continue;
+                        }
+                        if (!BuildVars.TURBO_BASE && ReactionFilter.isBlockedPeer(currentAccount, messageObject.getDialogId(), peerId)) {
                             continue;
                         }
                         if (peerId > 0) {

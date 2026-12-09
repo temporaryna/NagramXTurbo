@@ -25,6 +25,8 @@ import org.telegram.ui.ActionBar.ThemeBind;
 import org.telegram.ui.Components.ChatAttachAlertPhotoLayout;
 import org.telegram.ui.Components.LayoutHelper;
 
+import tw.nekomimi.nekogram.NekoXConfig;
+
 public class PhotoAttachPermissionCell extends FrameLayout {
 
     private final Theme.ResourcesProvider resourcesProvider;
@@ -68,13 +70,19 @@ public class PhotoAttachPermissionCell extends FrameLayout {
 
             imageView.setLayoutParams(LayoutHelper.createFrame(44, 44, Gravity.CENTER, 5, 0, 0, 27));
             imageView2.setLayoutParams(LayoutHelper.createFrame(44, 44, Gravity.CENTER, 5, 0, 0, 27));
-        } else {
+        } else if (type == 1) {
             imageView.setImageResource(R.drawable.permissions_gallery1);
             imageView2.setImageResource(R.drawable.permissions_gallery2);
             textView.setText(LocaleController.getString(R.string.GalleryPermissionText));
 
             imageView.setLayoutParams(LayoutHelper.createFrame(44, 44, Gravity.CENTER, 0, 0, 2, 27));
             imageView2.setLayoutParams(LayoutHelper.createFrame(44, 44, Gravity.CENTER, 0, 0, 2, 27));
+        } else {
+            imageView.setImageResource(R.drawable.msg_openin);
+            imageView2.setVisibility(GONE);
+            textView.setText(LocaleController.getString("OpenInExternalApp", R.string.OpenInExternalApp));
+
+            imageView.setLayoutParams(LayoutHelper.createFrame(44, 44, Gravity.CENTER, 0, 0, 2, 27));
         }
     }
 

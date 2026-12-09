@@ -27,6 +27,7 @@ import androidx.core.graphics.ColorUtils;
 import org.telegram.ui.recyclerview.ChatListItemAnimator;
 
 import org.telegram.messenger.AndroidUtilities;
+import org.telegram.messenger.BuildVars;
 import org.telegram.messenger.ApplicationLoader;
 import org.telegram.messenger.DocumentObject;
 import org.telegram.messenger.Emoji;
@@ -66,6 +67,9 @@ import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.Objects;
+
+import tw.nekomimi.nekogram.filters.ReactionFilter;
+import xyz.nextalone.nagram.NaConfig;
 
 public class ReactionsLayoutInBubble {
 
@@ -183,19 +187,31 @@ public class ReactionsLayoutInBubble {
 
             comparator.dialogId = messageObject.getDialogId();
             if (messageObject.messageOwner.reactions != null && messageObject.messageOwner.reactions.results != null) {
-                int totalCount = 0;
-                for (int i = 0; i < messageObject.messageOwner.reactions.results.size(); i++) {
-                    totalCount += messageObject.messageOwner.reactions.results.get(i).count;
+                ArrayList<TLRPC.ReactionCount> visibleReactionCounts;
+                int totalCount;
+                if (!BuildVars.TURBO_BASE) {
+                    var result = ReactionFilter.getReactionCountResult(currentAccount, messageObject.getDialogId(), messageObject.messageOwner.reactions);
+                    visibleReactionCounts = result.counts();
+                    totalCount = result.totalCount();
+                } else {
+                    visibleReactionCounts = messageObject.messageOwner.reactions.results;
+                    totalCount = 0;
+                    for (TLRPC.ReactionCount reactionCount : visibleReactionCounts) {
+                        if (reactionCount == null) {
+                            continue;
+                        }
+                        totalCount += reactionCount.count;
+                    }
                 }
                 boolean includeEmptyStarButton = false;
                 boolean includeEmptyLikeButton = forceLikeDislikeReactions;
                 boolean includeEmptyDislikeButton = forceLikeDislikeReactions;
 
                 final TLRPC.ChatFull chatInfo = MessagesController.getInstance(currentAccount).getChatFull(-messageObject.getDialogId());
-                if (!isSmall && !messageObject.messageOwner.reactions.results.isEmpty() && chatInfo != null && chatInfo.paid_reactions_available) {
+                if (!isSmall && !visibleReactionCounts.isEmpty() && chatInfo != null && chatInfo.paid_reactions_available) {
                     boolean hasPaidReaction = false;
-                    for (int i = 0; i < messageObject.messageOwner.reactions.results.size(); i++) {
-                        TLRPC.ReactionCount reactionCount = messageObject.messageOwner.reactions.results.get(i);
+                    for (int i = 0; i < visibleReactionCounts.size(); i++) {
+                        TLRPC.ReactionCount reactionCount = visibleReactionCounts.get(i);
                         if (reactionCount.reaction instanceof TLRPC.TL_reactionPaid) {
                             hasPaidReaction = true;
                         }
@@ -209,7 +225,7 @@ public class ReactionsLayoutInBubble {
                             }
                         }
                     }
-                    if (!hasPaidReaction) {
+                    if (false && !hasPaidReaction) {
                         includeEmptyStarButton = true;
                     }
                 }
@@ -229,7 +245,7 @@ public class ReactionsLayoutInBubble {
                     forcedReactions.add(emoji);
                 }
 
-                for (int i = (-forcedReactions.size()); i < messageObject.messageOwner.reactions.results.size(); i++) {
+                for (int i = (-forcedReactions.size()); i < visibleReactionCounts.size(); i++) {
                     TLRPC.ReactionCount reactionCount;
                     if (i < 0) {
                         reactionCount = new TLRPC.TL_reactionCount();
@@ -237,9 +253,12 @@ public class ReactionsLayoutInBubble {
                         reactionCount.chosen = false;
                         reactionCount.count = 0;
                     } else {
-                        reactionCount = messageObject.messageOwner.reactions.results.get(i);
+                        reactionCount = visibleReactionCounts.get(i);
                     }
                     ReactionButton old = null;
+                    if (!NaConfig.INSTANCE.getPremiumItemStarInReactions().Bool() && reactionCount.reaction instanceof TLRPC.TL_reactionPaid) {
+                        continue;
+                    }
                     for (int j = 0; j < oldButtons.size(); ++j) {
                         ReactionButton btn = oldButtons.get(j);
                         if (btn.reaction.equals(reactionCount.reaction)) {
@@ -284,6 +303,9 @@ public class ReactionsLayoutInBubble {
                         } else if (reactionCount.count <= 3 && totalCount <= 3) {
                             for (int j = 0; j < messageObject.messageOwner.reactions.recent_reactions.size(); j++) {
                                 TLRPC.MessagePeerReaction recent = messageObject.messageOwner.reactions.recent_reactions.get(j);
+                                if (recent != null && !BuildVars.TURBO_BASE && ReactionFilter.isBlockedPeer(currentAccount, messageObject.getDialogId(), MessageObject.getPeerId(recent.peer_id))) {
+                                    continue;
+                                }
                                 VisibleReaction visibleReactionPeer = VisibleReaction.fromTL(recent.reaction);
                                 VisibleReaction visibleReactionCount = VisibleReaction.fromTL(reactionCount.reaction);
                                 TLObject object = MessagesController.getInstance(currentAccount).getUserOrChat(MessageObject.getPeerId(recent.peer_id));
@@ -327,7 +349,7 @@ public class ReactionsLayoutInBubble {
                     reactionButtons.get(i).reactionCount.lastDrawnPosition = pointer++;
                 }
             }
-            hasUnreadReactions = MessageObject.hasUnreadReactions(messageObject.messageOwner);
+            hasUnreadReactions = BuildVars.TURBO_BASE ? MessageObject.hasUnreadReactions(messageObject.messageOwner) : ReactionFilter.hasUnreadReactions(currentAccount, messageObject.messageOwner);
         }
         for (int i = 0; i < oldButtons.size(); i++) {
             oldButtons.get(i).detach();

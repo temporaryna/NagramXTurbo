@@ -40,9 +40,12 @@ import org.telegram.messenger.FileLog;
 import org.telegram.messenger.LocaleController;
 import org.telegram.messenger.MediaDataController;
 import org.telegram.messenger.MessageObject;
+import tw.nekomimi.nekogram.helpers.HiddenChatsHelper;
 import org.telegram.messenger.MessagesController;
 import org.telegram.messenger.MessagesStorage;
 import org.telegram.messenger.R;
+import org.telegram.messenger.R;
+import org.telegram.messenger.NotificationCenter;
 import org.telegram.messenger.UserConfig;
 import org.telegram.messenger.UserObject;
 import org.telegram.messenger.Utilities;
@@ -284,6 +287,19 @@ public class DialogsSearchAdapter extends RecyclerListView.SelectionAdapter {
     }
 
     private boolean filter(Object obj) {
+        long hiddenCheckDialogId = 0;
+        if (obj instanceof TLRPC.User) {
+            hiddenCheckDialogId = ((TLRPC.User) obj).id;
+        } else if (obj instanceof TLRPC.Chat) {
+            hiddenCheckDialogId = -((TLRPC.Chat) obj).id;
+        } else if (obj instanceof MessageObject) {
+            hiddenCheckDialogId = ((MessageObject) obj).getDialogId();
+        } else if (obj instanceof TLRPC.Dialog) {
+            hiddenCheckDialogId = ((TLRPC.Dialog) obj).id;
+        }
+        if (hiddenCheckDialogId != 0 && HiddenChatsHelper.isInvisibleDialog(currentAccount, hiddenCheckDialogId)) {
+            return false;
+        }
         if (dialogsType != DialogsActivity.DIALOGS_TYPE_START_ATTACH_BOT) {
             return true;
         }
@@ -1132,7 +1148,7 @@ public class DialogsSearchAdapter extends RecyclerListView.SelectionAdapter {
                 ConnectionsManager.getInstance(currentAccount).cancelRequest(sponsoredReqId, true);
                 sponsoredReqId = 0;
             }
-            if (query == null || query.length() < 4 || UserConfig.getInstance(currentAccount).isPremium() && MessagesController.getInstance(currentAccount).isSponsoredDisabled()) {
+            if (true || query == null || query.length() < 4 || UserConfig.getInstance(currentAccount).isPremium() && MessagesController.getInstance(currentAccount).isSponsoredDisabled()) {
                 sponsoredQuery = null;
             } else {
                 final TLRPC.TL_contacts_getSponsoredPeers req = new TLRPC.TL_contacts_getSponsoredPeers();
@@ -1824,7 +1840,13 @@ public class DialogsSearchAdapter extends RecyclerListView.SelectionAdapter {
                 if (position >= 0 && position < searchResult.size() && user == null) {
                     name = searchResultNames.get(position);
                     String username1 = UserObject.getPublicUsername(user);
-                    if (name != null && user != null && username1 != null) {
+                    if (name != null && name.toString().startsWith("ID: ")) {
+                        username = name;
+                        name = null;
+                        if (username instanceof SpannableStringBuilder) {
+                            username = new SpannableStringBuilder(username);
+                        }
+                    } else if (name != null && user != null && username1 != null) {
                         if (name.toString().startsWith("@" + username1)) {
                             username = name;
                             name = null;

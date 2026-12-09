@@ -22,11 +22,13 @@ import org.telegram.tgnet.tl.TL_account;
 import java.util.ArrayList;
 import java.util.Arrays;
 
+import tw.nekomimi.nekogram.NekoConfig;
+
 public class UserConfig extends BaseController {
 
     public static int selectedAccount;
-    public final static int MAX_ACCOUNT_DEFAULT_COUNT = 3;
-    public final static int MAX_ACCOUNT_COUNT = 4;
+    public final static int MAX_ACCOUNT_DEFAULT_COUNT = 10;
+    public final static int MAX_ACCOUNT_COUNT = 10;
 
     private final Object sync = new Object();
     private volatile boolean configLoaded;
@@ -232,7 +234,7 @@ public class UserConfig extends BaseController {
     }
 
     public static boolean isValidAccount(int num) {
-         return num >= 0 && num < UserConfig.MAX_ACCOUNT_COUNT && getInstance(num).isClientActivated();
+        return num >= 0 && num < UserConfig.MAX_ACCOUNT_COUNT && getInstance(num).isClientActivated();
     }
 
     public boolean isClientActivated() {
@@ -578,6 +580,14 @@ public class UserConfig extends BaseController {
             return false;
         }
         return user.premium;
+    }
+
+    public boolean isPremiumOrLocal() {
+        TLRPC.User user = currentUser;
+        if (user == null) {
+            return false;
+        }
+        return user.premium || !BuildVars.TURBO_BASE && NekoConfig.localPremium.Bool();
     }
 
     public Long getEmojiStatus() {

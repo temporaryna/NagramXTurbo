@@ -118,6 +118,8 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 
+import tw.nekomimi.nekogram.NekoConfig;
+
 public class LimitReachedBottomSheet extends BottomSheetWithRecyclerListView implements NotificationCenter.NotificationCenterDelegate {
     public static final int TYPE_PIN_DIALOGS = 0;
     public static final int TYPE_PUBLIC_LINKS = 2;
@@ -526,7 +528,7 @@ public class LimitReachedBottomSheet extends BottomSheetWithRecyclerListView imp
             recyclerListView.getOnItemClickListener().onItemClick(view, position);
             if (type != TYPE_BOOSTS_FOR_USERS) {
                 try {
-                    view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
+                    if (!NekoConfig.disableVibration.Bool()) view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
                 } catch (Exception ignored) {}
             }
             return false;
@@ -606,6 +608,7 @@ public class LimitReachedBottomSheet extends BottomSheetWithRecyclerListView imp
                     containerLayout.addView(frameLayout, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, 60, Gravity.CENTER_HORIZONTAL));
                     containerLayout.setClipChildren(false);
                     TextView textView = new TextView(context);
+                    AndroidUtilities.applyCustomRegularFont(textView);
                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
                         textView.setLetterSpacing(0.025f);
                     }
@@ -848,7 +851,7 @@ public class LimitReachedBottomSheet extends BottomSheetWithRecyclerListView imp
         updateButton();
         fireworksOverlay.start();
         try {
-            fireworksOverlay.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP);
+            if (!NekoConfig.disableVibration.Bool()) fireworksOverlay.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP);
         } catch (Exception ignored) {}
         headerView.boostCounterView.setCount(canApplyBoost.boostCount, true);
         recyclerListView.smoothScrollToPosition(0);
@@ -1310,6 +1313,7 @@ public class LimitReachedBottomSheet extends BottomSheetWithRecyclerListView imp
                         LoginOrView orDividerView = new LoginOrView(context);
 
                         TextView textView = new LinkSpanDrawable.LinksTextView(context);
+                        AndroidUtilities.applyCustomRegularFont(textView);
                         SpannableStringBuilder text = AndroidUtilities.replaceTags(getString(isGroup() ? R.string.BoostingStoriesByGiftingGroup2 : R.string.BoostingStoriesByGiftingChannel2));
                         SpannableStringBuilder link = new SpannableStringBuilder(getString(R.string.BoostingStoriesByGiftingLink));
                         link.setSpan(new ClickableSpan() {
@@ -1370,6 +1374,7 @@ public class LimitReachedBottomSheet extends BottomSheetWithRecyclerListView imp
                         FrameLayout frameLayout = new FrameLayout(getContext());
                         frameLayout.setPadding(backgroundPaddingLeft + dp(6), 0, backgroundPaddingLeft + dp(6), 0);
                         TextView linkView = new TextView(context);
+                        AndroidUtilities.applyCustomRegularFont(linkView);
 
                         if (statisticClickRunnable == null && ChatObject.hasAdminRights(getChat())) {
                             statisticClickRunnable = () -> getBaseFragment().presentFragment(StatisticActivity.create(getChat()));
@@ -1889,6 +1894,7 @@ public class LimitReachedBottomSheet extends BottomSheetWithRecyclerListView imp
                 addView(title, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER_HORIZONTAL, 32, 0, 32, 9));
 
                 TextView description = new TextView(context);
+                AndroidUtilities.applyCustomRegularFont(description);
                 description.setGravity(Gravity.CENTER);
                 description.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
                 ThemeBind.textColor(description, Theme.key_dialogTextBlack, resourcesProvider);
@@ -1960,6 +1966,7 @@ public class LimitReachedBottomSheet extends BottomSheetWithRecyclerListView imp
                             super.dispatchDraw(canvas);
                         }
                     };
+                    AndroidUtilities.applyCustomRegularFont(or);
                     or.setGravity(Gravity.CENTER);
                     ThemeBind.textColor(or, Theme.key_windowBackgroundWhiteGrayText2, resourcesProvider);
                     or.setText(" " + getString(R.string.InvitePremiumBlockedOr) + " ");
@@ -1975,6 +1982,7 @@ public class LimitReachedBottomSheet extends BottomSheetWithRecyclerListView imp
                     addView(title, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER_HORIZONTAL, 32, 0, 32, 9));
 
                     description = new TextView(context);
+                    AndroidUtilities.applyCustomRegularFont(description);
                     description.setGravity(Gravity.CENTER);
                     description.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
                     ThemeBind.textColor(description, Theme.key_dialogTextBlack, resourcesProvider);
@@ -2129,6 +2137,7 @@ public class LimitReachedBottomSheet extends BottomSheetWithRecyclerListView imp
                     backupImageView.setForUserOrChat(chat, avatarDrawable);
                     frameLayout.addView(backupImageView, LayoutHelper.createFrame(28, 28));
                     TextView textView = new TextView(getContext());
+                    AndroidUtilities.applyCustomRegularFont(textView);
                     if (chat != null) {
                         textView.setText(chat.title);
                     }
@@ -2158,6 +2167,7 @@ public class LimitReachedBottomSheet extends BottomSheetWithRecyclerListView imp
                 addView(title, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER_HORIZONTAL, 0, premiumLocked ? 8 : 22, 0, 10));
             }
             description = new TextView(context);
+            AndroidUtilities.applyCustomRegularFont(description);
             description.setText(AndroidUtilities.replaceTags(descriptionStr));
             description.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
             description.setGravity(Gravity.CENTER_HORIZONTAL);
@@ -2473,8 +2483,8 @@ public class LimitReachedBottomSheet extends BottomSheetWithRecyclerListView imp
             limitParams.descriptionStrPremium = LocaleController.formatString("LimitReachedFileSizePremium", R.string.LimitReachedFileSizePremium, "4 GB");
             limitParams.descriptionStrLocked = LocaleController.formatString("LimitReachedFileSizeLocked", R.string.LimitReachedFileSizeLocked, "2 GB");
         } else if (type == TYPE_ACCOUNTS) {
-            limitParams.defaultLimit = 3;
-            limitParams.premiumLimit = 4;
+            limitParams.defaultLimit = UserConfig.MAX_ACCOUNT_DEFAULT_COUNT;
+            limitParams.premiumLimit = UserConfig.MAX_ACCOUNT_COUNT;
             limitParams.icon = R.drawable.msg_limit_accounts;
             limitParams.descriptionStr = LocaleController.formatString("LimitReachedAccounts", R.string.LimitReachedAccounts, limitParams.defaultLimit, limitParams.premiumLimit);
             limitParams.descriptionStrPremium = LocaleController.formatString("LimitReachedAccountsPremium", R.string.LimitReachedAccountsPremium, limitParams.premiumLimit);

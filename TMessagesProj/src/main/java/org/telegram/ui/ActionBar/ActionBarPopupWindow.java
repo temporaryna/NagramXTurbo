@@ -136,6 +136,7 @@ public class ActionBarPopupWindow extends PopupWindow {
         private boolean fitItems;
         private final Theme.ResourcesProvider resourcesProvider;
         private View topView;
+        private View bottomPinnedView;
         protected ActionBarPopupWindow window;
 
         public int subtractBackgroundHeight;
@@ -270,6 +271,11 @@ public class ActionBarPopupWindow extends PopupWindow {
             return swipeBackLayout;
         }
 
+        @Nullable
+        public ScrollView getScrollView() {
+            return scrollView;
+        }
+
         public int addViewToSwipeBack(View v) {
             swipeBackLayout.addView(v, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, shownFromBottom ? Gravity.BOTTOM : Gravity.TOP));
             return swipeBackLayout.getChildCount() - 1;
@@ -325,6 +331,7 @@ public class ActionBarPopupWindow extends PopupWindow {
         public void setBackScaleY(float value) {
             if (backScaleY != value) {
                 backScaleY = value;
+                updateBottomPinnedViewOffset();
                 if (animationEnabled && updateAnimation) {
                     int height = getMeasuredHeight() - dp(16);
                     if (shownFromBottom) {
@@ -708,6 +715,23 @@ public class ActionBarPopupWindow extends PopupWindow {
             this.topView = topView;
         }
 
+        public void setBottomPinnedView(View view) {
+            bottomPinnedView = view;
+            updateBottomPinnedViewOffset();
+        }
+
+        private void updateBottomPinnedViewOffset() {
+            if (bottomPinnedView != null) {
+                bottomPinnedView.setTranslationY(shownFromBottom || swipeBackGravityBottom ? 0 : getVisibleHeight() - getMeasuredHeight());
+            }
+        }
+
+        @Override
+        protected void onLayout(boolean changed, int left, int top, int right, int bottom) {
+            super.onLayout(changed, left, top, right, bottom);
+            updateBottomPinnedViewOffset();
+        }
+
         public void setSwipeBackForegroundColor(int color) {
             getSwipeBack().setForegroundColor(color);
         }
@@ -977,6 +1001,10 @@ public class ActionBarPopupWindow extends PopupWindow {
     }
 
     public void startAnimation() {
+        startAnimation(false);
+    }
+
+    public void startAnimation(boolean fromStickersAlert) {
         if (animationEnabled) {
             if (windowAnimatorSet != null) {
                 return;
@@ -1000,6 +1028,16 @@ public class ActionBarPopupWindow extends PopupWindow {
             content.setPivotX(content.getMeasuredWidth());
             content.setPivotY(0);
             int count = content.getItemsCount();
+            if (count > 100) {
+                int height = AndroidUtilities.displayMetrics.heightPixels;
+                int item = content.getItemAt(0).getMeasuredHeight();
+                if (item > 0) {
+                    int maxItems = height / item;
+                    if (count > maxItems) {
+                        count = maxItems;
+                    }
+                }
+            }
             content.positions.clear();
             int visibleCount = 0;
             for (int a = 0; a < count; a++) {
@@ -1019,7 +1057,9 @@ public class ActionBarPopupWindow extends PopupWindow {
             float finalScaleY = 1f;
             if (content.getSwipeBack() != null) {
                 content.getSwipeBack().invalidateTransforms();
-                finalScaleY = content.backScaleY;
+                if (!fromStickersAlert) {
+                    finalScaleY = content.backScaleY;
+                }
             }
             windowAnimatorSet = new AnimatorSet();
             windowAnimatorSet.playTogether(

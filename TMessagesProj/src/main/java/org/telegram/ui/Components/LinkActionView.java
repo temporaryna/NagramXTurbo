@@ -261,7 +261,7 @@ public class LinkActionView extends LinearLayout {
                 layout.addView(subItem, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 48));
             }
 
-            FrameLayout container;
+            ViewGroup container;
             if (bottomSheet == null) {
                 container = (FrameLayout) fragment.getParentLayout().getOverlayContainerView();
             } else {
@@ -275,7 +275,7 @@ public class LinkActionView extends LinearLayout {
                 getPointOnScreen(frameLayout, container, point);
                 y = point[1];
 
-                final FrameLayout finalContainer = container;
+                final ViewGroup finalContainer = container;
                 View dimView = new View(context) {
 
                     @Override
@@ -362,7 +362,7 @@ public class LinkActionView extends LinearLayout {
         b.show(true);
     }
 
-    private void getPointOnScreen(FrameLayout frameLayout, FrameLayout finalContainer, float[] point) {
+    private void getPointOnScreen(FrameLayout frameLayout, ViewGroup finalContainer, float[] point) {
         float x = 0;
         float y = 0;
         View v = frameLayout;

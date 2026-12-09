@@ -70,6 +70,7 @@ import org.telegram.ui.recyclerview.ChatListItemAnimator;
 
 import org.telegram.messenger.AccountInstance;
 import org.telegram.messenger.AndroidUtilities;
+import org.telegram.messenger.Bitmaps;
 import org.telegram.messenger.AnimationNotificationsLocker;
 import org.telegram.messenger.ApplicationLoader;
 import org.telegram.messenger.BotWebViewVibrationEffect;
@@ -219,6 +220,11 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
 import java.util.concurrent.CountDownLatch;
+
+import tw.nekomimi.nekogram.NekoConfig;
+import tw.nekomimi.nekogram.helpers.MessageHelper;
+import tw.nekomimi.nekogram.ui.MessageDetailsActivity;
+import xyz.nextalone.nagram.NaConfig;
 
 public class PeerStoriesView extends SizeNotifierFrameLayout implements NotificationCenter.NotificationCenterDelegate {
 
@@ -530,7 +536,7 @@ public class PeerStoriesView extends SizeNotifierFrameLayout implements Notifica
                         likeStory(newReaction);
                     }
                 }
-                v.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP);
+                if (!NekoConfig.disableVibration.Bool()) v.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP);
                 v.playAnimation();
                 emojiAnimationsOverlay.showAnimationForWidget(v);
             }
@@ -1026,7 +1032,7 @@ public class PeerStoriesView extends SizeNotifierFrameLayout implements Notifica
                     FileLog.e(e);
                 }
                 try {
-                    performHapticFeedback(HapticFeedbackConstants.LONG_PRESS, HapticFeedbackConstants.FLAG_IGNORE_VIEW_SETTING);
+                    if (!NekoConfig.disableVibration.Bool()) performHapticFeedback(HapticFeedbackConstants.LONG_PRESS, HapticFeedbackConstants.FLAG_IGNORE_VIEW_SETTING);
                 } catch (Exception ignore) {}
                 BottomSheet.Builder builder = new BottomSheet.Builder(getContext(), false, resourcesProvider);
                 builder.setTitle(formattedUrl);
@@ -1822,7 +1828,7 @@ public class PeerStoriesView extends SizeNotifierFrameLayout implements Notifica
 
                         addViewStatistics(popupLayout, storyItem);
 
-                        if (!unsupported && !currentStory.isLive) {
+                        if (/*!unsupported && */!currentStory.isLive) {
                             final String str = currentStory.isVideo() ? getString(R.string.SaveVideo) : getString(R.string.SaveImage);
                             ActionBarMenuItem.addItem(popupLayout, R.drawable.msg_gallery, str, false, resourcesProvider).setOnClickListener(v -> {
                                 saveToGallery();
@@ -2069,8 +2075,8 @@ public class PeerStoriesView extends SizeNotifierFrameLayout implements Notifica
                             createQualityItem(popupLayout);
                         }
 
-                        if (!unsupported && allowShare && !currentStory.isLive) {
-                            if (UserConfig.getInstance(currentAccount).isPremium()) {
+                        if (/*!unsupported && allowShare &&*/!currentStory.isLive) {
+                            if (UserConfig.getInstance(currentAccount).isPremium() || true) {
                                 ActionBarMenuItem.addItem(popupLayout, R.drawable.msg_gallery, getString(R.string.SaveToGallery), false, resourcesProvider).setOnClickListener(v -> {
                                     saveToGallery();
                                     if (popupMenu != null) {
@@ -2092,7 +2098,7 @@ public class PeerStoriesView extends SizeNotifierFrameLayout implements Notifica
                                 ActionBarMenuSubItem item = ActionBarMenuItem.addItem(popupLayout, R.drawable.msg_gallery, getString(R.string.SaveToGallery), false, resourcesProvider);
                                 item.setIcon(combinedDrawable);
                                 item.setOnClickListener(v -> {
-                                    item.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP);
+                                    if (!NekoConfig.disableVibration.Bool()) item.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP);
                                     BulletinFactory bulletinFactory = BulletinFactory.global();
                                     if (bulletinFactory != null) {
                                         bulletinFactory.createSimpleBulletin(R.raw.ic_save_to_gallery, AndroidUtilities.replaceSingleTag(
@@ -2118,6 +2124,22 @@ public class PeerStoriesView extends SizeNotifierFrameLayout implements Notifica
                                 }
                             });
                         }
+                        if (NaConfig.INSTANCE.getMediaViewerMenuItemCopyPhoto().Bool() && !currentStory.isLive && !currentStory.isVideo()) {
+                            ActionBarMenuItem.addItem(popupLayout, R.drawable.msg_copy_photo, getString(R.string.CopyPhoto), false, resourcesProvider).setOnClickListener(v -> {
+                                copyPhotoToClipboard();
+                                if (popupMenu != null) {
+                                    popupMenu.dismiss();
+                                }
+                            });
+                        }
+                        if (NaConfig.INSTANCE.getMediaViewerMenuItemCopyFrame().Bool() && !currentStory.isLive && currentStory.isVideo()) {
+                            ActionBarMenuItem.addItem(popupLayout, R.drawable.msg_copy_photo, getString(R.string.CopyVideoFrame), false, resourcesProvider).setOnClickListener(v -> {
+                                copyVideoFrameToClipboard();
+                                if (popupMenu != null) {
+                                    popupMenu.dismiss();
+                                }
+                            });
+                        }
                         if (allowShareLink) {
                             ActionBarMenuItem.addItem(popupLayout, R.drawable.msg_shareout, getString(R.string.BotShare), false, resourcesProvider).setOnClickListener(v -> {
                                 shareStory(false);
@@ -2128,7 +2150,7 @@ public class PeerStoriesView extends SizeNotifierFrameLayout implements Notifica
                         }
 
                         if (currentStory.storyItem != null) {
-                            if (currentStory.storyItem.translated && TextUtils.equals(currentStory.storyItem.translatedLng, TranslateAlert2.getToLanguage())) {
+                            if (currentStory.storyItem.translated && TextUtils.equals(currentStory.storyItem.translatedLng, NekoConfig.translateToLang.String()/*TranslateAlert2.getToLanguage()*/)) {
                                 ActionBarMenuItem.addItem(popupLayout, R.drawable.msg_translate, getString(R.string.HideTranslation), false, resourcesProvider).setOnClickListener(v -> {
                                     currentStory.storyItem.translated = false;
                                     MessagesController.getInstance(currentAccount).getStoriesController().getStoriesStorage().updateStoryItem(currentStory.storyItem.dialogId, currentStory.storyItem);
@@ -2167,6 +2189,42 @@ public class PeerStoriesView extends SizeNotifierFrameLayout implements Notifica
                         }
 
                         addViewStatistics(popupLayout, currentStory.storyItem);
+
+                        if (NekoConfig.showMessageDetails.Bool()) {
+                            ActionBarMenuItem.addItem(popupLayout, R.drawable.msg_info, getString(R.string.MessageDetails), false, resourcesProvider).setOnClickListener(v -> {
+                                TL_stories.StoryItem item = currentStory.storyItem;
+                                if (item != null && !(item instanceof TL_stories.TL_storyItemSkipped)) {
+                                    item.dialogId = dialogId;
+                                    item.messageId = item.id;
+                                    MessageObject msg = new MessageObject(currentAccount, item);
+                                    msg.generateThumbs(false);
+                                    // Populate peer_id and from_id so MessageDetailsActivity can resolve sender/chat
+                                    TLRPC.Peer peer = null;
+                                    if (dialogId > 0) {
+                                        TLRPC.TL_peerUser p = new TLRPC.TL_peerUser();
+                                        p.user_id = dialogId;
+                                        peer = p;
+                                    } else {
+                                        TLRPC.Chat chatPeer = MessagesController.getInstance(currentAccount).getChat(-dialogId);
+                                        if (ChatObject.isChannel(chatPeer)) {
+                                            TLRPC.TL_peerChannel p = new TLRPC.TL_peerChannel();
+                                            p.channel_id = -dialogId;
+                                            peer = p;
+                                        } else {
+                                            TLRPC.TL_peerChat p = new TLRPC.TL_peerChat();
+                                            p.chat_id = -dialogId;
+                                            peer = p;
+                                        }
+                                    }
+                                    msg.messageOwner.peer_id = peer;
+                                    msg.messageOwner.from_id = peer;
+                                    storyViewer.presentFragment(new MessageDetailsActivity(msg, null));
+                                    if (popupMenu != null) {
+                                        popupMenu.dismiss();
+                                    }
+                                }
+                            });
+                        }
 
                         if (!unsupported) {
                             if (!UserObject.isService(dialogId) && !isBotsPreview()) {
@@ -2443,7 +2501,7 @@ public class PeerStoriesView extends SizeNotifierFrameLayout implements Notifica
                     popupMenu.dismiss();
                 }
             });
-        } else {
+        }/* else {
             Drawable lockIcon2 = ContextCompat.getDrawable(getContext(), R.drawable.msg_gallery_locked2);
             lockIcon2.setColorFilter(new PorterDuffColorFilter(ColorUtils.blendARGB(Color.WHITE, Color.BLACK, 0.5f), PorterDuff.Mode.MULTIPLY));
             CombinedDrawable combinedDrawable2 = new CombinedDrawable(
@@ -2464,12 +2522,12 @@ public class PeerStoriesView extends SizeNotifierFrameLayout implements Notifica
                 }
             });
             item2.setIcon(combinedDrawable2);
-        }
+        }*/
     }
 
     private void createQualityItem(ActionBarPopupWindow.ActionBarPopupWindowLayout popupLayout) {
         final boolean qualityFull = MessagesController.getInstance(currentAccount).storyQualityFull;
-        if (UserConfig.getInstance(currentAccount).isPremium()) {
+        if (UserConfig.getInstance(currentAccount).isPremium() || true) {
             ActionBarMenuItem.addItem(popupLayout, qualityFull ? R.drawable.menu_quality_sd : R.drawable.menu_quality_hd, getString(qualityFull ? R.string.StoryQualityDecrease : R.string.StoryQualityIncrease), false, resourcesProvider).setOnClickListener(v -> {
                 final boolean newQualityFull = !qualityFull;
                 MessagesController.getInstance(currentAccount).setStoryQuality(newQualityFull);
@@ -2644,7 +2702,7 @@ public class PeerStoriesView extends SizeNotifierFrameLayout implements Notifica
             storiesLikeButton.setReaction(ReactionsLayoutInBubble.VisibleReaction.fromTL(currentStory.storyItem.sent_reaction));
             likeButtonContainer.setContentDescription(getString(R.string.AccDescrLiked));
             try {
-                performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP);
+                if (!NekoConfig.disableVibration.Bool()) performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP);
             } catch (Exception ignored) {}
             added = true;
         }
@@ -3164,7 +3222,7 @@ public class PeerStoriesView extends SizeNotifierFrameLayout implements Notifica
                         if (captionLimitView != null) {
                             AndroidUtilities.shakeViewSpring(captionLimitView, 3.5f);
                             try {
-                                captionLimitView.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP, HapticFeedbackConstants.FLAG_IGNORE_GLOBAL_SETTING);
+                                if (!NekoConfig.disableVibration.Bool()) captionLimitView.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP, HapticFeedbackConstants.FLAG_IGNORE_GLOBAL_SETTING);
                             } catch (Exception ignored) {}
                         }
                         return false;
@@ -3672,7 +3730,7 @@ public class PeerStoriesView extends SizeNotifierFrameLayout implements Notifica
             @Override
             public void onStickerSelected(TLRPC.TL_document document, String query, Object parent) {
                 AlertsCreator.ensurePaidMessageConfirmation(currentAccount, dialogId, 1, payStars -> {
-                    SendMessagesHelper.getInstance(currentAccount).sendSticker(document, query, dialogId, null, null, currentStory.storyItem, null, null, true, 0, 0, false, parent, null, payStars, chatActivityEnterView.getSendMonoForumPeerId(), chatActivityEnterView.getSendMessageSuggestionParams());
+                    SendMessagesHelper.getInstance(currentAccount).sendSticker(document, query, dialogId, null, null, currentStory.storyItem, null, null, !NaConfig.INSTANCE.getSilentMessageByDefault().Bool(), 0, 0, false, parent, null, payStars, chatActivityEnterView.getSendMonoForumPeerId(), chatActivityEnterView.getSendMessageSuggestionParams());
                     chatActivityEnterView.addStickerToRecent(document);
                     chatActivityEnterView.setFieldText("");
                     afterMessageSend(payStars <= 0);
@@ -3755,7 +3813,7 @@ public class PeerStoriesView extends SizeNotifierFrameLayout implements Notifica
 
     private void showDownloadAlert() {
         AlertDialog.Builder builder = new AlertDialog.Builder(getContext(), resourcesProvider);
-        builder.setTitle(getString(R.string.AppName));
+        builder.setTitle(getString(R.string.NagramX));
         builder.setPositiveButton(getString(R.string.OK), null);
         //  boolean alreadyDownloading = currentMessageObject != null && currentMessageObject.isVideo() && FileLoader.getInstance(currentMessageObject.currentAccount).isLoadingFile(currentFileNames[0]);
 //        if (alreadyDownloading) {
@@ -3999,7 +4057,7 @@ public class PeerStoriesView extends SizeNotifierFrameLayout implements Notifica
                                 bulletinFactory.createSimpleBulletin(R.raw.forward, AndroidUtilities.replaceTags(LocaleController.formatPluralString("StorySharedToManyChats", dids.size(), dids.size()))).hideAfterBottomSheet(false).show();
                             }
                             try {
-                                performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP);
+                                if (!NekoConfig.disableVibration.Bool()) performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP);
                             } catch (Exception ignored) {}
                         }
                     }
@@ -4402,7 +4460,7 @@ public class PeerStoriesView extends SizeNotifierFrameLayout implements Notifica
 
         TextView buttonTextView = new TextView(getContext());
         ScaleStateListAnimator.apply(buttonTextView);
-        buttonTextView.setText(getString(R.string.AppUpdate));
+        buttonTextView.setText(getString(R.string.AppUpdate).replace("Telegram", LocaleController.getString(R.string.NagramX)));
         ThemeBind.textColor(buttonTextView, Theme.key_featuredStickers_buttonText, resourcesProvider);
         buttonTextView.setPadding(AndroidUtilities.dp(16), AndroidUtilities.dp(12), AndroidUtilities.dp(16), AndroidUtilities.dp(12));
         buttonTextView.setGravity(Gravity.CENTER);
@@ -4416,11 +4474,11 @@ public class PeerStoriesView extends SizeNotifierFrameLayout implements Notifica
                 if (LaunchActivity.instance != null) {
                     LaunchActivity.instance.checkAppUpdate(true, null);
                 }
-            } else if (BuildVars.isHuaweiStoreApp()){
+            }/* else if (BuildVars.isHuaweiStoreApp()){
                 Browser.openUrl(getContext(), BuildVars.HUAWEI_STORE_URL);
             } else {
                 Browser.openUrl(getContext(), BuildVars.PLAYSTORE_APP_URL);
-            }
+            }*/
         });
         linearLayout.addView(textView, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
         linearLayout.addView(buttonTextView, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 24, 0, 0));
@@ -5351,7 +5409,7 @@ public class PeerStoriesView extends SizeNotifierFrameLayout implements Notifica
         if (
             oldStoryItem != currentStory.storyItem ||
             oldUploadingStory != currentStory.uploadingStory ||
-            currentStory.captionTranslated != (currentStory.storyItem != null && currentStory.storyItem.translated && currentStory.storyItem.translatedText != null && TextUtils.equals(currentStory.storyItem.translatedLng, TranslateAlert2.getToLanguage()))
+            currentStory.captionTranslated != (currentStory.storyItem != null && currentStory.storyItem.translated && currentStory.storyItem.translatedText != null && TextUtils.equals(currentStory.storyItem.translatedLng, NekoConfig.translateToLang.String()/*TranslateAlert2.getToLanguage()*/))
         ) {
             currentStory.updateCaption();
         }
@@ -6942,7 +7000,7 @@ public class PeerStoriesView extends SizeNotifierFrameLayout implements Notifica
                     MessageObject.addLinks(true, spannableStringBuilder);
                 }
             } else if (currentStory.storyItem != null) {
-                if (currentStory.storyItem.translated && currentStory.storyItem.translatedText != null && TextUtils.equals(currentStory.storyItem.translatedLng, TranslateAlert2.getToLanguage())) {
+                if (currentStory.storyItem.translated && currentStory.storyItem.translatedText != null && TextUtils.equals(currentStory.storyItem.translatedLng, NekoConfig.translateToLang.String()/*TranslateAlert2.getToLanguage()*/)) {
                     captionTranslated = true;
                     TLRPC.TL_textWithEntities text = currentStory.storyItem.translatedText;
                     caption = text.text;
@@ -7940,7 +7998,7 @@ public class PeerStoriesView extends SizeNotifierFrameLayout implements Notifica
                         ReactionsEffectOverlay effectOverlay;
                         if (longpress && visibleReaction.emojicon != null) {
                             try {
-                                performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
+                                if (!NekoConfig.disableVibration.Bool()) performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
                             } catch (Exception ignored) {}
                             effectOverlay = new ReactionsEffectOverlay(
                                     view.getContext(), null,
@@ -8130,7 +8188,7 @@ public class PeerStoriesView extends SizeNotifierFrameLayout implements Notifica
                                 effectStarted[0] = true;
                                 drawReactionEffect = true;
                                 try {
-                                    performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP);
+                                    if (!NekoConfig.disableVibration.Bool()) performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP);
                                 } catch (Exception ignored) {}
                             }
                         });
@@ -8144,7 +8202,7 @@ public class PeerStoriesView extends SizeNotifierFrameLayout implements Notifica
                                     effectStarted[0] = true;
                                     drawReactionEffect = true;
                                     try {
-                                        performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP);
+                                        if (!NekoConfig.disableVibration.Bool()) performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP);
                                     } catch (Exception ignored) {}
                                 }
                                 storiesLikeButtonFinal.setAllowDrawReaction(true);
@@ -8464,5 +8522,59 @@ public class PeerStoriesView extends SizeNotifierFrameLayout implements Notifica
     public StoriesController getStoriesController() {
         return MessagesController.getInstance(currentAccount)
                 .getStoriesController();
+    }
+
+    private void copyPhotoToClipboard() {
+        if (currentStory.storyItem == null && currentStory.uploadingStory == null) {
+            return;
+        }
+        if (currentStory.storyItem instanceof TL_stories.TL_storyItemSkipped || currentStory.isLive || currentStory.isVideo()) {
+            return;
+        }
+        File file = currentStory.getPath();
+        if (file != null && file.exists()) {
+            MessageHelper.addFileToClipboard(file, () -> BulletinFactory.of(storyContainer, resourcesProvider).createCopyBulletin(getString(R.string.PhotoCopied)).show());
+        } else {
+            showDownloadAlert();
+        }
+    }
+
+    private boolean captureCurrentVideoFrameToClipboard() {
+        if (playerSharedScope != null && playerSharedScope.surfaceView != null && playerSharedScope.surfaceView.getWidth() > 0 && playerSharedScope.surfaceView.getHeight() > 0) {
+            Bitmap bitmap = Bitmaps.createBitmap(playerSharedScope.surfaceView.getWidth(), playerSharedScope.surfaceView.getHeight(), Bitmap.Config.ARGB_8888);
+            AndroidUtilities.getBitmapFromSurface(playerSharedScope.surfaceView, bitmap, () -> MessageHelper.saveFrameBitmapToClipboard(bitmap, storyContainer, resourcesProvider));
+            return true;
+        } else if (playerSharedScope != null && playerSharedScope.textureView != null && playerSharedScope.textureView.getWidth() > 0 && playerSharedScope.textureView.getHeight() > 0) {
+            Bitmap bitmap = playerSharedScope.textureView.getBitmap();
+            if (bitmap != null) {
+                MessageHelper.saveFrameBitmapToClipboard(bitmap, storyContainer, resourcesProvider);
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private void copyVideoFrameToClipboard() {
+        if (currentStory.storyItem == null && currentStory.uploadingStory == null) {
+            return;
+        }
+        if (currentStory.storyItem instanceof TL_stories.TL_storyItemSkipped || currentStory.isLive || !currentStory.isVideo()) {
+            return;
+        }
+        File file = currentStory.getPath();
+        if (file != null && file.exists()) {
+            long currentPosition = 0;
+            if (playerSharedScope != null && playerSharedScope.player != null) {
+                currentPosition = playerSharedScope.player.getCurrentPosition();
+            }
+            MessageHelper.copyVideoFrameToClipboard(file, currentPosition, storyContainer, resourcesProvider, () -> {
+                if (captureCurrentVideoFrameToClipboard()) {
+                    return;
+                }
+                showDownloadAlert();
+            });
+        } else {
+            showDownloadAlert();
+        }
     }
 }

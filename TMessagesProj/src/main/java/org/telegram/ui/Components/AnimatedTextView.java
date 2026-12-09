@@ -23,6 +23,7 @@ import android.graphics.Shader;
 import android.graphics.Typeface;
 import android.graphics.drawable.Drawable;
 import android.os.Build;
+import android.os.Looper;
 import android.text.Layout;
 import android.text.StaticLayout;
 import android.text.TextPaint;
@@ -228,6 +229,10 @@ public class AnimatedTextView extends View {
             this.startFromEnd = startFromEnd;
             this.enforceByLetter = enforceByLetter;
             this.startEndDiff = startEndDiff;
+            Typeface customRegular = tw.nekomimi.nekogram.helpers.TypefaceHelper.getCustomFontForCategory(tw.nekomimi.nekogram.helpers.TypefaceHelper.FONT_CATEGORY_REGULAR);
+            if (customRegular != null) {
+                textPaint.setTypeface(customRegular);
+            }
         }
 
         public void setAllowCancel(boolean allowCancel) {
@@ -594,7 +599,13 @@ public class AnimatedTextView extends View {
                 toSetTextMoveDown = false;
                 rawT = t = 0;
 
-                if (!text.equals(currentText)) {
+                boolean textChanged = !TextUtils.equals(text, currentText);
+                boolean widthChanged = currentParts == null
+                        || currentParts.length == 0
+                        || currentParts[0] == null
+                        || currentParts[0].layout == null
+                        || currentParts[0].layout.getWidth() != width;
+                if (textChanged || widthChanged) {
                     clearCurrentParts();
                     currentParts = new Part[1];
                     currentParts[0] = new Part(makeLayout(currentText = text, width), 0, -1);
@@ -617,21 +628,27 @@ public class AnimatedTextView extends View {
         }
 
         private void clearOldParts() {
-            if (oldParts != null) {
-                for (int i = 0; i < oldParts.length; ++i) {
-                    oldParts[i].detach();
+            Part[] parts = oldParts;
+            oldParts = null;
+            if (parts != null) {
+                for (Part part : parts) {
+                    if (part != null) {
+                        part.detach();
+                    }
                 }
             }
-            oldParts = null;
         }
 
         private void clearCurrentParts() {
-            if (oldParts != null) {
-                for (int i = 0; i < oldParts.length; ++i) {
-                    oldParts[i].detach();
+            Part[] parts = currentParts;
+            currentParts = null;
+            if (parts != null) {
+                for (Part part : parts) {
+                    if (part != null) {
+                        part.detach();
+                    }
                 }
             }
-            oldParts = null;
         }
 
         public CharSequence getText() {
@@ -1356,6 +1373,11 @@ public class AnimatedTextView extends View {
 
     private boolean first = true;
     public void setText(CharSequence text, boolean animated, boolean moveDown) {
+        if (Looper.myLooper() != Looper.getMainLooper()) {
+            boolean finalAnimated = animated;
+            AndroidUtilities.runOnUIThread(() -> setText(text, finalAnimated, moveDown));
+            return;
+        }
         animated = !first && animated;
         first = false;
         if (animated && !TextUtils.equals(text, drawable.getText())) {

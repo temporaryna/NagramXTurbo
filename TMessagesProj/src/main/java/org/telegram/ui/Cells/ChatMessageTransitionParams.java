@@ -17,6 +17,7 @@ import android.text.SpannableStringBuilder;
 import android.text.StaticLayout;
 import android.text.TextUtils;
 
+import xyz.nextalone.nagram.NaConfig;
 import org.telegram.messenger.MessageObject;
 import org.telegram.messenger.R;
 import org.telegram.messenger.RichMessageLayout;
@@ -318,7 +319,7 @@ public class ChatMessageTransitionParams {
         lastDrawingSideMenuEnabled = cell.isSideMenuEnabled;
         lastDrawingTextBlocks = cell.currentMessageObject != null ? cell.currentMessageObject.textLayoutBlocks : null;
         lastDrawingTextWidth = cell.currentMessageObject != null ? cell.currentMessageObject.textWidth : 0;
-        lastDrawingEdited = cell.edited;
+        lastDrawingEdited = cell.edited || cell.ayuDeleted;
         lastDrawingRichLayout = cell.currentMessageObject != null ? cell.currentMessageObject.richLayout : null;
 
         lastDrawingCaptionX = cell.captionX;
@@ -394,7 +395,7 @@ public class ChatMessageTransitionParams {
         lastForwardNameWidth = cell.forwardedNameWidth;
         lastBackgroundLeft = cell.getCurrentBackgroundLeft();
         if (cell.currentBackgroundDrawable != null) {
-            lastBackgroundRight = cell.currentBackgroundDrawable.getBounds().right;
+            lastBackgroundRight = cell.getCurrentBackgroundRight();
         }
         lastTextXOffset = cell.currentMessageObject != null ? cell.currentMessageObject.textXOffset : 0;
 
@@ -537,8 +538,20 @@ public class ChatMessageTransitionParams {
                 changed = true;
             }
         }
-        if (cell.edited && !lastDrawingEdited && cell.timeLayout != null) {
-            String editedStr = getString("EditedMessage", R.string.EditedMessage);
+        if (((cell.edited || cell.ayuDeleted) && !lastDrawingEdited || cell.currentMessageObject.translated && !cell.lastTranslated) && cell.timeLayout != null) {
+            String customStr = NaConfig.INSTANCE.getCustomEditedMessage().String();
+            String customStrFin = customStr.equals("") ? getString(R.string.EditedMessage) : customStr;
+            String deletedStr = NaConfig.INSTANCE.getCustomDeletedMark().String();
+            String deletedStrFin = deletedStr.equals("") ? getString(R.string.DeletedMessage) : deletedStr;
+            String editedStr;
+            if (cell.edited && !cell.ayuDeleted) {
+                editedStr = customStrFin;
+            } else if (!cell.edited) {
+                editedStr = deletedStrFin;
+            } else {
+                // it's both edited and deleted
+                editedStr = customStrFin + " " + deletedStrFin;
+            }
             CharSequence text = cell.timeLayout.getText();
             int i = text.toString().indexOf(editedStr);
             if (i >= 0) {
@@ -562,7 +575,7 @@ public class ChatMessageTransitionParams {
                 changed = true;
             }
             cell.accessibilityText = null;
-        } else if (!cell.edited && lastDrawingEdited && cell.timeLayout != null) {
+        } else if ((!cell.edited && !cell.ayuDeleted && lastDrawingEdited || !cell.currentMessageObject.translated && cell.lastTranslated) && cell.timeLayout != null) {
             animateTimeLayout = lastTimeLayout;
             animateEditedWidthDiff = cell.timeWidth - lastTimeWidth;
             animateEditedEnter = true;

@@ -3002,6 +3002,8 @@ public class TLRPC {
         public int unshuffled_index; // custom
         public long shuffle_hash; // custom
 
+        public String translatedText; // custom
+
         private static PollAnswer fromConstructor(int constructor) {
             switch (constructor) {
                 case TL_pollAnswer.constructor:
@@ -34694,6 +34696,8 @@ public class TLRPC {
 
         public @Nullable ArrayList<PollAnswer> shuffled_answers; // custom
 
+        public String translatedQuestion; // custom
+
         private static Poll fromConstructor(int constructor) {
             switch (constructor) {
                 case TL_poll.constructor:
@@ -59963,6 +59967,12 @@ public class TLRPC {
         public int ephemeralAnchorMsgId; // custom
         public long ephemeralReceiverBotId; //custom
         public boolean welcomeTemplateFirst; // custom
+
+        // NekoX Customs
+        public String translatedMessage; // custom
+        public boolean translated; // custom
+        public boolean hide; // custom
+        public boolean ayuDeleted; // custom
 
         private static Message fromConstructor(int constructor) {
             switch (constructor) {

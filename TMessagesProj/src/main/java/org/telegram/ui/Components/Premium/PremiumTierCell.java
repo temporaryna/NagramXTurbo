@@ -85,6 +85,7 @@ public class PremiumTierCell extends ViewGroup {
         addView(discountView, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, (LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT) | Gravity.BOTTOM, 0, 0, 0, 8));
 
         pricePerYearStrikeView = new TextView(context);
+        AndroidUtilities.applyCustomRegularFont(pricePerYearStrikeView);
         pricePerYearStrikeView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
         ThemeBind.textColor(pricePerYearStrikeView, Theme.key_windowBackgroundWhiteGrayText);
         pricePerYearStrikeView.getPaint().setStrikeThruText(true);
@@ -92,12 +93,14 @@ public class PremiumTierCell extends ViewGroup {
         addView(pricePerYearStrikeView, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, (LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT) | Gravity.BOTTOM, 0, 0, 0, 8));
 
         pricePerYearView = new TextView(context);
+        AndroidUtilities.applyCustomRegularFont(pricePerYearView);
         pricePerYearView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
         ThemeBind.textColor(pricePerYearView, Theme.key_windowBackgroundWhiteGrayText);
         pricePerYearView.setSingleLine();
         addView(pricePerYearView, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, (LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT) | Gravity.BOTTOM, 0, 0, 0, 8));
 
         pricePerMonthView = new TextView(context);
+        AndroidUtilities.applyCustomRegularFont(pricePerMonthView);
         pricePerMonthView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 15);
         ThemeBind.textColor(pricePerMonthView, Theme.key_windowBackgroundWhiteGrayText);
         pricePerMonthView.setSingleLine();
@@ -268,7 +271,7 @@ public class PremiumTierCell extends ViewGroup {
                 break;
         }
 
-        isDrawingGradient = !BuildVars.useInvoiceBilling() && (!BillingController.getInstance().isReady() || tier.getOfferDetails() == null);
+        isDrawingGradient = !BuildVars.useInvoiceBilling() && (!BillingController.getInstance().isReady() || true);
         if (!isDrawingGradient) {
             if (tier.getDiscount() <= 0) {
                 discountView.setVisibility(GONE);

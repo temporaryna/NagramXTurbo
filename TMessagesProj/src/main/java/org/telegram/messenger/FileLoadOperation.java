@@ -33,6 +33,7 @@ import java.util.concurrent.CountDownLatch;
 import java.util.zip.GZIPInputStream;
 import java.util.zip.ZipException;
 
+
 public class FileLoadOperation {
 
     private final boolean FULL_LOGS = false;
@@ -299,7 +300,8 @@ public class FileLoadOperation {
     }
 
     private void updateParams() {
-        if ((preloadPrefixSize > 0 || MessagesController.getInstance(currentAccount).config.getfileExperimentalParams.get()) && !forceSmallChunk) {
+        // downloadSpeedBoost keeps 8x512KB on non-budget paths (stories/audio/encrypted); dropping it re-caps those paths
+        if ((preloadPrefixSize > 0 || MessagesController.getInstance(currentAccount).config.getfileExperimentalParams.get() || xyz.nextalone.nagram.NaConfig.INSTANCE.getDownloadSpeedBoost().Bool()) && !forceSmallChunk) {
             downloadChunkSizeBig = 1024 * 512;
             maxDownloadRequests = 8;
             maxDownloadRequestsBig = 8;
@@ -857,8 +859,10 @@ public class FileLoadOperation {
                 totalBytesCount > 0 && key == null && !encryptFile && !isPreloadVideoOperation && preloadPrefixSize == 0;
         if (useDownloadByteBudget) {
             boolean premium = UserConfig.getInstance(currentAccount).isPremium();
-            downloadConnectionsCount = premium ? ConnectionsManager.DownloadConnectionsCount : 2;
-            int byteBudget = (premium ? 16 : 2) * 1024 * 1024;
+            // downloadSpeedBoost lifts the non-premium byte budget and connection count to premium level
+            boolean isBoosted = !premium && xyz.nextalone.nagram.NaConfig.INSTANCE.getDownloadSpeedBoost().Bool();
+            downloadConnectionsCount = premium || isBoosted ? ConnectionsManager.DownloadConnectionsCount : 2;
+            int byteBudget = (premium || isBoosted ? 16 : 2) * 1024 * 1024;
             currentMaxDownloadRequests = byteBudget / currentDownloadChunkSize;
         }
     }
@@ -2091,7 +2095,10 @@ public class FileLoadOperation {
                 }
             } catch (Exception e) {
                 FileLog.e(e, !AndroidUtilities.isFilNotFoundException(e) && !AndroidUtilities.isENOSPC(e));
-                if (AndroidUtilities.isENOSPC(e)) {
+                // A late reply racing a cancel must not flip the operation to failed: the temp file may already be gone and reason=0 makes listeners drop the preview for good.
+                if (state == stateCancelling || state == stateCanceled) {
+                    onFail(false, 1);
+                } else if (AndroidUtilities.isENOSPC(e)) {
                     onFail(false, -1);
                 } else if (AndroidUtilities.isEROFS(e)) {
                     SharedConfig.checkSdCard(cacheFileFinal);

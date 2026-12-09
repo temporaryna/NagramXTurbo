@@ -120,6 +120,8 @@ import java.util.Objects;
 
 import me.vkryl.android.animator.BoolAnimator;
 
+import tw.nekomimi.nekogram.NekoConfig;
+
 public class ProfileGiftsContainer extends FrameLayout implements NotificationCenter.NotificationCenterDelegate {
 
     private final BaseFragment fragment;
@@ -1345,7 +1347,7 @@ public class ProfileGiftsContainer extends FrameLayout implements NotificationCe
                                     bulletinFactory.createSimpleBulletin(R.raw.forward, AndroidUtilities.replaceTags(LocaleController.formatPluralString("GiftCollectionSharedToManyChats", dids.size(), dids.size()))).hideAfterBottomSheet(false).show();
                                 }
                                 try {
-                                    performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP);
+                                    if (!NekoConfig.disableVibration.Bool()) performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP);
                                 } catch (Exception ignored) {}
                             }
                         }

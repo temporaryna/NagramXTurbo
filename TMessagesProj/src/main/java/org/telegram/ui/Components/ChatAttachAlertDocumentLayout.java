@@ -93,6 +93,8 @@ import java.util.Iterator;
 import java.util.Locale;
 import java.util.StringTokenizer;
 
+import tw.nekomimi.nekogram.helpers.remote.EmojiHelper;
+
 public class ChatAttachAlertDocumentLayout extends ChatAttachAlert.AttachAlertLayout {
 
     public interface DocumentSelectActivityDelegate {
@@ -112,6 +114,7 @@ public class ChatAttachAlertDocumentLayout extends ChatAttachAlert.AttachAlertLa
     public final static int TYPE_DEFAULT = 0;
     public final static int TYPE_MUSIC = 1;
     public final static int TYPE_RINGTONE = 2;
+    public final static int TYPE_EMOJI = 3;
 
     private int type;
 
@@ -160,6 +163,7 @@ public class ChatAttachAlertDocumentLayout extends ChatAttachAlert.AttachAlertLa
     private final static int search_button = 0;
     private final static int sort_button = 6;
     public boolean isSoundPicker;
+    public boolean isEmojiPicker;
 
     private static class ListItem {
         public int icon;
@@ -204,6 +208,7 @@ public class ChatAttachAlertDocumentLayout extends ChatAttachAlert.AttachAlertLa
         listAdapter = new ListAdapter(context);
         allowMusic = type == TYPE_MUSIC;
         isSoundPicker = type == TYPE_RINGTONE;
+        isEmojiPicker = type == TYPE_EMOJI;
         sortByName = SharedConfig.sortFilesByName;
         loadRecentFiles();
 
@@ -858,6 +863,9 @@ public class ChatAttachAlertDocumentLayout extends ChatAttachAlert.AttachAlertLa
                 if (isSoundPicker && !isRingtone(item.file)) {
                     return false;
                 }
+                if (isEmojiPicker && !isEmojiFont(item.file)) {
+                    return false;
+                }
                 if (item.file.length() == 0) {
                     return false;
                 }
@@ -939,6 +947,14 @@ public class ChatAttachAlertDocumentLayout extends ChatAttachAlert.AttachAlertLa
         return true;
     }
 
+    public boolean isEmojiFont(File file) {
+        boolean isValidEmojiFont = EmojiHelper.isValidEmojiPack(file);
+        if (!isValidEmojiFont) {
+            AndroidUtilities.runOnUIThread(() -> BulletinFactory.of(parentAlert.getContainer(), null).createErrorBulletinSubtitle(LocaleController.formatString("InvalidFormatError", R.string.InvalidFormatError), LocaleController.formatString("InvalidCustomEmojiTypeface", R.string.InvalidCustomEmojiTypeface), resourcesProvider).show());
+        }
+        return isValidEmojiFont;
+    }
+
     public void setMaxSelectedFiles(int value) {
         maxSelectedFiles = value;
     }
@@ -999,7 +1015,7 @@ public class ChatAttachAlertDocumentLayout extends ChatAttachAlert.AttachAlertLa
                         if (duration > MessagesController.getInstance(UserConfig.selectedAccount).config.ringtoneDurationMax.get() * 1000 || fileSize > MessagesController.getInstance(UserConfig.selectedAccount).config.ringtoneSizeMax.get() || (!TextUtils.isEmpty(mimeType) && !("audio/mpeg".equals(mimeType) || !"audio/mpeg4".equals(mimeType)))) {
                             continue;
                         }
-                        
+
                         ListItem item = new ListItem();
                         item.title = file.getName();
                         item.file = file;
@@ -1041,13 +1057,18 @@ public class ChatAttachAlertDocumentLayout extends ChatAttachAlert.AttachAlertLa
                 ListItem item = new ListItem();
                 item.title = file.getName();
                 item.file = file;
-                String fname = file.getName();
-                String[] sp = fname.split("\\.");
-                item.ext = sp.length > 1 ? sp[sp.length - 1] : "?";
-                item.subtitle = AndroidUtilities.formatFileSize(file.length());
-                fname = fname.toLowerCase();
-                if (fname.endsWith(".jpg") || fname.endsWith(".png") || fname.endsWith(".gif") || fname.endsWith(".jpeg")) {
-                    item.thumb = file.getAbsolutePath();
+                if (file.isDirectory()) {
+                    item.icon = R.drawable.files_folder;
+                    item.subtitle = LocaleController.getString("Folder", R.string.Folder);
+                } else {
+                    String fname = file.getName();
+                    String[] sp = fname.split("\\.");
+                    item.ext = sp.length > 1 ? sp[sp.length - 1] : "?";
+                    item.subtitle = AndroidUtilities.formatFileSize(file.length());
+                    fname = fname.toLowerCase();
+                    if (fname.endsWith(".jpg") || fname.endsWith(".png") || fname.endsWith(".gif") || fname.endsWith(".jpeg")) {
+                        item.thumb = file.getAbsolutePath();
+                    }
                 }
                 listAdapter.recentItems.add(item);
             }
@@ -1312,7 +1333,7 @@ public class ChatAttachAlertDocumentLayout extends ChatAttachAlert.AttachAlertLa
     }
 
     private void showErrorBox(String error) {
-        new AlertDialog.Builder(getContext(), resourcesProvider).setTitle(LocaleController.getString(R.string.AppName)).setMessage(error).setPositiveButton(LocaleController.getString(R.string.OK), null).show();
+        new AlertDialog.Builder(getContext(), resourcesProvider).setTitle(LocaleController.getString(R.string.NagramX)).setMessage(error).setPositiveButton(LocaleController.getString(R.string.OK), null).show();
     }
 
     @SuppressLint("NewApi")
@@ -1412,7 +1433,7 @@ public class ChatAttachAlertDocumentLayout extends ChatAttachAlert.AttachAlertLa
 
         ListItem fs;
         try {
-            File telegramPath = new File(ApplicationLoader.applicationContext.getExternalFilesDir(null), "Telegram");
+            File telegramPath = new File(ApplicationLoader.applicationContext.getExternalFilesDir(null), "Telegram");;
             if (telegramPath.exists()) {
                 fs = new ListItem();
                 fs.title = "Telegram";
@@ -1425,7 +1446,7 @@ public class ChatAttachAlertDocumentLayout extends ChatAttachAlert.AttachAlertLa
             FileLog.e(e);
         }
 
-        if (!isSoundPicker && (parentAlert == null || !parentAlert.isPollAttach)) {
+        if (!isSoundPicker && !isEmojiPicker && (parentAlert == null || !parentAlert.isPollAttach)) {
             fs = new ListItem();
             fs.title = LocaleController.getString(R.string.Gallery);
             fs.subtitle = LocaleController.getString(R.string.GalleryInfo);

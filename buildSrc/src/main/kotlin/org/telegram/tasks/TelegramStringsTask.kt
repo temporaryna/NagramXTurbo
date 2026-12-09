@@ -36,6 +36,14 @@ abstract class TelegramStringsTask : DefaultTask() {
         )
 
         private const val STRING_RESOURCE_ID_BASE = 0x7F0FFFFE
+
+        /** Fork-only string files: they never exist in an upstream base values-<lang>/ directory. */
+        private val FORK_STRINGS_FILES = setOf(
+            "strings_na.xml",
+            "strings_nax.xml",
+            "strings_neko.xml",
+            "strings_turbo.xml"
+        )
     }
 
     @get:Input
@@ -324,6 +332,57 @@ abstract class TelegramStringsTask : DefaultTask() {
             localizedFilesByTag
                 .getOrPut(getLanguageTag(file)) { ArrayList() }
                 .add(file)
+        }
+
+        // Fork strings layer into base languages: the builtin pickers use bare
+        // language locales ("ru", "uk"), whose assets only see values-<lang>/,
+        // while our fork strings (strings_na/nax/neko/turbo) live in the
+        // regional values-<lang>-rXX/ directories. When the base directory also
+        // exists upstream (values-ru/ next to values-ru-rRU/), the fork files of
+        // that region are appended to the base tag's file list — an overlay pass
+        // after the base files, before the assets are generated — so every lookup
+        // path, bare and regional alike, sees the fork strings. A base that
+        // already carries fork files of its own (values-es/) is left untouched.
+        //
+        // Only the region of the base language itself is taken: values-ru-rRU
+        // carries the fork strings of Russian, while another region of the same
+        // language (values-en-rGB next to values-en) is a different
+        // translation. Two regions with fork files for one base are an
+        // ambiguity no picker can resolve, so the task stops instead of mixing
+        // them silently.
+        val tagsWithForkLayer = localizedFilesByTag.keys
+            .filter { it.contains('-') }
+            .groupBy { it.substringBefore('-') }
+            .filter { (base, _) -> base in localizedFilesByTag }
+
+        for ((base, regionalTags) in tagsWithForkLayer) {
+            val baseFiles = localizedFilesByTag.getValue(base)
+
+            if (baseFiles.any { it.name in FORK_STRINGS_FILES }) {
+                continue
+            }
+
+            val regionsWithForkFiles = regionalTags.filter { tag ->
+                localizedFilesByTag.getValue(tag).any { it.name in FORK_STRINGS_FILES }
+            }
+
+            if (regionsWithForkFiles.isEmpty()) {
+                continue
+            }
+
+            if (regionsWithForkFiles.size > 1) {
+                error(
+                    "Fork strings for base \"$base\" are ambiguous: found in " +
+                            regionsWithForkFiles.joinToString(", ") { "\"$it\"" } +
+                            "; expected exactly one regional values-<lang>-rXX/ for this base"
+                )
+            }
+
+            val forkFiles = localizedFilesByTag.getValue(regionsWithForkFiles.single())
+                .filter { it.name in FORK_STRINGS_FILES }
+                .sortedBy { it.name }
+
+            baseFiles.addAll(forkFiles)
         }
 
         for ((languageTag, files) in localizedFilesByTag) {

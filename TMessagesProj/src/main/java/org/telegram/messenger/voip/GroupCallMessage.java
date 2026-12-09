@@ -6,7 +6,7 @@ import org.telegram.ui.Components.Reactions.ReactionsLayoutInBubble;
 
 import java.util.ArrayList;
 
-import javax.annotation.Nullable;
+import androidx.annotation.Nullable;
 
 import me.vkryl.core.BitwiseUtils;
 

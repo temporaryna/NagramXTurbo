@@ -10,6 +10,8 @@ import org.webrtc.VideoSink;
 
 import java.util.concurrent.CountDownLatch;
 
+import tw.nekomimi.nekogram.NekoConfig;
+
 public class NativeInstance {
 
     private Instance.OnStateUpdatedListener onStateUpdatedListener;
@@ -92,7 +94,8 @@ public class NativeInstance {
         instance.audioLevelsCallback = audioLevelsCallback;
         instance.unknownParticipantsCallback = unknownParticipantsCallback;
         instance.isGroup = true;
-        instance.nativePtr = makeGroupNativeInstance(instance, logPath, SharedConfig.disableVoiceAudioEffects, videoCapturer, screencast, noiseSupression, isConference, audioDeviceMode, referenceEngine, dred.weightsPath, dred.fixedPacketLossPercent, dred.receiveEnabled);
+        // NekoX: Custom Audio Bitrate
+        instance.nativePtr = makeGroupNativeInstance(instance, logPath, SharedConfig.disableVoiceAudioEffects, videoCapturer, screencast, noiseSupression, isConference, audioDeviceMode, referenceEngine, dred.weightsPath, dred.fixedPacketLossPercent, dred.receiveEnabled, (short) NekoConfig.customAudioBitrate.Int());
         return instance;
     }
 
@@ -201,7 +204,7 @@ public class NativeInstance {
         stopGroupNative();
     }
 
-    private static native long makeGroupNativeInstance(NativeInstance instance, String persistentStateFilePath, boolean highQuality, long videoCapturer, boolean screencast, boolean noiseSupression, boolean conference, int audioDeviceMode, boolean referenceEngine, String opusDnnWeightsPath, int dredFixedPacketLossPercent, boolean dredReceiveEnabled);
+    private static native long makeGroupNativeInstance(NativeInstance instance, String persistentStateFilePath, boolean highQuality, long videoCapturer, boolean screencast, boolean noiseSupression, boolean conference, int audioDeviceMode, boolean referenceEngine, String opusDnnWeightsPath, int dredFixedPacketLossPercent, boolean dredReceiveEnabled, short customBitrate);
     private static native long makeNativeInstance(String version, NativeInstance instance, Instance.Config config, String persistentStateFilePath, Instance.Endpoint[] endpoints, Instance.Proxy proxy, int networkType, Instance.EncryptionKey encryptionKey, VideoSink remoteSink, long videoCapturer, float aspectRatio, int audioDeviceMode, String opusDnnWeightsPath);
     public static native long createVideoCapturer(VideoSink localSink, int type);
     public static native void setVideoStateCapturer(long videoCapturer, int videoState);

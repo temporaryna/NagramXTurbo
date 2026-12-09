@@ -97,6 +97,9 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 
+import tw.nekomimi.nekogram.NekoConfig;
+import tw.nekomimi.nekogram.utils.AndroidUtil;
+
 /**
  * A flexible view for providing a limited window into a large data set.
  *
@@ -1916,12 +1919,12 @@ public class RecyclerView extends ViewGroup implements ScrollingView,
     void scrollStep(int dx, int dy, @Nullable int[] consumed) {
         startInterceptRequestLayout();
         onEnterLayoutOrScroll();
+        int consumedX = 0;
+        int consumedY = 0;
+        try {
 
         TraceCompat.beginSection(TRACE_SCROLL_TAG);
         fillRemainingScrollValues(mState);
-
-        int consumedX = 0;
-        int consumedY = 0;
         if (dx != 0) {
             consumedX = mLayout.scrollHorizontallyBy(dx, mRecycler, mState);
         }
@@ -1932,8 +1935,10 @@ public class RecyclerView extends ViewGroup implements ScrollingView,
         TraceCompat.endSection();
         repositionShadowingViews();
 
-        onExitLayoutOrScroll();
-        stopInterceptRequestLayout(false);
+        } finally {
+            onExitLayoutOrScroll();
+            stopInterceptRequestLayout(false);
+        }
 
         if (consumed != null) {
             consumed[0] = consumedX;
@@ -4079,6 +4084,7 @@ public class RecyclerView extends ViewGroup implements ScrollingView,
         startInterceptRequestLayout();
         mViewInfoStore.clear();
         onEnterLayoutOrScroll();
+        try {
         processAdapterUpdatesAndSetAnimationFlags();
         saveFocusInfo();
         mState.mTrackOldChangeHolders = mState.mRunSimpleAnimations && mItemsChanged;
@@ -4155,8 +4161,10 @@ public class RecyclerView extends ViewGroup implements ScrollingView,
         } else {
             clearOldPositions();
         }
-        onExitLayoutOrScroll();
-        stopInterceptRequestLayout(false);
+        } finally {
+            onExitLayoutOrScroll();
+            stopInterceptRequestLayout(false);
+        }
         mState.mLayoutStep = State.STEP_LAYOUT;
     }
 
@@ -4167,6 +4175,7 @@ public class RecyclerView extends ViewGroup implements ScrollingView,
     private void dispatchLayoutStep2() {
         startInterceptRequestLayout();
         onEnterLayoutOrScroll();
+        try {
         mState.assertLayoutStep(State.STEP_LAYOUT | State.STEP_ANIMATIONS);
         mAdapterHelper.consumeUpdatesInOnePass();
         mState.mItemCount = mAdapter.getItemCount();
@@ -4182,8 +4191,10 @@ public class RecyclerView extends ViewGroup implements ScrollingView,
         // onLayoutChildren may have caused client code to disable item animations; re-check
         mState.mRunSimpleAnimations = mState.mRunSimpleAnimations && mItemAnimator != null;
         mState.mLayoutStep = State.STEP_ANIMATIONS;
-        onExitLayoutOrScroll();
-        stopInterceptRequestLayout(false);
+        } finally {
+            onExitLayoutOrScroll();
+            stopInterceptRequestLayout(false);
+        }
     }
 
     /**
@@ -4194,6 +4205,7 @@ public class RecyclerView extends ViewGroup implements ScrollingView,
         mState.assertLayoutStep(State.STEP_ANIMATIONS);
         startInterceptRequestLayout();
         onEnterLayoutOrScroll();
+        try {
         mState.mLayoutStep = State.STEP_START;
         if (mState.mRunSimpleAnimations) {
             // Step 3: Find out where things are now, and process change animations.
@@ -4279,8 +4291,10 @@ public class RecyclerView extends ViewGroup implements ScrollingView,
         }
 
         mLayout.onLayoutCompleted(mState);
-        onExitLayoutOrScroll();
-        stopInterceptRequestLayout(false);
+        } finally {
+            onExitLayoutOrScroll();
+            stopInterceptRequestLayout(false);
+        }
         mViewInfoStore.clear();
         if (didChildRangeChange(mMinMaxLayoutPositions[0], mMinMaxLayoutPositions[1])) {
             dispatchOnScrolled(0, 0);
@@ -7139,6 +7153,9 @@ public class RecyclerView extends ViewGroup implements ScrollingView,
             try {
                 TraceCompat.beginSection(TRACE_CREATE_VIEW_TAG);
                 final VH holder = onCreateViewHolder(parent, viewType);
+                if (NekoConfig.disableVibration.Bool()) {
+                    AndroidUtil.disableHapticFeedback(holder.itemView);
+                }
                 if (holder.itemView.getParent() != null) {
                     throw new IllegalStateException("ViewHolder views must not be attached when"
                             + " created. Ensure that you are not passing 'true' to the attachToRoot"
@@ -11397,6 +11414,10 @@ public class RecyclerView extends ViewGroup implements ScrollingView,
                 // a full update has been called.
                 return FULLUPDATE_PAYLOADS;
             }
+        }
+
+        public Object getPayload() {
+            return getUnmodifiedPayloads().isEmpty() ? null : getUnmodifiedPayloads().get(0);
         }
 
         void resetInternal() {

@@ -24,6 +24,7 @@ import org.telegram.messenger.FileLog;
 import org.telegram.messenger.R;
 import org.telegram.messenger.UserConfig;
 import org.telegram.ui.ActionBar.Theme;
+import org.telegram.ui.Components.ActionButtonStyle;
 import org.telegram.ui.ActionBar.ThemeBind;
 import org.telegram.ui.Components.AiButtonDrawable;
 import org.telegram.ui.Components.ChatActivityEnterView;
@@ -413,8 +414,19 @@ public class RichEditorToolbar extends FrameLayout implements Theme.Colorable {
             public boolean isOpen() {
                 return sendLoading || super.isOpen();
             }
+            @Override
+            public boolean shouldDrawInternalCircle() {
+                return false;
+            }
         };
-        sendButton.setBackground(RichEditor.withShadow(trackFill(sendButton, Theme.key_chat_messagePanelSend, Theme.createRoundRectDrawable(dp(22), color(Theme.key_chat_messagePanelSend)))));
+        GradientDrawable sendButtonBackground = new GradientDrawable();
+        sendButtonBackground.setShape(GradientDrawable.RECTANGLE);
+        sendButtonBackground.setCornerRadius(dp(22));
+        sendButtonBackground.setColor(ActionButtonStyle.resolveBackgroundColor(resourcesProvider));
+        if (ActionButtonStyle.getCurrentStyle() != ActionButtonStyle.ACCENT) {
+            sendButtonBackground.setStroke(dp(1), ActionButtonStyle.resolveStrokeColor(resourcesProvider));
+        }
+        sendButton.setBackground(RichEditor.withShadow(sendButtonBackground));
         ScaleStateListAnimator.apply(sendButton);
         bottomPanel.addView(sendButton, LayoutHelper.createLinear(44, 44, 0, Gravity.RIGHT, 8, 0, 0, 0));
         sendButton.setContentDescription("Send");

@@ -1097,19 +1097,19 @@ public class PhonebookShareAlert extends BottomSheet {
                 int icon;
                 if (position >= phoneStartRow && position < phoneEndRow) {
                     item = phones.get(position - phoneStartRow);
-                    icon = R.drawable.msg_calls;
+                    icon = R.drawable.menu_calls;
                 } else {
                     item = other.get(position - vcardStartRow);
                     if (item.type == 1) {
-                        icon = R.drawable.msg_mention;
+                        icon = R.drawable.menu_mail;
                     } else if (item.type == 2) {
-                        icon = R.drawable.msg_location;
+                        icon = R.drawable.menu_location;
                     } else if (item.type == 3) {
                         icon = R.drawable.msg_link;
                     } else if (item.type == 4) {
                         icon = R.drawable.msg_info;
                     } else if (item.type == 5) {
-                        icon = R.drawable.msg_calendar2;
+                        icon = R.drawable.menu_date;
                     } else if (item.type == 6) {
                         if ("ORG".equalsIgnoreCase(item.getRawType(true))) {
                             icon = R.drawable.msg_work;

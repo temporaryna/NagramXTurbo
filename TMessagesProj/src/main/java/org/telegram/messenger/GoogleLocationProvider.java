@@ -21,6 +21,10 @@ import com.google.android.gms.location.LocationSettingsRequest;
 import com.google.android.gms.location.LocationSettingsStatusCodes;
 import com.google.android.gms.location.SettingsClient;
 
+import org.telegram.messenger.ApplicationLoader;
+import org.telegram.messenger.ILocationServiceProvider;
+import org.telegram.messenger.PushListenerController;
+
 import java.util.HashMap;
 
 @SuppressLint("MissingPermission")
@@ -117,7 +121,7 @@ public class GoogleLocationProvider implements ILocationServiceProvider {
 
     @Override
     public boolean checkServices() {
-        return PushListenerController.GooglePushListenerServiceProvider.INSTANCE.hasServices();
+        return PushListenerController.getProvider().hasServices();
     }
 
     public final static class GoogleLocationRequest implements ILocationRequest {

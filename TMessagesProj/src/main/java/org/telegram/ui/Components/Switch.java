@@ -8,6 +8,9 @@
 
 package org.telegram.ui.Components;
 
+import static org.telegram.messenger.AndroidUtilities.dp;
+import static org.telegram.messenger.AndroidUtilities.dpf2;
+
 import android.animation.Animator;
 import android.animation.AnimatorListenerAdapter;
 import android.animation.ObjectAnimator;
@@ -31,12 +34,19 @@ import android.view.View;
 import android.view.accessibility.AccessibilityNodeInfo;
 
 import androidx.annotation.Keep;
+import androidx.core.content.ContextCompat;
 
 import org.telegram.messenger.AndroidUtilities;
+import org.telegram.messenger.R;
+import org.telegram.messenger.Utilities;
 import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.Cells.BaseCell;
 
 import me.vkryl.android.animator.BoolAnimator;
+
+import tw.nekomimi.nekogram.NekoConfig;
+import tw.nekomimi.nekogram.helpers.MonetHelper;
+import xyz.nextalone.nagram.NaConfig;
 
 public class Switch extends View implements Theme.Colorable {
 
@@ -45,6 +55,14 @@ public class Switch extends View implements Theme.Colorable {
         colorSet = 0; // the ripple color is re-read from the theme on the next press
     }
     private final BoolAnimator animatorIconVisibility = new BoolAnimator(this, CubicBezierInterpolator.EASE_OUT_QUINT, 380L, true);
+
+    public static final int SWITCH_STYLE_DEFAULT = 0;
+    public static final int SWITCH_STYLE_MODERN = 1;
+    public static final int SWITCH_STYLE_MD3 = 2;
+    private int separateTrackColorKey = -1;
+    private int lastCheckColor = Integer.MIN_VALUE;
+    private final Paint googleBorderPaint;
+    private final Drawable checkDrawable;
 
     private RectF rectF;
 
@@ -110,7 +128,14 @@ public class Switch extends View implements Theme.Colorable {
         paint2.setStrokeCap(Paint.Cap.ROUND);
         paint2.setStrokeWidth(AndroidUtilities.dp(2));
 
-        setHapticFeedbackEnabled(true);
+        googleBorderPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        googleBorderPaint.setStyle(Paint.Style.STROKE);
+        googleBorderPaint.setStrokeCap(Paint.Cap.ROUND);
+        googleBorderPaint.setStrokeWidth(AndroidUtilities.dp(1));
+        checkDrawable = ContextCompat.getDrawable(context, R.drawable.floating_check).mutate();
+        checkDrawable.setColorFilter(new PorterDuffColorFilter(Theme.getColor(trackCheckedColorKey, resourcesProvider), PorterDuff.Mode.MULTIPLY));
+
+        setHapticFeedbackEnabled(!NekoConfig.disableVibration.Bool());
     }
 
     @Keep
@@ -382,6 +407,12 @@ public class Switch extends View implements Theme.Colorable {
             return;
         }
 
+        int switchStyle = NaConfig.INSTANCE.getSwitchStyle().Int();
+        if (switchStyle != SWITCH_STYLE_DEFAULT) {
+            drawCustomSwitch(canvas, switchStyle);
+            return;
+        }
+
         int width = AndroidUtilities.dp(31);
         int thumb = AndroidUtilities.dp(20);
         int x = (getMeasuredWidth() - width) / 2;
@@ -565,5 +596,219 @@ public class Switch extends View implements Theme.Colorable {
         info.setCheckable(true);
         info.setChecked(isChecked);
         //info.setContentDescription(isChecked ? LocaleController.getString(R.string.NotificationsOn) : LocaleController.getString(R.string.NotificationsOff));
+    }
+
+    public void setSeparateTrackColorKey(int separateTrackColorKey) {
+        if (this.separateTrackColorKey == separateTrackColorKey) {
+            return;
+        }
+        this.separateTrackColorKey = separateTrackColorKey;
+        invalidate();
+    }
+
+    private void drawCustomSwitch(Canvas canvas, int switchStyle) {
+        int width = dp(36);
+        int x = (getMeasuredWidth() - width) / 2;
+        float y = (getMeasuredHeight() - dpf2(14)) / 2;
+        int tx = x + dp(7) + (int) (dp(18) * progress);
+        int thumbTx = Utilities.clamp(tx, x + width + dp(2), x + dp(10));
+        int ty = getMeasuredHeight() / 2;
+
+        int color1;
+        int color2;
+        int color;
+
+        int trackCheckedFillKey = trackCheckedColorKey;
+        int thumbCheckedKey = thumbCheckedColorKey;
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && MonetHelper.useMonetMd3Colors()) {
+            trackCheckedFillKey = Theme.key_dialogRoundCheckBox;
+            thumbCheckedKey = Theme.getActiveTheme().isMonetNight()
+                    ? Theme.key_statisticChartRipple // a1_800
+                    : Theme.key_chat_outInstant; // a1_10
+        }
+
+        boolean isMd3 = switchStyle == SWITCH_STYLE_MD3;
+        boolean isModern = switchStyle == SWITCH_STYLE_MODERN;
+        float iconVisibilityFactor = animatorIconVisibility.getFloatValue();
+        boolean hasVisibleIcon = iconDrawable != null && iconVisibilityFactor > 0;
+        boolean isMd3PermissionStyle = isMd3 && trackColorKey == Theme.key_fill_RedNormal && (drawIconType == 1 || hasVisibleIcon);
+        boolean isModernPermissionStyle = isModern && trackColorKey == Theme.key_fill_RedNormal && drawIconType == 1;
+        boolean shouldDrawModernOffIcon = isModern && (hasVisibleIcon || isModernPermissionStyle);
+
+        int trackColor = processColor(Theme.getColor(trackColorKey, resourcesProvider));
+        int md3PermissionTrackColor = trackColor;
+        if (isMd3PermissionStyle && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && MonetHelper.useMonetMd3Colors()) {
+            md3PermissionTrackColor = processColor(MonetHelper.harmonizeColor(md3PermissionTrackColor));
+        }
+        int md3OffTrackFillColor = 0;
+        if (isMd3) {
+            md3OffTrackFillColor = processColor(Theme.blendOver(
+                    Theme.getColor(Theme.key_windowBackgroundWhite, resourcesProvider),
+                    Theme.multAlpha(Theme.getColor(trackColorKey, resourcesProvider), Theme.isCurrentThemeDay() ? 0.2f : 0.1f)
+            ));
+        }
+
+        for (int a = 0; a < 2; a++) {
+            if (a == 1 && overrideColorProgress == 0) {
+                continue;
+            }
+            Canvas canvasToDraw = a == 0 ? canvas : overlayCanvas[0];
+
+            if (a == 1) {
+                overlayBitmap[0].eraseColor(0);
+                paint.setColor(0xff000000);
+                overlayMaskCanvas.drawRect(0, 0, overlayMaskBitmap.getWidth(), overlayMaskBitmap.getHeight(), paint);
+                overlayMaskCanvas.drawCircle(overlayCx - getX(), overlayCy - getY(), overlayRad, overlayEraserPaint);
+            }
+            float colorProgress = getLayerColorProgress(a);
+
+            int originalColor1;
+            color1 = originalColor1 = isMd3 && !isMd3PermissionStyle ? md3OffTrackFillColor : isMd3PermissionStyle ? md3PermissionTrackColor : trackColor;
+            color2 = processColor(Theme.getColor(trackCheckedFillKey, resourcesProvider));
+
+            if (!isMd3) {
+                color1 = separateTrackColorKey >= 0 ? processColor(Theme.getColor(separateTrackColorKey, resourcesProvider)) : Color.TRANSPARENT;
+            }
+
+            if (a == 0 && iconDrawable != null && !isMd3 && !shouldDrawModernOffIcon && lastIconColor != (isChecked ? color2 : color1)) {
+                iconDrawable.setColorFilter(new PorterDuffColorFilter(lastIconColor = (isChecked ? color2 : color1), PorterDuff.Mode.MULTIPLY));
+            }
+
+            color = lerpColor(color1, color2, colorProgress);
+            paint.setColor(color);
+            paint2.setColor(color);
+
+            rectF.set(x, y - dpf2(3), x + width, y + dpf2(17));
+            canvasToDraw.drawRoundRect(rectF, dpf2(15), dpf2(15), paint);
+
+            color1 = isMd3 ? (isMd3PermissionStyle ? md3PermissionTrackColor : processColor(Theme.getColor(trackColorKey, resourcesProvider))) : originalColor1;
+            googleBorderPaint.setColor(lerpColor(color1, color2, colorProgress));
+
+            canvasToDraw.drawRoundRect(rectF, dpf2(15), dpf2(15), googleBorderPaint);
+
+            if (a == 0 && rippleDrawable != null) {
+                rippleDrawable.setBounds(thumbTx - dp(18), ty - dp(18), thumbTx + dp(18), ty + dp(18));
+                rippleDrawable.draw(canvasToDraw);
+            } else if (a == 1) {
+                canvasToDraw.drawBitmap(overlayMaskBitmap, 0, 0, overlayMaskPaint);
+            }
+        }
+        if (overrideColorProgress != 0) {
+            canvas.drawBitmap(overlayBitmap[0], 0, 0, null);
+        }
+
+        for (int a = 0; a < 2; a++) {
+            if (a == 1 && overrideColorProgress == 0) {
+                continue;
+            }
+            Canvas canvasToDraw = a == 0 ? canvas : overlayCanvas[1];
+
+            if (a == 1) {
+                overlayBitmap[1].eraseColor(0);
+            }
+            float colorProgress = getLayerColorProgress(a);
+
+            int thumbUncheckedKey = isMd3 ? (isMd3PermissionStyle ? thumbCheckedKey : trackColorKey) : trackColorKey;
+            color1 = Theme.getColor(thumbUncheckedKey, resourcesProvider);
+            color2 = processColor(Theme.getColor(thumbCheckedKey, resourcesProvider));
+            paint.setColor(lerpColor(color1, color2, colorProgress));
+
+            canvasToDraw.drawCircle(thumbTx, ty, dp(isMd3 ? 8 : shouldDrawModernOffIcon ? 7 + progress : 6 + 2 * progress), paint);
+
+            if (isMd3 || shouldDrawModernOffIcon) {
+                if (isMd3) {
+                    int iconColor = isMd3PermissionStyle ? md3PermissionTrackColor : md3OffTrackFillColor;
+                    if (hasVisibleIcon) {
+                        if (lastIconColor != iconColor) {
+                            iconDrawable.setColorFilter(new PorterDuffColorFilter(lastIconColor = iconColor, PorterDuff.Mode.MULTIPLY));
+                        }
+                        final boolean needScale = iconVisibilityFactor < 1;
+                        if (needScale) {
+                            canvasToDraw.save();
+                            canvasToDraw.scale(iconVisibilityFactor, iconVisibilityFactor, thumbTx, ty);
+                        }
+                        drawCenteredDrawable(canvasToDraw, iconDrawable, thumbTx, ty, 0.8f, (int) (255 * (1.0f - progress)));
+                        if (needScale) {
+                            canvasToDraw.restore();
+                        }
+                    } else {
+                        drawCross(canvasToDraw, thumbTx, ty, iconColor, 1.0f - progress, 3);
+                    }
+                    int checkColor = Theme.getColor(trackCheckedFillKey, resourcesProvider);
+                    if (lastCheckColor != checkColor) {
+                        checkDrawable.setColorFilter(new PorterDuffColorFilter(checkColor, PorterDuff.Mode.MULTIPLY));
+                        lastCheckColor = checkColor;
+                    }
+                    int iconWidth = checkDrawable.getIntrinsicWidth() / 2;
+                    int iconHeight = checkDrawable.getIntrinsicHeight() / 2;
+                    checkDrawable.setBounds(thumbTx - iconWidth / 2, ty - iconHeight / 2, thumbTx + iconWidth / 2, ty + iconHeight / 2);
+                    checkDrawable.setAlpha((int) (255 * progress));
+                    checkDrawable.draw(canvasToDraw);
+                } else {
+                    int iconColor = Theme.getColor(thumbColorKey, resourcesProvider);
+                    if (hasVisibleIcon) {
+                        if (lastIconColor != iconColor) {
+                            iconDrawable.setColorFilter(new PorterDuffColorFilter(lastIconColor = iconColor, PorterDuff.Mode.MULTIPLY));
+                        }
+                        final boolean needScale = iconVisibilityFactor < 1;
+                        if (needScale) {
+                            canvasToDraw.save();
+                            canvasToDraw.scale(iconVisibilityFactor, iconVisibilityFactor, thumbTx, ty);
+                        }
+                        drawCenteredDrawable(canvasToDraw, iconDrawable, thumbTx, ty, 0.7f, (int) (255 * (1.0f - progress)));
+                        if (needScale) {
+                            canvasToDraw.restore();
+                        }
+                    } else {
+                        drawCross(canvasToDraw, thumbTx, ty, iconColor, 1.0f - progress, 2.5f);
+                    }
+                }
+            }
+            if (a == 1) {
+                canvasToDraw.drawBitmap(overlayMaskBitmap, 0, 0, overlayMaskPaint);
+            }
+        }
+        if (overrideColorProgress != 0) {
+            canvas.drawBitmap(overlayBitmap[1], 0, 0, null);
+        }
+    }
+
+    private float getLayerColorProgress(int layer) {
+        if (overrideColorProgress == 1) {
+            return layer == 0 ? 0 : 1;
+        } else if (overrideColorProgress == 2) {
+            return layer == 0 ? 1 : 0;
+        }
+        return progress;
+    }
+
+    private int lerpColor(int color1, int color2, float progress) {
+        int red = (int) (Color.red(color1) + (Color.red(color2) - Color.red(color1)) * progress);
+        int green = (int) (Color.green(color1) + (Color.green(color2) - Color.green(color1)) * progress);
+        int blue = (int) (Color.blue(color1) + (Color.blue(color2) - Color.blue(color1)) * progress);
+        int alpha = (int) (Color.alpha(color1) + (Color.alpha(color2) - Color.alpha(color1)) * progress);
+        return ((alpha & 0xff) << 24) | ((red & 0xff) << 16) | ((green & 0xff) << 8) | (blue & 0xff);
+    }
+
+    private void drawCenteredDrawable(Canvas canvas, Drawable drawable, int cx, int cy, float scale, int alpha) {
+        int iconWidth = (int) (drawable.getIntrinsicWidth() * scale);
+        int iconHeight = (int) (drawable.getIntrinsicHeight() * scale);
+        drawable.setBounds(cx - iconWidth / 2, cy - iconHeight / 2, cx + iconWidth / 2, cy + iconHeight / 2);
+        drawable.setAlpha(alpha);
+        drawable.draw(canvas);
+        drawable.setAlpha(255);
+    }
+
+    private void drawCross(Canvas canvas, int cx, int cy, int color, float alpha, float sizeDp) {
+        int oldAlpha = paint2.getAlpha();
+        float oldStrokeWidth = paint2.getStrokeWidth();
+        paint2.setColor(color);
+        paint2.setAlpha((int) (255 * alpha));
+        paint2.setStrokeWidth(dpf2(1.5f));
+        int crossSize = dp(sizeDp);
+        canvas.drawLine(cx - crossSize, cy - crossSize, cx + crossSize, cy + crossSize, paint2);
+        canvas.drawLine(cx + crossSize, cy - crossSize, cx - crossSize, cy + crossSize, paint2);
+        paint2.setStrokeWidth(oldStrokeWidth);
+        paint2.setAlpha(oldAlpha);
     }
 }

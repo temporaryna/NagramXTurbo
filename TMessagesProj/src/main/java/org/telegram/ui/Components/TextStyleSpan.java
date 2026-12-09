@@ -12,12 +12,15 @@ import static me.vkryl.core.BitwiseUtils.hasFlag;
 
 import android.graphics.Paint;
 import android.graphics.Typeface;
+import android.os.Build;
 import android.text.TextPaint;
 import android.text.style.MetricAffectingSpan;
 
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.tgnet.TLRPC;
 import org.telegram.ui.ActionBar.Theme;
+
+import tw.nekomimi.nekogram.helpers.TypefaceHelper;
 
 public class TextStyleSpan extends MetricAffectingSpan {
 
@@ -72,6 +75,8 @@ public class TextStyleSpan extends MetricAffectingSpan {
                 p.setFlags(p.getFlags() &~ Paint.STRIKE_THRU_TEXT_FLAG);
             }
 
+            p.setFakeBoldText(needsSyntheticBold());
+
             if ((flags & FLAG_STYLE_SPOILER_REVEALED) != 0) {
                 p.bgColor = Theme.getColor(Theme.key_chats_archivePullDownBackground);
             }
@@ -83,23 +88,40 @@ public class TextStyleSpan extends MetricAffectingSpan {
         }
 
         public Typeface getTypeface() {
+            boolean mono = (flags & FLAG_STYLE_MONO) != 0 || (flags & FLAG_STYLE_CODE) != 0;
+            boolean bold = (flags & FLAG_STYLE_BOLD) != 0;
+            boolean italic = (flags & FLAG_STYLE_ITALIC) != 0;
+
+            Typeface customTf = TypefaceHelper.getTypefaceForStyle(bold, italic, mono);
+            if (customTf != null) return customTf;
+
             if (header) {
-                if ((flags & FLAG_STYLE_ITALIC) != 0) {
+                if (italic) {
                     return AndroidUtilities.getTypeface("fonts/mw_bolditalic.ttf");
                 }
                 return AndroidUtilities.getTypeface("fonts/mw_bold.ttf");
             }
-            if ((flags & FLAG_STYLE_MONO) != 0 || (flags & FLAG_STYLE_CODE) != 0) {
-                return Typeface.MONOSPACE;
-            } else if ((flags & FLAG_STYLE_BOLD) != 0 && (flags & FLAG_STYLE_ITALIC) != 0) {
+            if (mono) return Typeface.MONOSPACE;
+            if (bold && italic)
                 return AndroidUtilities.getTypeface(AndroidUtilities.TYPEFACE_ROBOTO_MEDIUM_ITALIC);
-            } else if ((flags & FLAG_STYLE_BOLD) != 0) {
+            if (bold)
                 return AndroidUtilities.bold();
-            } else if ((flags & FLAG_STYLE_ITALIC) != 0) {
-                return AndroidUtilities.getTypeface("fonts/ritalic.ttf");
-            } else {
-                return null;
+            if (italic)
+                return AndroidUtilities.getTypeface(AndroidUtilities.TYPEFACE_RITALIC);
+            return null;
+        }
+
+        private boolean needsSyntheticBold() {
+            if ((flags & FLAG_STYLE_BOLD) == 0 || Build.VERSION.SDK_INT < Build.VERSION_CODES.P) {
+                return false;
             }
+            if (!xyz.nextalone.nagram.NaConfig.INSTANCE.getFontBoldSyntheticThickening().Bool()) {
+                return false;
+            }
+            Typeface customTf = TypefaceHelper.getTypefaceForStyle(true,
+                    (flags & FLAG_STYLE_ITALIC) != 0,
+                    (flags & FLAG_STYLE_MONO) != 0 || (flags & FLAG_STYLE_CODE) != 0);
+            return customTf != null && customTf.getWeight() < 600;
         }
     }
 
@@ -176,11 +198,11 @@ public class TextStyleSpan extends MetricAffectingSpan {
     }
 
     public boolean isItalic() {
-        return style.getTypeface() == AndroidUtilities.getTypeface("fonts/ritalic.ttf");
+        return style.getTypeface() == AndroidUtilities.getTypeface(AndroidUtilities.TYPEFACE_RITALIC);
     }
 
     public boolean isBoldItalic() {
-        return style.getTypeface() == AndroidUtilities.getTypeface("fonts/rmediumitalic.ttf");
+        return style.getTypeface() == AndroidUtilities.getTypeface(AndroidUtilities.TYPEFACE_ROBOTO_MEDIUM_ITALIC);
     }
 
     private void applySubSuper(TextPaint p) {

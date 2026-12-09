@@ -8,6 +8,8 @@
 
 package org.telegram.ui.Components;
 
+import static tw.nekomimi.nekogram.helpers.MessageHelper.canSendAsDice;
+import static tw.nekomimi.nekogram.helpers.MessageHelper.containsMarkdown;
 import static org.telegram.messenger.AndroidUtilities.dp;
 import static org.telegram.messenger.AndroidUtilities.dpf2;
 import static org.telegram.messenger.AndroidUtilities.lerp;
@@ -38,6 +40,7 @@ import android.graphics.ColorFilter;
 import android.graphics.LinearGradient;
 import android.graphics.Matrix;
 import android.graphics.Paint;
+import android.graphics.Typeface;
 import android.graphics.Path;
 import android.graphics.PixelFormat;
 import android.graphics.PorterDuff;
@@ -47,6 +50,7 @@ import android.graphics.Rect;
 import android.graphics.RectF;
 import android.graphics.Shader;
 import android.graphics.drawable.Drawable;
+import android.graphics.drawable.TransitionDrawable;
 import android.media.AudioManager;
 import android.net.Uri;
 import android.os.Build;
@@ -66,9 +70,12 @@ import android.text.TextPaint;
 import android.text.TextUtils;
 import android.text.TextWatcher;
 import android.text.style.ImageSpan;
+import android.text.style.RelativeSizeSpan;
+import android.util.Log;
 import android.util.Property;
 import android.util.TypedValue;
 import android.view.ActionMode;
+import android.view.DragEvent;
 import android.view.Gravity;
 import android.view.HapticFeedbackConstants;
 import android.view.KeyEvent;
@@ -94,6 +101,7 @@ import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
+import android.widget.Toast;
 
 import androidx.annotation.Keep;
 import androidx.annotation.NonNull;
@@ -116,6 +124,7 @@ import androidx.interpolator.view.animation.FastOutSlowInInterpolator;
 import org.telegram.ui.recyclerview.ChatListItemAnimator;
 import androidx.recyclerview.widget.LinearLayoutManager;
 
+import org.jetbrains.annotations.NotNull;
 import org.telegram.messenger.AccountInstance;
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.AnimationNotificationsLocker;
@@ -177,6 +186,7 @@ import org.telegram.ui.ActionBar.ThemeBind;
 import org.telegram.ui.BasePermissionsActivity;
 import org.telegram.ui.Business.BusinessLinksController;
 import org.telegram.ui.Business.QuickRepliesController;
+import org.telegram.ui.Cells.TextCheckCell;
 import org.telegram.ui.ChatActivity;
 import org.telegram.ui.Components.Forum.ForumUtilities;
 import org.telegram.ui.Components.Premium.PremiumFeatureBottomSheet;
@@ -226,6 +236,19 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.concurrent.atomic.AtomicBoolean;
+
+import kotlin.Unit;
+import tw.nekomimi.nekogram.helpers.ChatsHelper;
+import tw.nekomimi.nekogram.llm.LlmConfig;
+import tw.nekomimi.nekogram.utils.AndroidUtil;
+import tw.nekomimi.nekogram.utils.StringUtils;
+import tw.nekomimi.nekogram.NekoConfig;
+import tw.nekomimi.nekogram.translate.Translator;
+import tw.nekomimi.nekogram.translate.TranslatorKt;
+import tw.nekomimi.nekogram.ui.BottomBuilder;
+import tw.nekomimi.nekogram.utils.AlertUtil;
+import xyz.nextalone.nagram.NaConfig;
 
 import me.vkryl.android.animator.BoolAnimator;
 import me.vkryl.android.animator.FactorAnimator;
@@ -254,6 +277,26 @@ public class ChatActivityEnterView extends FrameLayout implements
     protected float attachLayoutPaddingTranslationX;
     private float attachLayoutAlpha = 1f;
     private float attachLayoutPaddingAlpha = 1f;
+    private int attachGravity;
+    private int fieldLeftDp;
+    private int attachLayoutRightDp;
+    private int emojiGravity;
+    private int fieldRightDp;
+    private int emojiLeftDp;
+    private int emojiRightDp;
+    private int iosGapDp;
+    private int aiButtonGravity;
+    private int aiButtonRightMarginDp;
+    private static final int IOS_LEFT_EDGE_MARGIN_DP = 0;
+    private static final int CAPSULE_INSET_DP = 4;
+    private static final int NO_ICON_TEXT_INSET_DP = 8;
+    private static final int COMPACT_TEXT_INSET_DP = 4;
+    private static final int RIGHT_CLUSTER_GAP_DP = 4;
+    private static final int IOS_BUBBLE_RADIUS_DP = 22;
+    private static final int SENDER_SELECT_WIDTH_DP = 36;
+    private static final int BOT_BUTTON_WIDTH_DP = 36;
+    private static final int BOT_COMMANDS_MIN_WIDTH_DP = 40;
+    private static final int AI_RICH_LINE_THRESHOLD = 3;
     private float messageTextTranslationX;
     private float messageTextPaddingTranslationX;
     private float horizontalPadding = 0;
@@ -288,9 +331,16 @@ public class ChatActivityEnterView extends FrameLayout implements
     }
 
     public interface ChatActivityEnterViewDelegate {
+        default void beforeMessageSend(CharSequence message, boolean notify, int scheduleDate, long payStars) {}
+
+        default boolean isForwardTextEditModeEntered() {
+            return false;
+        }
+
+        default void onForwardEditTextSend(CharSequence message, boolean notify, int scheduleDate, int scheduleRepeatPeriod, long payStars) {}
 
         default void onEditTextScroll() {}
-        
+
         default void onContextMenuOpen() {}
 
         default void onContextMenuClose() {}
@@ -377,6 +427,13 @@ public class ChatActivityEnterView extends FrameLayout implements
 
         }
 
+        default int getDisableLinkPreviewStatus() {
+            return 0;
+        }
+
+        default void toggleDisableLinkPreview() {
+        }
+
         default boolean hasForwardingMessages() {
             return false;
         }
@@ -426,6 +483,8 @@ public class ChatActivityEnterView extends FrameLayout implements
         default boolean onceVoiceAvailable() {
             return false;
         }
+        default void setVideoRecordingCameraFront(boolean front) { // nax
+        }
     }
 
     public final static int RECORD_STATE_ENTER = 0;
@@ -456,6 +515,8 @@ public class ChatActivityEnterView extends FrameLayout implements
     private Runnable moveToSendStateRunnable;
     boolean messageTransitionIsRunning;
     boolean textTransitionIsRunning;
+    private float sendButtonLastDrawAlpha;
+    private boolean isSendBubbleDismissed;
 
     private BotMenuButtonType botMenuButtonType = BotMenuButtonType.NO_BUTTON;
     private String botMenuWebViewTitle;
@@ -495,6 +556,12 @@ public class ChatActivityEnterView extends FrameLayout implements
         private final Paint gradientPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final Drawable closeDrawable;
         private boolean isPremiumMode = false;
+        private int leftSeconds;
+        private int periodSeconds;
+        private int dialBackgroundColor;
+        private int dialIconColor;
+        private CharSequence dialText;
+        private long leftSecondChangedAtMs;
 
         public SlowModeBtn(@NonNull Context context) {
             super(context);
@@ -539,12 +606,31 @@ public class ChatActivityEnterView extends FrameLayout implements
             invalidate();
         }
 
+        public void setSlowModeTimes(int leftSeconds, int periodSeconds, int dialBackgroundColor, int dialIconColor, CharSequence timeText) {
+            if (leftSeconds != this.leftSeconds) {
+                leftSecondChangedAtMs = SystemClock.elapsedRealtime();
+            }
+            this.leftSeconds = leftSeconds;
+            this.periodSeconds = periodSeconds;
+            this.dialBackgroundColor = dialBackgroundColor;
+            this.dialIconColor = dialIconColor;
+            dialText = timeText;
+            textView.setVisibility(!BuildVars.TURBO_BASE ? GONE : VISIBLE);
+            setContentDescription(timeText);
+            invalidate();
+        }
+
         public CharSequence getText() {
             return textView.getText();
         }
 
         @Override
         protected void onDraw(Canvas canvas) {
+            if (!BuildVars.TURBO_BASE) {
+                float secondFraction = Math.max(0f, Math.min(1f, (SystemClock.elapsedRealtime() - leftSecondChangedAtMs) / 1000f));
+                xyz.nextalone.nagram.helper.IosSlowModeDial.INSTANCE.draw(canvas, getMeasuredWidth(), getMeasuredHeight(), leftSeconds, secondFraction, periodSeconds, NaConfig.INSTANCE.getIosInputAppearance().Bool(), dialText, dialIconColor, dialBackgroundColor);
+                return;
+            }
             if (isPremiumMode) {
                 canvas.save();
                 int heightRect = dp(26);
@@ -601,6 +687,7 @@ public class ChatActivityEnterView extends FrameLayout implements
     private long sentFromPreview;
     private ActionBarPopupWindow sendPopupWindow;
     private ActionBarPopupWindow.ActionBarPopupWindowLayout sendPopupLayout;
+    private ActionBarPopupWindow cameraSelectionPopup; // nax
     private ImageView cancelBotButton;
     private ChatActivityEnterViewAnimatedIconView emojiButton;
     private ImageView deleteRichDraftButton;
@@ -808,6 +895,8 @@ public class ChatActivityEnterView extends FrameLayout implements
     private AnimatorSet runningAnimation2;
     private AnimatorSet runningAnimationAudio;
     private AnimatorSet recordPannelAnimation;
+    private boolean isAttachRestorePending;
+    private boolean isSenderSelectSlotReserved;
     private int runningAnimationType;
     private int recordInterfaceState;
 
@@ -821,10 +910,13 @@ public class ChatActivityEnterView extends FrameLayout implements
     private float distCanMove = dp(80);
     private boolean recordingAudioVideo;
     public int recordingGuid;
-    private boolean forceShowSendButton;
+    public boolean forceShowSendButton;
     private boolean allowAnimatedEmoji;
     private boolean allowStickers;
     private boolean allowGifs;
+
+    private boolean skipDotAtEnd = false;
+    private String voiceCaption = null;
 
     private int lastSizeChangeValue1;
     private boolean lastSizeChangeValue2;
@@ -980,7 +1072,7 @@ public class ChatActivityEnterView extends FrameLayout implements
     private ChatActivity.ReplyQuote replyingQuote;
     private MessageObject botMessageObject;
     private TLRPC.WebPage messageWebPage;
-    private boolean messageWebPageSearch = true;
+    private boolean messageWebPageSearch = !NekoConfig.disableLinkPreviewByDefault.Bool();
     private ChatActivityEnterViewDelegate delegate;
     private TrendingStickersAlert trendingStickersAlert;
 
@@ -1110,6 +1202,21 @@ public class ChatActivityEnterView extends FrameLayout implements
     private AnimatedArrowDrawable stickersArrow;
     private boolean removeEmojiViewAfterAnimation;
 
+    private Boolean pendingCameraFront = null; // nax
+
+    private Runnable onFinishInitCameraRunnable = new Runnable() {
+        @Override
+        public void run() {
+            if (delegate != null) {
+                if (pendingCameraFront != null) {
+                    delegate.setVideoRecordingCameraFront(pendingCameraFront);
+                    pendingCameraFront = null;
+                }
+                delegate.needStartRecordVideo(0, true, 0, 0, 0, 0, 0);
+            }
+        }
+    };
+
     private boolean recordAudioVideoRunnableStarted;
     private boolean calledRecordRunnable;
     private Runnable recordAudioVideoRunnable = new Runnable() {
@@ -1118,7 +1225,7 @@ public class ChatActivityEnterView extends FrameLayout implements
             if (delegate == null || parentActivity == null) {
                 return;
             }
-            delegate.onPreAudioVideoRecord();
+            /*delegate.onPreAudioVideoRecord();
             calledRecordRunnable = true;
             recordAudioVideoRunnableStarted = false;
             if (slideText != null) {
@@ -1126,7 +1233,7 @@ public class ChatActivityEnterView extends FrameLayout implements
                 slideText.setTranslationY(0);
             }
             audioToSendPath = null;
-            audioToSend = null;
+            audioToSend = null;*/
             if (isInVideoMode()) {
                 if (Build.VERSION.SDK_INT >= 23) {
                     boolean hasAudio = parentActivity.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED;
@@ -1145,7 +1252,28 @@ public class ChatActivityEnterView extends FrameLayout implements
                         return;
                     }
                 }
-                delegate.needStartRecordVideo(0, true, 0, 0, 0, 0, 0);
+                // 0 = front, 1 = rear, 2 = ask
+                int cameraMode = NaConfig.INSTANCE.getCameraInVideoMessages().Int();
+                if (cameraMode == 2 && pendingCameraFront == null) {
+                    pendingCameraFront = null;
+                    recordAudioVideoRunnableStarted = false;
+                    calledRecordRunnable = false;
+                    showCameraSelectionPopup(audioVideoButtonContainer, () -> {
+                        pendingCameraFront = true;
+                        proceedWithVideoRecording();
+                    }, () -> {
+                        pendingCameraFront = false;
+                        proceedWithVideoRecording();
+                    });
+                    return;
+                } else if (cameraMode != 2) {
+                    pendingCameraFront = (cameraMode == 0);
+                }
+                if (CameraController.getInstance().isCameraInitied()) {
+                    onFinishInitCameraRunnable.run();
+                } else {
+                    CameraController.getInstance().initCamera(onFinishInitCameraRunnable);
+                }
                 if (!recordingAudioVideo) {
                     recordingAudioVideo = true;
                     updateRecordInterface(RECORD_STATE_ENTER, true);
@@ -1504,8 +1632,8 @@ public class ChatActivityEnterView extends FrameLayout implements
     private Drawable cameraDrawable;
     private Drawable sendDrawable;
     private RectF pauseRect = new RectF();
-    private android.graphics.Rect sendRect = new Rect();
-    private android.graphics.Rect rect = new Rect();
+    private Rect sendRect = new Rect();
+    private Rect rect = new Rect();
 
     private Drawable lockShadowDrawable;
     private final Theme.ResourcesProvider resourcesProvider;
@@ -1998,19 +2126,11 @@ public class ChatActivityEnterView extends FrameLayout implements
 
             final float transformToResume = Utilities.clamp(Math.max(transformToSeekbar, dictPausedT) * 2f, 1, 0); // [DICT-VOICE] paused: the mic
             final int wasAlpha = lockPaint.getAlpha();
-            final Paint vibL = nightGlyphLayer(); // [LOCK-VIBRANT] user 11-25: the lock in the attach / emoji style (Night)
-            final int saveToLayer;
-            if (vibL != null) {
-                lockVibPaint.set(vibL);
-                lockVibPaint.setAlpha((int) (vibL.getAlpha() * (wasAlpha / 255f) * (1f - transformToResume)));
-                saveToLayer = canvas.saveLayer(locCx - dp(24), locCy - dp(24), locCx + dp(24), locCy + dp(24), lockVibPaint);
-            } else {
-                saveToLayer = canvas.saveLayerAlpha(
+            final int saveToLayer = canvas.saveLayerAlpha(
                     locCx - dp(24),
                     locCy - dp(24),
                     locCx + dp(24),
                     locCy + dp(24), (int) (wasAlpha * (1f - transformToResume)), Canvas.ALL_SAVE_FLAG);
-            }
             lockOutlinePaint.setAlpha(255);
             lockPaint.setAlpha(255);
 
@@ -2079,7 +2199,7 @@ public class ChatActivityEnterView extends FrameLayout implements
             }
             // keyhole: drawn in the same transform as the body (no 2dp offset), closes before the split opens
             if (keyholeT < 1f) {
-                canvas.drawCircle(rectF.centerX(), rectF.centerY(), dpf2(2) * (1f - keyholeT), vibL != null ? keyholeClearPaint : lockBackgroundPaint); // [LOCK-VIBRANT] a real hole in the added layer
+                canvas.drawCircle(rectF.centerX(), rectF.centerY(), dpf2(2) * (1f - keyholeT), lockBackgroundPaint);
             }
             lockPaint.setAlpha(wasAlpha);
             lockOutlinePaint.setAlpha(wasAlpha);
@@ -2199,26 +2319,8 @@ public class ChatActivityEnterView extends FrameLayout implements
 
         private float lockHintVis;
 
-        private final Paint lockVibPaint = new Paint(), hintVibPaint = new Paint();
-        private final Paint keyholeClearPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-        {
-            keyholeClearPaint.setXfermode(new android.graphics.PorterDuffXfermode(PorterDuff.Mode.CLEAR));
-        }
-        private final RectF hintVibBounds = new RectF();
-
-        /** [LOCK-VIBRANT] the ^ chevron added through the Night glyph layer (as attach / emoji) */
         private void drawHintChevron(Canvas canvas) {
-            final Paint vib = nightGlyphLayer();
-            if (vib == null) {
-                canvas.drawPath(hintChevronPath, hintArrowPaint);
-                return;
-            }
-            hintChevronPath.computeBounds(hintVibBounds, true);
-            hintVibBounds.inset(-dp(3), -dp(3));
-            hintVibPaint.set(vib);
-            final int s = canvas.saveLayer(hintVibBounds, hintVibPaint);
             canvas.drawPath(hintChevronPath, hintArrowPaint);
-            canvas.restoreToCount(s);
         }
 
         private boolean isDarkUi() {
@@ -3942,6 +4044,8 @@ public class ChatActivityEnterView extends FrameLayout implements
         super(context);
         this.resourcesProvider = resourcesProvider;
         this.isChat = isChat;
+        updateIosLayoutSeeds();
+        int attachButtonRightDp = isIosButtonPlacement() ? 0 : (isIosInputAppearance() ? iosGapDp : 0);
 
         smoothKeyboard = isChat && !AndroidUtilities.isInMultiwindow && (fragment == null || !fragment.isInBubbleMode());
         dotPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -3960,6 +4064,7 @@ public class ChatActivityEnterView extends FrameLayout implements
         NotificationCenter.getInstance(currentAccount).addWeakObserver(this, NotificationCenter.recordProgressChanged);
         NotificationCenter.getInstance(currentAccount).addWeakObserver(this, NotificationCenter.closeChats);
         NotificationCenter.getInstance(currentAccount).addWeakObserver(this, NotificationCenter.audioDidSent);
+        NotificationCenter.getInstance(currentAccount).addWeakObserver(this, NotificationCenter.beforeAudioDidSent);
         NotificationCenter.getInstance(currentAccount).addWeakObserver(this, NotificationCenter.audioRouteChanged);
         NotificationCenter.getInstance(currentAccount).addWeakObserver(this, NotificationCenter.messagePlayingProgressDidChanged);
         NotificationCenter.getInstance(currentAccount).addWeakObserver(this, NotificationCenter.featuredStickersDidLoad);
@@ -3971,6 +4076,8 @@ public class ChatActivityEnterView extends FrameLayout implements
         NotificationCenter.getInstance(currentAccount).addWeakObserver(this, NotificationCenter.currentUserPremiumStatusChanged);
         NotificationCenter.getInstance(currentAccount).addWeakObserver(this, NotificationCenter.appConfigUpdated); // [DICT-HOLD] speech_to_text
         NotificationCenter.getGlobalInstance().addWeakObserver(this, NotificationCenter.emojiLoaded);
+
+        NotificationCenter.getGlobalInstance().addWeakObserver(this, NotificationCenter.inputBarTextSizeChanged);
 
         parentActivity = context;
         parentFragment = fragment;
@@ -3990,6 +4097,23 @@ public class ChatActivityEnterView extends FrameLayout implements
                     return botWebViewButton.dispatchTouchEvent(ev);
                 }
                 return super.dispatchTouchEvent(ev);
+            }
+
+            @Override
+            protected boolean drawChild(Canvas canvas, View child, long drawingTime) {
+                if (isIosInputAppearance()) {
+                    if (child == doneButton) {
+                        drawIosBubble(canvas, doneBubbleDrawable, child);
+                        drawIosBubbleStroke(canvas, child);
+                    } else if (!isIosButtonPlacement() && child == aiButton) {
+                        drawIosBubble(canvas, aiBubbleDrawable, child);
+                        drawIosBubbleStroke(canvas, child);
+                    } else if (child == richButton) {
+                        drawIosBubble(canvas, richBubbleDrawable, child);
+                        drawIosBubbleStroke(canvas, child);
+                    }
+                }
+                return super.drawChild(canvas, child, drawingTime);
             }
         };
         textFieldContainer.setClipChildren(false);
@@ -4030,10 +4154,26 @@ public class ChatActivityEnterView extends FrameLayout implements
                     }
                     animationParamsX.clear();
                 }
+                if (messageEditText != null && doneButton != null && doneButton.getVisibility() == VISIBLE
+                        && !isIosButtonPlacement() && isIosInputAppearance()) {
+                    FrameLayout.LayoutParams editTextParams = (FrameLayout.LayoutParams) messageEditText.getLayoutParams();
+                    int targetRightMargin = editTextParams.leftMargin - dp(DEFAULT_HEIGHT);
+                    if (editTextParams.rightMargin != targetRightMargin) {
+                        editTextParams.rightMargin = targetRightMargin;
+                        messageEditText.setLayoutParams(editTextParams);
+                    }
+                }
             }
 
             @Override
             protected boolean drawChild(Canvas canvas, View child, long drawingTime) {
+                if (isIosInputAppearance()) {
+                    BlurredBackgroundDrawable outsideLeftBubble = isIosButtonPlacement() ? attachBubbleDrawable : emojiBubbleDrawable;
+                    View outsideLeftButton = isIosButtonPlacement() ? attachButton : emojiButton;
+                    if (child == outsideLeftButton) {
+                        drawIosBubble(canvas, outsideLeftBubble, child);
+                    }
+                }
                 if (child != null && child == messageEditText) {
                     return drawMessageEditText(canvas, () -> super.drawChild(canvas, child, drawingTime));
                 }
@@ -4119,7 +4259,7 @@ public class ChatActivityEnterView extends FrameLayout implements
                 }
             }
         });
-        messageEditTextContainer.addView(emojiButton, LayoutHelper.createFrame(DEFAULT_HEIGHT, DEFAULT_HEIGHT, Gravity.BOTTOM | Gravity.LEFT, 2, 0, 0, 0));
+        messageEditTextContainer.addView(emojiButton, LayoutHelper.createFrame(DEFAULT_HEIGHT, DEFAULT_HEIGHT, emojiGravity, emojiLeftDp, 0, emojiRightDp, 0));
         setEmojiButtonImage(false, false);
 
         deleteRichDraftButton = new ImageView(context);
@@ -4143,12 +4283,19 @@ public class ChatActivityEnterView extends FrameLayout implements
                 .makeRed(AlertDialog.BUTTON_POSITIVE)
                 .show();
         });
-        messageEditTextContainer.addView(deleteRichDraftButton, LayoutHelper.createFrame(DEFAULT_HEIGHT, DEFAULT_HEIGHT, Gravity.BOTTOM | Gravity.LEFT, 2, 0, 0, 0));
+        messageEditTextContainer.addView(deleteRichDraftButton, LayoutHelper.createFrame(DEFAULT_HEIGHT, DEFAULT_HEIGHT, emojiGravity, emojiLeftDp, 0, emojiRightDp, 0));
 
         if (isChat) {
             final int chatMode = fragment != null ? fragment.getChatMode() : -1;
 
             attachLayout = new LinearLayout(context) {
+                @Override
+                public void setAlpha(float alpha) {
+                    super.setAlpha(alpha);
+                    if (isIosButtonPlacement() && messageEditTextContainer != null) {
+                        messageEditTextContainer.requestLayout();
+                    }
+                }
                 @Override
                 protected void onLayout(boolean changed, int l, int t, int r, int b) {
                     super.onLayout(changed, l, t, r, b);
@@ -4171,7 +4318,7 @@ public class ChatActivityEnterView extends FrameLayout implements
             attachLayout.setOrientation(LinearLayout.HORIZONTAL);
             attachLayout.setEnabled(false);
             attachLayout.setClipChildren(false);
-            messageEditTextContainer.addView(attachLayout, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, DEFAULT_HEIGHT, Gravity.BOTTOM | Gravity.RIGHT, 0, 0, DEFAULT_HEIGHT, 0));
+            messageEditTextContainer.addView(attachLayout, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, DEFAULT_HEIGHT, attachGravity, 0, 0, attachLayoutRightDp, 0));
 
             if (chatMode != ChatActivity.MODE_WELCOME_MESSAGES) {
                 notifyButton = new ImageView(context);
@@ -4235,7 +4382,7 @@ public class ChatActivityEnterView extends FrameLayout implements
             ThemeBind.colorFilter(attachButton, Theme.key_glass_defaultIcon, resourcesProvider, PorterDuff.Mode.MULTIPLY);
             attachButton.setImageResource(R.drawable.msg_input_attach2);
             ThemeBind.selectorBackground(attachButton, Theme.createSelectorDrawable(getThemedColor(Theme.key_listSelector)), null, ThemeBind.of(Theme.key_listSelector), resourcesProvider);
-            messageEditTextContainer.addView(attachButton, LayoutHelper.createFrame(DEFAULT_HEIGHT, DEFAULT_HEIGHT, Gravity.BOTTOM | Gravity.RIGHT));
+            messageEditTextContainer.addView(attachButton, LayoutHelper.createFrame(DEFAULT_HEIGHT, DEFAULT_HEIGHT, attachGravity, 0, 0, attachButtonRightDp, 0));
             attachButton.setOnClickListener(v -> {
                 if (adjustPanLayoutHelper != null && adjustPanLayoutHelper.animationInProgress() || attachLayoutPaddingAlpha == 0f) {
                     return;
@@ -4251,7 +4398,7 @@ public class ChatActivityEnterView extends FrameLayout implements
         aiButton.setScaleType(ImageView.ScaleType.CENTER);
         ThemeBind.colorFilter(aiButton, Theme.key_glass_defaultIcon, resourcesProvider, PorterDuff.Mode.MULTIPLY);
         ThemeBind.selectorBackground(aiButton, Theme.createSelectorDrawable(getThemedColor(Theme.key_listSelector), Theme.RIPPLE_MASK_CIRCLE_20DP, dp(16)), null, ThemeBind.of(Theme.key_listSelector), resourcesProvider);
-        textFieldContainer.addView(aiButton, LayoutHelper.createFrame(DEFAULT_HEIGHT, DEFAULT_HEIGHT, Gravity.TOP | Gravity.LEFT, 0, 1, 0, 0));
+        textFieldContainer.addView(aiButton, LayoutHelper.createFrame(DEFAULT_HEIGHT, DEFAULT_HEIGHT, aiButtonGravity, 0, 1, aiButtonRightMarginDp, 0));
         aiButton.setContentDescription(getString(R.string.AIEditor));
         ScaleStateListAnimator.apply(aiButton);
         aiButton.setOnClickListener(v -> openAiEditor());
@@ -4289,14 +4436,40 @@ public class ChatActivityEnterView extends FrameLayout implements
             @Override
             protected void onSizeChanged(int w, int h, int oldw, int oldh) {
                 super.onSizeChanged(w, h, oldw, oldh);
-                setPivotX(w - dp(22));
-                setPivotY(h - dp(22));
+                setPivotX(w - dp(IOS_BUBBLE_RADIUS_DP));
+                setPivotY(h - dp(IOS_BUBBLE_RADIUS_DP));
             }
 
             @Override
             protected boolean drawChild(Canvas canvas, View child, long drawingTime) {
-                if (child == sendButton && textTransitionIsRunning) {
+                if (child == sendButton && textTransitionIsRunning && !isIosInputAppearance()) {
                     return true;
+                }
+                if (isIosInputAppearance()) {
+                    if (child == sendButton) {
+                        float sendButtonAlpha = child.getAlpha();
+                        if (textTransitionIsRunning) {
+                            isSendBubbleDismissed = true;
+                        } else if (sendButtonAlpha > sendButtonLastDrawAlpha || sendButtonAlpha >= 1f) {
+                            isSendBubbleDismissed = false;
+                        }
+                        if (sendBubbleDrawable != null && child.getVisibility() == VISIBLE && !isSendBubbleDismissed) {
+                            sendBubbleDrawable.setBounds(child.getRight() - dp(DEFAULT_HEIGHT), child.getBottom() - dp(DEFAULT_HEIGHT), child.getRight(), child.getBottom());
+                            sendBubbleDrawable.setAlpha((int) (255 * sendButtonAlpha));
+                            DrawableUtils.drawWithScale(canvas, sendBubbleDrawable, child.getScaleX());
+                            if (Color.alpha(ActionButtonStyle.resolveStrokeColor(resourcesProvider)) > 0) {
+                                canvas.save();
+                                canvas.scale(child.getScaleX(), child.getScaleX(), child.getRight() - dp(DEFAULT_HEIGHT) / 2f, child.getBottom() - dp(DEFAULT_HEIGHT) / 2f);
+                                drawIosBubbleStroke(canvas, child.getRight() - dp(DEFAULT_HEIGHT), child.getBottom() - dp(DEFAULT_HEIGHT), child.getRight(), child.getBottom(), sendButtonAlpha);
+                                canvas.restore();
+                            }
+                        }
+                        sendButtonLastDrawAlpha = sendButtonAlpha;
+                    } else if (child == expandStickersButton) {
+                        drawIosBubbleSquare(canvas, expandStickersBubbleDrawable, child);
+                    } else if (child == cancelBotButton) {
+                        drawIosBubbleSquare(canvas, cancelBotBubbleDrawable, child);
+                    }
                 }
                 return super.drawChild(canvas, child, drawingTime);
             }
@@ -4384,6 +4557,8 @@ public class ChatActivityEnterView extends FrameLayout implements
                     dictSendPress = 0;
                     AndroidUtilities.cancelRunOnUIThread(dictSendLongPress);
                 }
+                if (NekoConfig.useChatAttachMediaMenu.Bool() && !isStories)
+                    return super.onTouchEvent(motionEvent);
                 createRecordCircle();
                 if (motionEvent.getAction() == MotionEvent.ACTION_DOWN) {
                     if (recordCircle.isSendButtonVisible()) {
@@ -4404,12 +4579,14 @@ public class ChatActivityEnterView extends FrameLayout implements
                                     }
                                     delegate.toggleVideoRecordingPause();
                                     AlertsCreator.ensurePaidMessageConfirmation(currentAccount, dialog_id, 1, payStars -> {
-                                        sendMessageInternal(true, 0, 0, payStars, false);
+                                        sendMessageInternal(!NaConfig.INSTANCE.getSilentMessageByDefault().Bool(), 0, 0, payStars, false);
                                     });
                                     return true;
                                 }
-                                delegate.needStartRecordVideo(1, true, 0, 0, voiceOnce ? 0x7FFFFFFF : 0, effectId, 0);
+                                delegate.needStartRecordVideo(NekoConfig.confirmAVMessage.Bool() ? 3 : 1, true, 0, 0, voiceOnce ? 0x7FFFFFFF : 0, effectId, 0);
                                 sendButton.setEffect(effectId = 0);
+                            } else if (NekoConfig.confirmAVMessage.Bool()) {
+                                MediaController.getInstance().stopRecording(2, true, 0, voiceOnce, 0);
                             } else {
                                 if (recordingAudioVideo && isInScheduleMode()) {
                                     AlertsCreator.createScheduleDatePickerDialog(parentActivity, parentFragment.getDialogId(), (notify, scheduleDate, scheduleRepeatPeriod) -> MediaController.getInstance().stopRecording(1, notify, scheduleDate, false, 0), () -> MediaController.getInstance().stopRecording(0, false, 0, false, 0), resourcesProvider);
@@ -4431,19 +4608,21 @@ public class ChatActivityEnterView extends FrameLayout implements
                                         }
                                     }
                                     AlertsCreator.ensurePaidMessageConfirmation(currentAccount, dialog_id, 1, payStars -> {
-                                        sendMessageInternal(true, 0, 0, payStars, false);
+                                        sendMessageInternal(!NaConfig.INSTANCE.getSilentMessageByDefault().Bool(), 0, 0, payStars, false);
                                     });
                                     return true;
                                 }
                                 MediaController.getInstance().stopRecording(isInScheduleMode() ? 3 : 1, true, 0, voiceOnce, 0);
                                 delegate.needStartRecordAudio(0);
                             }
-                            recordingAudioVideo = false;
-                            messageTransitionIsRunning = false;
-                            AndroidUtilities.runOnUIThread(moveToSendStateRunnable = () -> {
-                                moveToSendStateRunnable = null;
-                                updateRecordInterface(RECORD_STATE_SENDING, true);
-                            }, 200);
+                            if (!NekoConfig.confirmAVMessage.Bool()) {
+                                recordingAudioVideo = false;
+                                messageTransitionIsRunning = false;
+                                AndroidUtilities.runOnUIThread(moveToSendStateRunnable = () -> {
+                                    moveToSendStateRunnable = null;
+                                    updateRecordInterface(RECORD_STATE_SENDING, true);
+                                }, 200);
+                            }
                         }
                         getParent().requestDisallowInterceptTouchEvent(true);
                         return true;
@@ -4491,6 +4670,8 @@ public class ChatActivityEnterView extends FrameLayout implements
                     if (motionEvent.getAction() == MotionEvent.ACTION_CANCEL && recordingAudioVideo) {
                         if (slideToCancelProgress < 0.7f) {
                             if (hasRecordVideo && isInVideoMode()) {
+                                CameraController.getInstance().cancelOnInitRunnable(onFinishInitCameraRunnable);
+                                pendingCameraFront = null;
                                 delegate.needStartRecordVideo(2, true, 0, 0, voiceOnce ? 0x7FFFFFFF : 0, effectId, 0);
                                 sendButton.setEffect(effectId = 0);
                             } else {
@@ -4520,6 +4701,8 @@ public class ChatActivityEnterView extends FrameLayout implements
                         if (dictHoldMode && dictation != null && dictation.isEmbedded()) { // [DICT-VOICE]
                             dictation.cancelEmbedded();
                         } else if (hasRecordVideo && isInVideoMode()) {
+                            CameraController.getInstance().cancelOnInitRunnable(onFinishInitCameraRunnable);
+                            pendingCameraFront = null;
                             delegate.needStartRecordVideo(2, true, 0, 0, voiceOnce ? 0x7FFFFFFF : 0, effectId, 0);
                             sendButton.setEffect(effectId = 0);
                         } else {
@@ -4540,7 +4723,7 @@ public class ChatActivityEnterView extends FrameLayout implements
                             } else {
                                 delegate.needShowMediaBanHint();
                             }
-                            performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP);
+                            if (!NekoConfig.disableVibration.Bool()) performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP);
                             sendAccessibilityEvent(AccessibilityEvent.TYPE_VIEW_CLICKED);
                         } else if (!hasRecordVideo || calledRecordRunnable) {
                             startedDraggingX = -1;
@@ -4551,11 +4734,13 @@ public class ChatActivityEnterView extends FrameLayout implements
                                     }
                                     delegate.toggleVideoRecordingPause();
                                     AlertsCreator.ensurePaidMessageConfirmation(currentAccount, dialog_id, 1, payStars -> {
-                                        sendMessageInternal(true, 0, 0, payStars, false);
+                                        sendMessageInternal(!NaConfig.INSTANCE.getSilentMessageByDefault().Bool(), 0, 0, payStars, false);
                                     });
                                     return true;
                                 }
-                                delegate.needStartRecordVideo(1, true, 0, 0, voiceOnce ? 0x7FFFFFFF : 0, effectId, 0);
+                                CameraController.getInstance().cancelOnInitRunnable(onFinishInitCameraRunnable);
+                                pendingCameraFront = null;
+                                delegate.needStartRecordVideo(NekoConfig.confirmAVMessage.Bool() ? 3 : 1, true, 0, 0, voiceOnce ? 0x7FFFFFFF : 0, effectId, 0);
                                 sendButton.setEffect(effectId = 0);
                             } else if (dictHoldMode) {
                                 // [DICT-VOICE] lifted: listening stops, the text stays in the field (Enhance, the bin)
@@ -4574,22 +4759,24 @@ public class ChatActivityEnterView extends FrameLayout implements
                                         slideText.setEnabled(false);
                                     }
                                     AlertsCreator.ensurePaidMessageConfirmation(currentAccount, dialog_id, 1, payStars -> {
-                                        sendMessageInternal(true, 0, 0, payStars, false);
+                                        sendMessageInternal(!NaConfig.INSTANCE.getSilentMessageByDefault().Bool(), 0, 0, payStars, false);
                                     });
                                     return true;
                                 }
-                                if (recordingAudioVideo && isInScheduleMode()) {
-                                    AlertsCreator.createScheduleDatePickerDialog(parentActivity, parentFragment.getDialogId(), (notify, scheduleDate, scheduleRepeatPeriod) -> MediaController.getInstance().stopRecording(1, notify, scheduleDate, false, 0), () -> MediaController.getInstance().stopRecording(0, false, 0, false, 0), resourcesProvider);
+                                if (!NekoConfig.confirmAVMessage.Bool() && recordingAudioVideo && isInScheduleMode()) {
+                                    AlertsCreator.createScheduleDatePickerDialog(parentActivity, parentFragment.getDialogId(), (notify, scheduleDate, scheduleRepeatPeriod) -> MediaController.getInstance().stopRecording(1, notify, scheduleDate, voiceOnce, 0), () -> MediaController.getInstance().stopRecording(0, false, 0, voiceOnce, 0), resourcesProvider);
                                 }
                                 delegate.needStartRecordAudio(0);
-                                MediaController.getInstance().stopRecording(isInScheduleMode() ? 3 : 1, true, 0, voiceOnce, 0);
+                                MediaController.getInstance().stopRecording(NekoConfig.confirmAVMessage.Bool() ? 2 : isInScheduleMode() ? 3 : 1, true, 0, voiceOnce, 0);
                             }
-                            recordingAudioVideo = false;
-                            messageTransitionIsRunning = false;
-                            AndroidUtilities.runOnUIThread(moveToSendStateRunnable = () -> {
-                                moveToSendStateRunnable = null;
-                                updateRecordInterface(RECORD_STATE_SENDING, true);
-                            }, shouldDrawBackground ? 500 : 0);
+                            if (!NekoConfig.confirmAVMessage.Bool()) {
+                                recordingAudioVideo = false;
+                                messageTransitionIsRunning = false;
+                                AndroidUtilities.runOnUIThread(moveToSendStateRunnable = () -> {
+                                    moveToSendStateRunnable = null;
+                                    updateRecordInterface(RECORD_STATE_SENDING, true);
+                                }, shouldDrawBackground ? 500 : 0);
+                            }
                         }
                     }
                     return true;
@@ -4634,6 +4821,8 @@ public class ChatActivityEnterView extends FrameLayout implements
 
                     if (alpha == 0) {
                         if (hasRecordVideo && isInVideoMode()) {
+                            CameraController.getInstance().cancelOnInitRunnable(onFinishInitCameraRunnable);
+                            pendingCameraFront = null;
                             delegate.needStartRecordVideo(2, true, 0, 0, voiceOnce ? 0x7FFFFFFF : 0, effectId, 0);
                             sendButton.setEffect(effectId = 0);
                         } else {
@@ -4653,8 +4842,10 @@ public class ChatActivityEnterView extends FrameLayout implements
 
             @Override
             protected void dispatchDraw(@NonNull Canvas canvas) {
+                boolean isMenuState = audioVideoSendButton != null
+                        && audioVideoSendButton.getCurrentState() == ChatActivityEnterViewAnimatedIconView.State.MENU;
                 // a live comment has no voice button: the container stays for the send button's logic, with nothing drawn
-                if (!audioVideoButtonContainerForbidden && !isLiveComment) {
+                if ((!audioVideoButtonContainerForbidden || isIosInputAppearance()) && (!isMenuState || isIosInputAppearance()) && !isLiveComment) {
                     float s = 1;
                     if (expandStickersButton != null) {
                         if (expandStickersButton.getVisibility() == View.VISIBLE) {
@@ -4662,26 +4853,65 @@ public class ChatActivityEnterView extends FrameLayout implements
                         }
                     }
 
-                    final float r = dpf2(19);
-                    paint.setColor(getThemedColor(Theme.key_chat_messagePanelSend));
-                    final float margin = dpf2(3);
-                    final float height = dpf2(38);
-                    final float width = dpf2(38);
-                    backgroundRect.set(
-                            getMeasuredWidth() - width - margin,
-                            getMeasuredHeight() - height - margin,
-                            getMeasuredWidth() - margin,
-                            getMeasuredHeight() - margin
-                    );
-
                     canvas.save();
-                    canvas.scale(s, s, backgroundRect.centerX(), backgroundRect.centerY());
-                    canvas.drawRoundRect(backgroundRect, r, r, paint);
+                    canvas.scale(s, s, getMeasuredWidth() - dpf2(IOS_BUBBLE_RADIUS_DP), getMeasuredHeight() - dpf2(IOS_BUBBLE_RADIUS_DP));
+                    if (isIosInputAppearance() && voiceBubbleDrawable != null) {
+                        voiceBubbleDrawable.setBounds(getMeasuredWidth() - dp(DEFAULT_HEIGHT), getMeasuredHeight() - dp(DEFAULT_HEIGHT), getMeasuredWidth(), getMeasuredHeight());
+                        voiceBubbleDrawable.setAlpha((int) (255 * s * audioVideoSendButton.getAlpha()));
+                        DrawableUtils.drawWithScale(canvas, voiceBubbleDrawable, audioVideoSendButton.getScaleX());
+                        drawIosBubbleStroke(canvas, getMeasuredWidth() - dp(DEFAULT_HEIGHT), getMeasuredHeight() - dp(DEFAULT_HEIGHT), getMeasuredWidth(), getMeasuredHeight(), s * audioVideoSendButton.getAlpha());
+                    } else {
+                        final float r = dpf2(19);
+                        paint.setColor(ActionButtonStyle.resolveBackgroundColor(resourcesProvider));
+                        final float margin = dpf2(3);
+                        final float height = dpf2(38);
+                        final float width = dpf2(38);
+                        backgroundRect.set(
+                                getMeasuredWidth() - width - margin,
+                                getMeasuredHeight() - height - margin,
+                                getMeasuredWidth() - margin,
+                                getMeasuredHeight() - margin
+                        );
+                        canvas.drawRoundRect(backgroundRect, r, r, paint);
+                        if (ActionButtonStyle.getCurrentStyle() != ActionButtonStyle.ACCENT) {
+                            int ovalFillColor = paint.getColor();
+                            paint.setStyle(Paint.Style.STROKE);
+                            paint.setStrokeWidth(dpf2(1));
+                            paint.setColor(ActionButtonStyle.resolveStrokeColor(resourcesProvider));
+                            canvas.drawRoundRect(backgroundRect, r, r, paint);
+                            paint.setStyle(Paint.Style.FILL);
+                            paint.setColor(ovalFillColor);
+                        }
+                    }
                     canvas.restore();
                 }
                 super.dispatchDraw(canvas);
             }
         };
+        if (NekoConfig.useChatAttachMediaMenu.Bool() && !isStories) {
+            audioVideoButtonContainer.setOnClickListener(v -> {
+                createRecordAudioPanel();
+                createRecordCircle();
+                if (recordCircle.isSendButtonVisible()) {
+                    if (!hasRecordVideo || calledRecordRunnable) {
+                        startedDraggingX = -1;
+                        if (hasRecordVideo && isInVideoMode) {
+                            delegate.needStartRecordVideo(1, true, 0, 0, voiceOnce ? 0x7FFFFFFF : 0, effectId, 0);
+                        } else {
+                            if (recordingAudioVideo && isInScheduleMode()) {
+                                AlertsCreator.createScheduleDatePickerDialog(parentActivity, parentFragment.getDialogId(), (notify, scheduleDate, scheduleRepeatPeriod) -> MediaController.getInstance().stopRecording(1, notify, scheduleDate, voiceOnce, 0), () -> MediaController.getInstance().stopRecording(0, false, 0, voiceOnce, 0), null);
+                            }
+                            MediaController.getInstance().stopRecording(isInScheduleMode() ? 3 : 1, true, 0, voiceOnce, 0);
+                            delegate.needStartRecordAudio(0);
+                        }
+                        recordingAudioVideo = false;
+                        updateRecordInterface(RECORD_STATE_SENDING, true);
+                    }
+                    return;
+                }
+                onMenuClick(v);
+            });
+        }
         audioVideoButtonContainer.setSoundEffectsEnabled(false);
         sendButtonContainer.addView(audioVideoButtonContainer, LayoutHelper.createFrame(DEFAULT_HEIGHT, DEFAULT_HEIGHT, Gravity.RIGHT | Gravity.BOTTOM));
         audioVideoButtonContainer.setFocusable(true);
@@ -4869,7 +5099,7 @@ public class ChatActivityEnterView extends FrameLayout implements
                     final int cx = getMeasuredWidth() / 2, cy = getMeasuredHeight() / 2, h = dp(12);
                     dictHoldIcon.setBounds(cx - h, cy - h, cx + h, cy + h);
                     dictHoldIcon.draw(canvas);
-                } else if (audioVideoButtonContainerForbidden) {
+                } else if (audioVideoButtonContainerForbidden && !NekoConfig.useChatAttachMediaMenu.Bool()) {
                     tmpRectF.set(0, 0, getMeasuredWidth(), getMeasuredHeight());
                     tmpRectF.inset(dp(7.5f), dp(7.5f));
                     Drawable d = getCurrentState() == State.VIDEO ? cameraOutline : micOutline;
@@ -4932,6 +5162,11 @@ public class ChatActivityEnterView extends FrameLayout implements
             @Override
             public boolean shouldDrawBackground() {
                 return shouldDrawBackground;
+            }
+
+            @Override
+            public boolean shouldDrawInternalCircle() {
+                return !isIosInputAppearance();
             }
 
             @Override
@@ -5132,12 +5367,11 @@ public class ChatActivityEnterView extends FrameLayout implements
             @Override
             public void setTranslationX(float translationX) {
                 innerTranslationX = translationX;
-                super.setTranslationX(
-                    dp(-DEFAULT_HEIGHT) +
-                    innerTranslationX + attachLayoutPaddingTranslationX + attachLayoutTranslationX +
-                    dp(giftButton != null && giftButton.getVisibility() == View.VISIBLE ? -DEFAULT_HEIGHT : 0) * (giftButton == null ? 0 : giftButton.getAlpha()) +
-                    dp(botButton != null && botButton.getVisibility() == VISIBLE ? -DEFAULT_HEIGHT : 0) * (botButton == null ? 0 : botButton.getAlpha())
-                );
+                if (isIosButtonPlacement()) {
+                    super.setTranslationX(translationX);
+                    return;
+                }
+                super.setTranslationX(attachLayoutPaddingTranslationX + attachLayoutTranslationX);
             }
         };
         scheduledButton.setImageDrawable(combinedDrawable);
@@ -5152,6 +5386,42 @@ public class ChatActivityEnterView extends FrameLayout implements
             }
         });
         scheduledButton.setTranslationX(0);
+        updateScheduledButtonLayoutParams();
+    }
+
+    private void updateScheduledButtonLayoutParams() {
+        if (scheduledButton == null) {
+            return;
+        }
+        int newRightMargin;
+        if (isIosButtonPlacement()) {
+            newRightMargin = dp(iosGapDp);
+        } else {
+            boolean isPaperclipVisible = attachButton != null && attachButton.getVisibility() == VISIBLE && attachButtonAlpha > 0f;
+            boolean isBotVisible = botButton != null && botButton.getVisibility() == VISIBLE;
+            boolean isGiftVisible = giftButton != null && giftButton.getVisibility() == VISIBLE;
+            int slotsDp = (isPaperclipVisible ? DEFAULT_HEIGHT : 0) + (isBotVisible ? DEFAULT_HEIGHT : 0) + (isGiftVisible ? DEFAULT_HEIGHT : 0);
+            newRightMargin = dp(slotsDp);
+        }
+        FrameLayout.LayoutParams layoutParams = (FrameLayout.LayoutParams) scheduledButton.getLayoutParams();
+        if (layoutParams.rightMargin != newRightMargin) {
+            layoutParams.rightMargin = newRightMargin;
+            scheduledButton.setLayoutParams(layoutParams);
+        }
+        updateDeleteRichDraftButtonMargin();
+    }
+
+    private void updateDeleteRichDraftButtonMargin() {
+        if (deleteRichDraftButton == null || !isIosButtonPlacement()) {
+            return;
+        }
+        boolean isScheduleShown = scheduledButton != null && scheduledButton.getVisibility() == VISIBLE && !scheduleButtonHidden;
+        int rightMargin = dp(emojiRightDp + (isScheduleShown ? DEFAULT_HEIGHT : 0));
+        FrameLayout.LayoutParams layoutParams = (FrameLayout.LayoutParams) deleteRichDraftButton.getLayoutParams();
+        if (layoutParams.rightMargin != rightMargin) {
+            layoutParams.rightMargin = rightMargin;
+            deleteRichDraftButton.setLayoutParams(layoutParams);
+        }
     }
 
     private ValueAnimator animateScheduledTranslationX(float to) {
@@ -5162,6 +5432,7 @@ public class ChatActivityEnterView extends FrameLayout implements
         return va;
     }
 
+    @SuppressLint("AppCompatCustomView")
     private void createGiftButton() {
         if (giftButton != null || parentFragment == null) {
             return;
@@ -5179,6 +5450,12 @@ public class ChatActivityEnterView extends FrameLayout implements
                 if (scheduledButton != null) {
                     scheduledButton.setTranslationX(scheduledButton.getTranslationX());
                 }
+                updateScheduledButtonLayoutParams();
+            }
+            @Override
+            public void setVisibility(int visibility) {
+                super.setVisibility(visibility);
+                updateScheduledButtonLayoutParams();
             }
         };
         giftButton.setImageResource(R.drawable.msg_input_gift);
@@ -5321,6 +5598,15 @@ public class ChatActivityEnterView extends FrameLayout implements
                 if (scheduledButton != null) {
                     scheduledButton.setTranslationX(scheduledButton.getTranslationX());
                 }
+                updateScheduledButtonLayoutParams();
+                if (isIosButtonPlacement() && messageEditTextContainer != null) {
+                    messageEditTextContainer.requestLayout();
+                }
+            }
+            @Override
+            public void setVisibility(int visibility) {
+                super.setVisibility(visibility);
+                updateScheduledButtonLayoutParams();
             }
         };
         botButton.setImageDrawable(botButtonDrawable = new ReplaceableIconDrawable(getContext()));
@@ -5330,7 +5616,7 @@ public class ChatActivityEnterView extends FrameLayout implements
         ThemeBind.selectorBackground(botButton, Theme.createSelectorDrawable(getThemedColor(Theme.key_listSelector)), null, ThemeBind.of(Theme.key_listSelector), resourcesProvider);
         botButton.setVisibility(GONE);
         AndroidUtilities.updateViewVisibilityAnimated(botButton, false, 0.1f, false);
-        attachLayout.addView(botButton, 0, LayoutHelper.createLinear(DEFAULT_HEIGHT, DEFAULT_HEIGHT));
+        attachLayout.addView(botButton, 0, LayoutHelper.createLinear(BOT_BUTTON_WIDTH_DP, BOT_BUTTON_WIDTH_DP, Gravity.CENTER_VERTICAL));
         botButton.setOnClickListener(v -> {
 //            if (hasBotWebView() && botCommandsMenuIsShowing()) {
 //                botWebViewMenuContainer.dismiss(v::callOnClick);
@@ -5377,6 +5663,11 @@ public class ChatActivityEnterView extends FrameLayout implements
             public boolean isInactive() {
                 return !doneButtonEnabled;
             }
+
+            @Override
+            public boolean shouldDrawInternalCircle() {
+                return !isIosInputAppearance();
+            }
         };
         doneButton.setContentDescription(getString(R.string.EditMessage));
         if (bounceable) {
@@ -5385,6 +5676,7 @@ public class ChatActivityEnterView extends FrameLayout implements
         textFieldContainer.addView(doneButton, LayoutHelper.createFrame(DEFAULT_HEIGHT, DEFAULT_HEIGHT, Gravity.BOTTOM | Gravity.RIGHT));
     }
 
+    @SuppressLint("AppCompatCustomView")
     private void createExpandStickersButton() {
         if (expandStickersButton != null) {
             return;
@@ -5475,6 +5767,19 @@ public class ChatActivityEnterView extends FrameLayout implements
                 super.setVisibility(visibility);
                 updateSendAsButton();
             }
+
+            @Override
+            protected boolean drawChild(Canvas canvas, View child, long drawingTime) {
+                if (!isStories && isIosInputAppearance() && child == recordDeleteImageView) {
+                    if (recordDeleteBubbleDrawable == null) {
+                        initRecordDeleteBubble();
+                    }
+                    if (recordDeleteBubbleDrawable != null) {
+                        drawIosBubble(canvas, recordDeleteBubbleDrawable, child);
+                    }
+                }
+                return super.drawChild(canvas, child, drawingTime);
+            }
         };
         recordedAudioPanel.setVisibility(audioToSend == null ? GONE : VISIBLE);
         recordedAudioPanel.setFocusable(true);
@@ -5541,7 +5846,9 @@ public class ChatActivityEnterView extends FrameLayout implements
         sizeNotifierLayout.addView(videoTimeHintView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.BOTTOM, 0, 0, 0, 52));
 
         audioTimelineView = new RecordedAudioPlayerView(getContext(), resourcesProvider);
-        recordedAudioPanel.addView(audioTimelineView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 32, Gravity.CENTER_VERTICAL | Gravity.LEFT, DEFAULT_HEIGHT, 0, 4, 0));
+        float timelineLeftInsetDp = (isIosInputAppearance() && !isStories) ? iosGapDp + 12 : 0;
+        float timelineRightInsetDp = (isIosInputAppearance() && !isStories) ? iosGapDp + 8 : 0;
+        recordedAudioPanel.addView(audioTimelineView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 32, Gravity.CENTER_VERTICAL | Gravity.LEFT, DEFAULT_HEIGHT + timelineLeftInsetDp, 0, 4 + timelineRightInsetDp, 0));
 
         updateFieldRight(lastAttachVisible);
     }
@@ -5551,6 +5858,8 @@ public class ChatActivityEnterView extends FrameLayout implements
             audioTimelineView.setPlaying(false);
         }
         if (videoToSendMessageObject != null) {
+            CameraController.getInstance().cancelOnInitRunnable(onFinishInitCameraRunnable);
+            pendingCameraFront = null;
             delegate.needStartRecordVideo(2, true, 0, 0, voiceOnce ? 0x7FFFFFFF : 0, effectId, 0);
             sendButton.setEffect(effectId = 0);
         } else {
@@ -5591,6 +5900,9 @@ public class ChatActivityEnterView extends FrameLayout implements
         }
         newVoiceActive = on;
         audioTimelineView.setNewStyle(on);
+        // [IOS-VOICE-STRIP] on the iOS bar the strip follows the field capsule; user 12-08: it keeps the capsule's own
+        // inner insets (the bin's slot + iosGap + 12 left, 4 + iosGap + 8 right) — the track no longer touches the capsule
+        final boolean iosStrip = isIosInputAppearance() && !isStories;
         FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) audioTimelineView.getLayoutParams();
         // Figma "Voice trim · T1": a 32dp track centred in the 48dp island row
         lp.height = dp(32);
@@ -5598,13 +5910,13 @@ public class ChatActivityEnterView extends FrameLayout implements
         // [VOICE-TRACK-CENTRE] user 11-16: the row is DEFAULT_HEIGHT (44 dp), not 48 — an 8 dp margin sat the track 2 dp above the
         // bar's centre (the bin and send are centred on it); (44 - 32) / 2 = 6 dp centres it exactly
         lp.bottomMargin = on ? dp((DEFAULT_HEIGHT - 32) / 2f) : 0;
-        lp.leftMargin = dp(on ? NEW_VOICE_TRACK_LEFT : DEFAULT_HEIGHT);
-        lp.rightMargin = dp(on ? NEW_VOICE_TRACK_RIGHT : 4);
+        lp.leftMargin = dp(on ? (iosStrip ? DEFAULT_HEIGHT + iosGapDp + 12 : NEW_VOICE_TRACK_LEFT) : DEFAULT_HEIGHT);
+        lp.rightMargin = dp(!on ? 4 : iosStrip ? 4 + iosGapDp + 8 : NEW_VOICE_TRACK_RIGHT);
         audioTimelineView.setLayoutParams(lp);
         if (videoTimelineView != null) { // user 11-25: the recorded round video's strip as wide as the voice track
             final FrameLayout.LayoutParams vlp = (FrameLayout.LayoutParams) videoTimelineView.getLayoutParams();
-            vlp.leftMargin = dp(on ? NEW_VOICE_TRACK_LEFT : 56);
-            vlp.rightMargin = dp(on ? NEW_VOICE_TRACK_RIGHT : 8);
+            vlp.leftMargin = dp(on ? (iosStrip ? DEFAULT_HEIGHT + iosGapDp + 12 : NEW_VOICE_TRACK_LEFT) : 56);
+            vlp.rightMargin = dp(!on ? 8 : iosStrip ? 4 + iosGapDp + 8 : NEW_VOICE_TRACK_RIGHT);
             videoTimelineView.setLayoutParams(vlp);
         }
         if (recordDeleteImageView != null) {
@@ -5751,8 +6063,10 @@ public class ChatActivityEnterView extends FrameLayout implements
             sendButton.getLocationInWindow(newVoiceLoc1);
             panel.getLocationInWindow(newVoiceLoc2);
             final float sendLeft = newVoiceLoc1[0] - newVoiceLoc2[0] + AndroidUtilities.rectTmp.left;
-            if (sendLeft > dp(120)) {
-                right = sendLeft - dp(6);
+            // [IOS-VOICE-STRIP] the iOS bar leaves its right edge to the send button; user 12-08: the centre island keeps
+            // the capsule's inner inset too (the strip's own right margin = 4 + iosGap + 8), so it no longer touches the send
+            if (sendLeft > dp(isIosInputAppearance() ? 60 : 120)) {
+                right = sendLeft - dp(isIosInputAppearance() ? 4 + iosGapDp + 8 : 6);
             }
         }
         if (newVoiceTrashIsland == null && newVoiceGlassFactory != null) {
@@ -5771,7 +6085,7 @@ public class ChatActivityEnterView extends FrameLayout implements
             if (k == 0) {
                 AndroidUtilities.rectTmp.set(0, h - dp(DEFAULT_HEIGHT), dp(DEFAULT_HEIGHT), h);
             } else {
-                AndroidUtilities.rectTmp.set(dp(DEFAULT_HEIGHT + 4), top, right, h);
+                AndroidUtilities.rectTmp.set(dp(DEFAULT_HEIGHT + (isIosInputAppearance() ? 0 : 4)), top, right, h);
             }
             final float sc = lerp(0.92f, 1f, tt);
             canvas.save();
@@ -6652,7 +6966,7 @@ public class ChatActivityEnterView extends FrameLayout implements
         MediaDataController.getInstance(currentAccount).pushDraftVoiceMessage(dialog_id, parentFragment != null && parentFragment.isTopic ? parentFragment.getTopicId() : 0, null);
         MediaController.getInstance().stopRecording(0, false, 0, false, 0);
         cancelVoiceTranscription();
-        if (processSendingText(text, notify, scheduleDate, scheduleRepeatPeriod, payStars)) {
+        if (processSendingText(text, notify, scheduleDate, scheduleRepeatPeriod, payStars, null)) {
             if (delegate != null) {
                 delegate.onMessageSend(text, notify, scheduleDate, scheduleRepeatPeriod, payStars);
             }
@@ -6703,7 +7017,7 @@ public class ChatActivityEnterView extends FrameLayout implements
             }
             if (delegate.getSendAsPeers() != null) {
                 try {
-                    v.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP, HapticFeedbackConstants.FLAG_IGNORE_GLOBAL_SETTING);
+                    if (!NekoConfig.disableVibration.Bool()) v.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP, HapticFeedbackConstants.FLAG_IGNORE_GLOBAL_SETTING);
                 } catch (Exception ignored) {
                 }
                 if (senderSelectPopupWindow != null) {
@@ -6739,6 +7053,24 @@ public class ChatActivityEnterView extends FrameLayout implements
                 senderSelectPopupWindow = new SenderSelectPopup(getContext(), parentFragment, controller, isChannel, defPeer, delegate.getSendAsPeers(), (recyclerView, senderView, peer) -> {
                     if (senderSelectPopupWindow == null) return;
                     if (chatFull != null) {
+
+                        var chat = controller.getChat(chatFull.id);
+                        if (chat != null && ChatObject.isMegagroup(chat) && chat.creator) {
+                            var self = UserConfig.getInstance(currentAccount).getCurrentUser();
+
+                            if (peer.channel_id == chat.id) {
+                                var rights = chat.admin_rights;
+                                rights.anonymous = true;
+                                var rank = MessagesController.getInstance(currentAccount).getAdminRank(chat.id, self.id);
+                                MessagesController.getInstance(currentAccount).setUserAdminRole(chat.id, self, rights,  rank, false, parentFragment, false, false, null, null);
+                            } else if (peer.user_id == self.id) {
+                                var rights = chat.admin_rights;
+                                rights.anonymous = false;
+                                var rank = MessagesController.getInstance(currentAccount).getAdminRank(chat.id, self.id);
+                                MessagesController.getInstance(currentAccount).setUserAdminRole(chat.id, self, rights,  rank, false, parentFragment, false, false, null, null);
+                            }
+                        }
+
                         chatFull.default_send_as = peer;
                     }
                     updateSendAsButton();
@@ -6896,7 +7228,7 @@ public class ChatActivityEnterView extends FrameLayout implements
                                                 if (!performedHapticFeedback && value >= endY) {
                                                     performedHapticFeedback = true;
                                                     try {
-                                                        avatar.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP, HapticFeedbackConstants.FLAG_IGNORE_GLOBAL_SETTING);
+                                                        if (!NekoConfig.disableVibration.Bool()) avatar.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP, HapticFeedbackConstants.FLAG_IGNORE_GLOBAL_SETTING);
                                                     } catch (Exception ignored) {
                                                     }
                                                 }
@@ -6960,7 +7292,7 @@ public class ChatActivityEnterView extends FrameLayout implements
                 senderSelectPopupWindow.setOutsideTouchable(true);
                 senderSelectPopupWindow.setClippingEnabled(true);
                 senderSelectPopupWindow.setFocusable(true);
-                senderSelectPopupWindow.getContentView().measure(View.MeasureSpec.makeMeasureSpec(dp(1000), View.MeasureSpec.AT_MOST), View.MeasureSpec.makeMeasureSpec(dp(1000), View.MeasureSpec.AT_MOST));
+                senderSelectPopupWindow.getContentView().measure(MeasureSpec.makeMeasureSpec(dp(1000), MeasureSpec.AT_MOST), MeasureSpec.makeMeasureSpec(dp(1000), MeasureSpec.AT_MOST));
                 senderSelectPopupWindow.setInputMethodMode(ActionBarPopupWindow.INPUT_METHOD_NOT_NEEDED);
                 senderSelectPopupWindow.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_UNSPECIFIED);
                 senderSelectPopupWindow.getContentView().setFocusableInTouchMode(true);
@@ -7013,7 +7345,7 @@ public class ChatActivityEnterView extends FrameLayout implements
             boolean open = !botCommandsMenuButton.isOpened();
             botCommandsMenuButton.setOpened(open);
             try {
-                performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP, HapticFeedbackConstants.FLAG_IGNORE_GLOBAL_SETTING);
+                if (!NekoConfig.disableVibration.Bool()) performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP, HapticFeedbackConstants.FLAG_IGNORE_GLOBAL_SETTING);
             } catch (Exception ignore) {}
             if (hasBotWebView()) {
                 if (open) {
@@ -7209,7 +7541,7 @@ public class ChatActivityEnterView extends FrameLayout implements
     private void startLockTransition() {
         AnimatorSet animatorSet = new AnimatorSet();
         try {
-            performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP, HapticFeedbackConstants.FLAG_IGNORE_GLOBAL_SETTING);
+            if (!NekoConfig.disableVibration.Bool()) performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP, HapticFeedbackConstants.FLAG_IGNORE_GLOBAL_SETTING);
         } catch (Exception ignored) {}
 
         ObjectAnimator translate = ObjectAnimator.ofFloat(this, "lockAnimatedTranslation", startTranslation);
@@ -7242,7 +7574,7 @@ public class ChatActivityEnterView extends FrameLayout implements
 
     @Override
     protected boolean drawChild(Canvas canvas, View child, long drawingTime) {
-        boolean clip = child == topView || child == textFieldContainer;
+        boolean clip = child == topView || (child == textFieldContainer && topView != null && topView.getVisibility() == VISIBLE);
         if (clip) {
             final float separatorY = getMeasuredHeight() - animatorInputFieldHeight.getFactor();
             canvas.save();
@@ -7252,6 +7584,13 @@ public class ChatActivityEnterView extends FrameLayout implements
             if (child == topView) {
                 canvas.clipRect(0, 0, getMeasuredWidth(), separatorY);
             }
+        }
+        if (isIosInputAppearance() && topViewBubbleDrawable != null && child == topView && child.getVisibility() == VISIBLE && child.getAlpha() > 0) {
+            int translationY = (int) child.getTranslationY();
+            topViewBubbleDrawable.setRadius(child.getHeight() / 2f);
+            topViewBubbleDrawable.setBounds(child.getLeft(), child.getTop() + translationY, child.getRight(), child.getBottom() + translationY);
+            topViewBubbleDrawable.setAlpha((int) (255 * child.getAlpha()));
+            topViewBubbleDrawable.draw(canvas);
         }
         boolean result = super.drawChild(canvas, child, drawingTime);
         if (clip) {
@@ -7264,11 +7603,138 @@ public class ChatActivityEnterView extends FrameLayout implements
     public boolean shouldDrawRecordedAudioPanelInParent;
     public boolean isStories;
 
+    public boolean isIosButtonPlacement() {
+        return NaConfig.INSTANCE.getIosButtonPlacement().Bool();
+    }
+
+    public boolean isIosInputAppearance() {
+        return NaConfig.INSTANCE.getIosInputAppearance().Bool();
+    }
+
+    public boolean isCompactInputSize() {
+        return NaConfig.INSTANCE.getCompactInputSize().Bool() && isIosInputAppearance();
+    }
+
+    public static final int INPUT_BAR_TEXT_SIZE_MIN_DP = 12;
+    public static final int INPUT_BAR_TEXT_SIZE_MAX_DP = 30;
+
+    public static int resolveInputBarTextSize() {
+        if (NaConfig.INSTANCE.getInputBarTextSizeSameAsChat().Bool()) {
+            return SharedConfig.fontSize;
+        }
+        int value = NaConfig.INSTANCE.getInputBarTextSizeValue().Int();
+        if (value <= 0) {
+            return SharedConfig.fontSize;
+        }
+        return Math.max(INPUT_BAR_TEXT_SIZE_MIN_DP, Math.min(INPUT_BAR_TEXT_SIZE_MAX_DP, value));
+    }
+
+    private void applyInputBarTextSize() {
+        if (messageEditText == null) {
+            return;
+        }
+        int textSizeDp = resolveInputBarTextSize();
+        messageEditText.setTextSize(TypedValue.COMPLEX_UNIT_DIP, textSizeDp);
+        messageEditText.setCursorSize(dp(textSizeDp + 2));
+        messageEditText.requestLayout();
+        messageEditText.invalidate();
+    }
+
+    private BlurredBackgroundDrawableViewFactory glassBackgroundDrawableFactory;
+    private BlurredBackgroundColorProviderThemed blurredBackgroundColorProvider;
+    private BlurredBackgroundColorProviderThemed whiteSendBubbleColorProvider;
+    private BlurredBackgroundColorProviderThemed accentSendBubbleColorProvider;
+    private BlurredBackgroundColorProviderThemed currentSendBubbleColorProvider;
+    private BlurredBackgroundDrawable fieldPillDrawable;
+    private BlurredBackgroundDrawable attachBubbleDrawable;
+    private BlurredBackgroundDrawable topViewBubbleDrawable;
+    private BlurredBackgroundDrawable sendBubbleDrawable;
+    private BlurredBackgroundDrawable voiceBubbleDrawable;
+    private BlurredBackgroundDrawable doneBubbleDrawable;
+    private BlurredBackgroundDrawable emojiBubbleDrawable;
+    private BlurredBackgroundDrawable expandStickersBubbleDrawable;
+    private BlurredBackgroundDrawable cancelBotBubbleDrawable;
+    private BlurredBackgroundDrawable aiBubbleDrawable;
+    private BlurredBackgroundDrawable richBubbleDrawable;
+    private BlurredBackgroundDrawable recordDeleteBubbleDrawable;
+
+    public void setInputBarGlassFactory(BlurredBackgroundDrawableViewFactory factory, BlurredBackgroundColorProviderThemed colorProvider, BlurredBackgroundColorProviderThemed whiteColorProvider, BlurredBackgroundColorProviderThemed accentColorProvider) {
+        glassBackgroundDrawableFactory = factory;
+        blurredBackgroundColorProvider = colorProvider;
+        whiteSendBubbleColorProvider = whiteColorProvider;
+        accentSendBubbleColorProvider = accentColorProvider;
+        initIosBubbles(factory, colorProvider);
+    }
+
+    private BlurredBackgroundColorProviderThemed resolveSendBubbleColorProvider() {
+        return ActionButtonStyle.resolveBubbleColorProvider(whiteSendBubbleColorProvider, blurredBackgroundColorProvider, accentSendBubbleColorProvider);
+    }
+
+    private void updateSendBubbleGlass() {
+        if (sendBubbleDrawable == null || blurredBackgroundColorProvider == null) return;
+        BlurredBackgroundColorProviderThemed target = resolveSendBubbleColorProvider();
+        if (target != currentSendBubbleColorProvider) {
+            currentSendBubbleColorProvider = target;
+            sendBubbleDrawable.setColorProvider(target);
+            if (voiceBubbleDrawable != null) {
+                voiceBubbleDrawable.setColorProvider(target);
+            }
+            if (doneBubbleDrawable != null) {
+                doneBubbleDrawable.setColorProvider(target);
+            }
+        }
+        if (sendButton != null) {
+            sendButton.setActionBubbleColorProvider(target);
+        }
+        if (doneButton != null) {
+            doneButton.setActionBubbleColorProvider(target);
+        }
+    }
+
+    private void initIosBubbles(BlurredBackgroundDrawableViewFactory factory, BlurredBackgroundColorProviderThemed colorProvider) {
+        fieldPillDrawable = factory.create(messageEditTextContainer, colorProvider);
+        fieldPillDrawable.setRadius(dp(IOS_BUBBLE_RADIUS_DP));
+        attachBubbleDrawable = factory.create(messageEditTextContainer, colorProvider);
+        attachBubbleDrawable.setRadius(dp(IOS_BUBBLE_RADIUS_DP));
+        topViewBubbleDrawable = factory.create(this, colorProvider);
+        topViewBubbleDrawable.setRadius(dp(IOS_BUBBLE_RADIUS_DP));
+        sendBubbleDrawable = factory.create(sendButtonContainer, resolveSendBubbleColorProvider());
+        sendBubbleDrawable.setRadius(dp(IOS_BUBBLE_RADIUS_DP));
+        voiceBubbleDrawable = factory.create(sendButtonContainer, resolveSendBubbleColorProvider());
+        voiceBubbleDrawable.setRadius(dp(IOS_BUBBLE_RADIUS_DP));
+        doneBubbleDrawable = factory.create(textFieldContainer, resolveSendBubbleColorProvider());
+        doneBubbleDrawable.setRadius(dp(IOS_BUBBLE_RADIUS_DP));
+        emojiBubbleDrawable = factory.create(messageEditTextContainer, colorProvider);
+        emojiBubbleDrawable.setRadius(dp(IOS_BUBBLE_RADIUS_DP));
+        expandStickersBubbleDrawable = factory.create(sendButtonContainer, colorProvider);
+        expandStickersBubbleDrawable.setRadius(dp(IOS_BUBBLE_RADIUS_DP));
+        cancelBotBubbleDrawable = factory.create(sendButtonContainer, colorProvider);
+        cancelBotBubbleDrawable.setRadius(dp(IOS_BUBBLE_RADIUS_DP));
+        aiBubbleDrawable = factory.create(textFieldContainer, colorProvider);
+        aiBubbleDrawable.setRadius(dp(IOS_BUBBLE_RADIUS_DP));
+        richBubbleDrawable = factory.create(textFieldContainer, colorProvider);
+        richBubbleDrawable.setRadius(dp(IOS_BUBBLE_RADIUS_DP));
+        initRecordDeleteBubble();
+        if (doneButton != null) {
+            doneButton.setActionBubbleColorProvider(resolveSendBubbleColorProvider());
+        }
+    }
+
+    private void initRecordDeleteBubble() {
+        if (recordDeleteBubbleDrawable == null && recordedAudioPanel != null && glassBackgroundDrawableFactory != null && blurredBackgroundColorProvider != null) {
+            recordDeleteBubbleDrawable = glassBackgroundDrawableFactory.create(recordedAudioPanel, blurredBackgroundColorProvider);
+            recordDeleteBubbleDrawable.setRadius(dp(IOS_BUBBLE_RADIUS_DP));
+        }
+    }
+
     Paint backgroundPaint = new Paint();
+    private final Paint neutralBubbleStrokePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private float composeShadowAlpha = 1f;
+
     @Override
     protected void onDraw(Canvas canvas) {
         drawBackground(canvas, true);
+        drawIosFieldPill(canvas);
     }
 
     public void drawBackground(Canvas canvas, boolean withComposeShadowDrawable) {
@@ -7290,6 +7756,64 @@ public class ChatActivityEnterView extends FrameLayout implements
 
         backgroundPaint.setColor(getThemedColor(Theme.key_chat_messagePanelBackground));
         canvas.drawRect(0, bottom, getWidth(), getHeight(), backgroundPaint);
+    }
+
+    private void drawIosFieldPill(Canvas canvas) {
+        if (fieldPillDrawable == null || !isIosInputAppearance() || messageEditTextContainer == null || messageEditTextContainer.getWidth() == 0) {
+            return;
+        }
+        View outsideLeftButton = (!isStories && isIosButtonPlacement() && attachButton != null) ? attachButton
+                : (!isStories && !isIosButtonPlacement() && emojiButton != null) ? emojiButton : null;
+        int pillLeft = (outsideLeftButton != null && outsideLeftButton.getVisibility() == VISIBLE && outsideLeftButton.getAlpha() > 0) ? outsideLeftButton.getRight() + dp(iosGapDp) : 0;
+        if (pillLeft == 0 && !isStories && recordedAudioPanel != null && recordDeleteImageView != null
+                && recordedAudioPanel.getVisibility() == VISIBLE && recordedAudioPanel.getAlpha() > 0) {
+            pillLeft = recordDeleteImageView.getRight() + dp(iosGapDp);
+        }
+        canvas.save();
+        canvas.translate(textFieldContainer.getLeft() + messageEditTextContainer.getLeft(), textFieldContainer.getTop() + messageEditTextContainer.getTop());
+        fieldPillDrawable.setBounds(pillLeft, 0, messageEditTextContainer.getWidth() - dp(iosGapDp), messageEditTextContainer.getHeight());
+        fieldPillDrawable.draw(canvas);
+        canvas.restore();
+    }
+
+    private void drawIosBubble(Canvas canvas, BlurredBackgroundDrawable bubble, View view) {
+        if (bubble == null || view.getVisibility() != VISIBLE || view.getAlpha() <= 0) {
+            return;
+        }
+        bubble.setBounds(view.getLeft(), view.getTop(), view.getRight(), view.getBottom());
+        bubble.setAlpha((int) (255 * view.getAlpha()));
+        bubble.draw(canvas);
+    }
+
+    private void drawIosBubbleStroke(Canvas canvas, View view) {
+        drawIosBubbleStroke(canvas, view.getLeft(), view.getTop(), view.getRight(), view.getBottom(), view.getAlpha());
+    }
+
+    private void drawIosBubbleStroke(Canvas canvas, float left, float top, float right, float bottom, float alpha) {
+        if (alpha <= 0) {
+            return;
+        }
+        int strokeColor = ActionButtonStyle.resolveStrokeColor(resourcesProvider);
+        if (Color.alpha(strokeColor) == 0) {
+            return;
+        }
+        neutralBubbleStrokePaint.setStyle(Paint.Style.STROKE);
+        neutralBubbleStrokePaint.setStrokeWidth(dpf2(1));
+        neutralBubbleStrokePaint.setColor(strokeColor);
+        neutralBubbleStrokePaint.setAlpha((int) (Color.alpha(strokeColor) * alpha));
+        AndroidUtilities.rectTmp.set(left + dpf2(0.5f), top + dpf2(0.5f), right - dpf2(0.5f), bottom - dpf2(0.5f));
+        float radius = dp(IOS_BUBBLE_RADIUS_DP) - dpf2(0.5f);
+        canvas.drawRoundRect(AndroidUtilities.rectTmp, radius, radius, neutralBubbleStrokePaint);
+    }
+
+    private void drawIosBubbleSquare(Canvas canvas, BlurredBackgroundDrawable bubble, View view) {
+        if (bubble == null || view.getVisibility() != VISIBLE || view.getAlpha() <= 0) {
+            return;
+        }
+        bubble.setBounds(view.getRight() - dp(DEFAULT_HEIGHT), view.getBottom() - dp(DEFAULT_HEIGHT), view.getRight(), view.getBottom());
+        bubble.setAlpha((int) (255 * view.getAlpha()));
+        bubble.draw(canvas);
+        drawIosBubbleStroke(canvas, view.getRight() - dp(DEFAULT_HEIGHT), view.getBottom() - dp(DEFAULT_HEIGHT), view.getRight(), view.getBottom(), view.getAlpha());
     }
 
     public float getVisualHeight() {
@@ -7314,12 +7838,287 @@ public class ChatActivityEnterView extends FrameLayout implements
         return false;
     }
 
+    private boolean isInInput;
+    private ActionBarPopupWindow menuPopupWindow;
+
+    private boolean checkMenuPermissions() {
+        return checkMenuPermissions(isInVideoMode());
+    }
+
+    private boolean checkMenuPermissions(boolean isVideoMode) {
+        if (isVideoMode) {
+            boolean hasAudio = parentActivity.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED;
+            boolean hasVideo = parentActivity.checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED;
+            if (!hasAudio || !hasVideo) {
+                String[] permissions = new String[!hasAudio && !hasVideo ? 2 : 1];
+                if (!hasAudio && !hasVideo) {
+                    permissions[0] = Manifest.permission.RECORD_AUDIO;
+                    permissions[1] = Manifest.permission.CAMERA;
+                } else if (!hasAudio) {
+                    permissions[0] = Manifest.permission.RECORD_AUDIO;
+                } else {
+                    permissions[0] = Manifest.permission.CAMERA;
+                }
+                parentActivity.requestPermissions(permissions, BasePermissionsActivity.REQUEST_CODE_VIDEO_MESSAGE);
+                return false;
+            }
+        } else {
+            if (parentActivity.checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+                parentActivity.requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO}, 3);
+                return false;
+            }
+        }
+        return true;
+    }
+
+    @SuppressLint("ClickableViewAccessibility")
+    private void onMenuClick(View view) {
+        if (parentFragment == null || slowModeTimer > 0 || delegate == null) {
+            return;
+        }
+        ActionBarPopupWindow.ActionBarPopupWindowLayout menuPopupLayout = new ActionBarPopupWindow.ActionBarPopupWindowLayout(parentActivity, R.drawable.popup_fixed_alert4, resourcesProvider);
+
+        menuPopupLayout.setAnimationEnabled(false);
+        menuPopupLayout.setOnTouchListener(new OnTouchListener() {
+
+            private android.graphics.Rect popupRect = new android.graphics.Rect();
+
+            @Override
+            public boolean onTouch(View v, MotionEvent event) {
+                if (event.getActionMasked() == MotionEvent.ACTION_DOWN) {
+                    if (menuPopupWindow != null && menuPopupWindow.isShowing()) {
+                        v.getHitRect(popupRect);
+                        if (!popupRect.contains((int) event.getX(), (int) event.getY())) {
+                            menuPopupWindow.dismiss();
+                        }
+                    }
+                }
+                return false;
+            }
+        });
+
+        int a = 0;
+
+        ActionBarMenuSubItem cell = new ActionBarMenuSubItem(getContext(), true, false);
+        int disableLinkPreviewStatus = delegate.getDisableLinkPreviewStatus();
+
+        if (!isInInput) {
+            cell.setTextAndIcon(getString(R.string.ChatAttachEnterMenuRecordAudio), R.drawable.input_mic);
+            cell.setOnClickListener(v -> {
+                if (menuPopupWindow != null && menuPopupWindow.isShowing()) {
+                    menuPopupWindow.dismiss();
+                }
+
+                if (parentFragment != null) {
+                    TLRPC.Chat chat = parentFragment.getCurrentChat();
+                    if (chat != null && !ChatObject.canSendVoice(chat)) {
+                        delegate.needShowMediaBanHint();
+                        return;
+                    }
+                }
+
+                isInVideoMode = false;
+                if (checkMenuPermissions()) {
+                    recordAudioVideoRunnable.run();
+                    delegate.onSwitchRecordMode(isInVideoMode);
+                    setRecordVideoButtonVisible(isInVideoMode, true);
+                    if (!NekoConfig.disableVibration.Bool()) performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP);
+                    sendButtonVisible = true;
+                    startLockTransition();
+                }
+            });
+            cell.setMinimumWidth(AndroidUtilities.dp(196));
+            menuPopupLayout.addView(cell, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 48, LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT, 0, 48 * a++, 0, 0));
+
+            if (SharedConfig.inappCamera) {
+                cell = new ActionBarMenuSubItem(getContext(), false, true);
+                cell.setTextAndIcon(getString(R.string.ChatAttachEnterMenuRecordVideo), R.drawable.input_video);
+                cell.setOnClickListener(v -> {
+                    if (menuPopupWindow != null && menuPopupWindow.isShowing()) {
+                        menuPopupWindow.dismiss();
+                    }
+
+                    if (parentFragment != null) {
+                        TLRPC.Chat chat = parentFragment.getCurrentChat();
+                        if (chat != null && !ChatObject.canSendRoundVideo(chat)) {
+                            delegate.needShowMediaBanHint();
+                            return;
+                        }
+                    }
+
+                    if (checkMenuPermissions(true)) {
+                        int cameraMode = NaConfig.INSTANCE.getCameraInVideoMessages().Int();
+                        if (cameraMode == 2) {
+                            showCameraSelectionPopup(audioVideoButtonContainer, () -> {
+                                pendingCameraFront = true;
+                                proceedWithVideoRecording();
+                            }, () -> {
+                                pendingCameraFront = false;
+                                proceedWithVideoRecording();
+                            });
+                            return;
+                        }
+                        isInVideoMode = true;
+                        recordAudioVideoRunnable.run();
+                        delegate.onSwitchRecordMode(isInVideoMode);
+                        setRecordVideoButtonVisible(isInVideoMode, true);
+                        if (!NekoConfig.disableVibration.Bool()) performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP);
+                        sendButtonVisible = true;
+                        startLockTransition();
+                    }
+                });
+
+                cell.setMinimumWidth(AndroidUtilities.dp(196));
+                menuPopupLayout.addView(cell, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 48, LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT, 0, 48 * a++, 0, 0));
+            }
+        } else {
+            long chatId = ChatsHelper.getChatId();
+            String languageText = Translator.getInputTranslateLangForChat(chatId).toUpperCase();
+
+            // LinkPreview toggle
+            if (disableLinkPreviewStatus > 0) {
+                cell.setTextAndIcon(disableLinkPreviewStatus != 1 ?
+                        getString(R.string.ChatAttachEnterMenuEnableLinkPreview) :
+                        getString(R.string.ChatAttachEnterMenuDisableLinkPreview), R.drawable.msg_link);
+                final ActionBarMenuSubItem linkPreviewCell = cell;
+                cell.setOnClickListener(v -> {
+                    if (menuPopupWindow != null && menuPopupWindow.isShowing()) {
+                        menuPopupWindow.dismiss();
+                    }
+                    delegate.toggleDisableLinkPreview();
+                    messageWebPageSearch = delegate.getDisableLinkPreviewStatus() == 1;
+
+                    linkPreviewCell.setTextAndIcon(delegate.getDisableLinkPreviewStatus() != 1 ?
+                            getString(R.string.ChatAttachEnterMenuEnableLinkPreview) :
+                            getString(R.string.ChatAttachEnterMenuDisableLinkPreview), R.drawable.msg_link);
+                });
+                cell.setMinimumWidth(AndroidUtilities.dp(196));
+                menuPopupLayout.addView(cell, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 48, LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT, 0, 48 * a++, 0, 0));
+                cell = new ActionBarMenuSubItem(getContext(), true, false);
+            }
+
+            // AI Translate
+            if (LlmConfig.isLLMTranslatorAvailable() && !LlmConfig.llmIsDefaultProvider()) {
+                cell.setTextAndIcon(getString(R.string.TranslateMessageLLM) + " (" + languageText + ")", R.drawable.magic_stick_solar);
+                cell.setOnClickListener(v -> {
+                    if (menuPopupWindow != null && menuPopupWindow.isShowing()) {
+                        menuPopupWindow.dismiss();
+                    }
+                    translateComment(Translator.getInputTranslateLangLocaleForChat(chatId), Translator.providerLLMTranslator);
+                });
+                final ActionBarMenuSubItem llmTranslateCell = cell;
+                cell.setOnLongClickListener(v -> {
+                    Translator.showTargetLangSelect(llmTranslateCell, true, (locale) -> {
+                        if (menuPopupWindow != null && menuPopupWindow.isShowing()) {
+                            menuPopupWindow.dismiss();
+                        }
+                        translateComment(locale, Translator.providerLLMTranslator);
+                        Translator.setInputTranslateLangForChat(chatId, TranslatorKt.getLocale2code(locale));
+                        return Unit.INSTANCE;
+                    });
+                    return true;
+                });
+                cell.setMinimumWidth(AndroidUtilities.dp(196));
+                menuPopupLayout.addView(cell, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 48, LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT, 0, 48 * a++, 0, 0));
+                cell = new ActionBarMenuSubItem(getContext(), false, false);
+            }
+
+            // Normal Translate
+            cell.setTextAndIcon(getString(R.string.TranslateMessage) + " (" + languageText + ")", LlmConfig.llmIsDefaultProvider() ? R.drawable.magic_stick_solar : R.drawable.ic_translate);
+            cell.setOnClickListener(v -> {
+                if (menuPopupWindow != null && menuPopupWindow.isShowing()) {
+                    menuPopupWindow.dismiss();
+                }
+                translateComment(Translator.getInputTranslateLangLocaleForChat(chatId));
+            });
+            final ActionBarMenuSubItem translateCell = cell;
+            cell.setOnLongClickListener(v -> {
+                Translator.showTargetLangSelect(translateCell, true, (locale) -> {
+                    if (menuPopupWindow != null && menuPopupWindow.isShowing()) {
+                        menuPopupWindow.dismiss();
+                    }
+                    translateComment(locale);
+                    Translator.setInputTranslateLangForChat(chatId, TranslatorKt.getLocale2code(locale));
+                    return Unit.INSTANCE;
+                });
+                return true;
+            });
+            cell.setMinimumWidth(AndroidUtilities.dp(196));
+            menuPopupLayout.addView(cell, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 48, LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT, 0, 48 * a++, 0, 0));
+
+            // Replace Text
+            cell = new ActionBarMenuSubItem(getContext(), false, false);
+            cell.setTextAndIcon(getString(R.string.ReplaceText), R.drawable.msg_edit);
+            cell.setOnClickListener(v -> {
+                if (menuPopupWindow != null && menuPopupWindow.isShowing()) {
+                    menuPopupWindow.dismiss();
+                }
+                showReplace();
+            });
+            cell.setMinimumWidth(AndroidUtilities.dp(196));
+            menuPopupLayout.addView(cell, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 48, LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT, 0, 48 * a++, 0, 0));
+
+            // Attach
+            if (attachButton != null) {
+                cell = new ActionBarMenuSubItem(getContext(), false, true);
+                cell.setTextAndIcon(getString(R.string.AttachMenu), R.drawable.input_attach);
+                cell.setOnClickListener(v -> {
+                    if (menuPopupWindow != null && menuPopupWindow.isShowing()) {
+                        menuPopupWindow.dismiss();
+                    }
+                    if (adjustPanLayoutHelper != null && adjustPanLayoutHelper.animationInProgress()) {
+                        return;
+                    }
+                    if (delegate != null) {
+                        delegate.didPressAttachButton();
+                    }
+                });
+                cell.setMinimumWidth(AndroidUtilities.dp(196));
+                menuPopupLayout.addView(cell, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 48, LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT, 0, 48 * a++, 0, 0));
+            }
+        }
+
+        menuPopupLayout.updateRadialSelectors();
+
+        menuPopupWindow = new ActionBarPopupWindow(menuPopupLayout, LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT);
+        menuPopupWindow.setAnimationEnabled(false);
+        menuPopupWindow.setAnimationStyle(R.style.PopupContextAnimation2);
+        menuPopupWindow.setOutsideTouchable(true);
+        menuPopupWindow.setClippingEnabled(true);
+        menuPopupWindow.setInputMethodMode(ActionBarPopupWindow.INPUT_METHOD_NOT_NEEDED);
+        menuPopupWindow.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_UNSPECIFIED);
+        menuPopupWindow.getContentView().setFocusableInTouchMode(true);
+
+        if (delegate != null) {
+            delegate.onSendLongClick();
+        }
+
+        menuPopupLayout.measure(MeasureSpec.makeMeasureSpec(AndroidUtilities.dp(1000), MeasureSpec.AT_MOST), MeasureSpec.makeMeasureSpec(AndroidUtilities.dp(1000), MeasureSpec.AT_MOST));
+        menuPopupWindow.setFocusable(true);
+        int[] location = new int[2];
+        view.getLocationInWindow(location);
+        int y;
+        if (keyboardVisible && ChatActivityEnterView.this.getMeasuredHeight() > AndroidUtilities.dp(topView != null && topView.getVisibility() == VISIBLE ? 48 + 58 : 58)) {
+            y = location[1] + view.getMeasuredHeight();
+        } else {
+            y = location[1] - menuPopupLayout.getMeasuredHeight() - AndroidUtilities.dp(2);
+        }
+        y += AndroidUtilities.dp(48);
+        int x = location[0] + view.getMeasuredWidth() - menuPopupLayout.getMeasuredWidth() + AndroidUtilities.dp(8);
+        if (isInInput) {
+            x += view.getMeasuredWidth();
+        }
+        menuPopupWindow.showAtLocation(view, Gravity.LEFT | Gravity.TOP, x, y);
+        menuPopupWindow.dimBehind();
+
+    }
+
     private ActionBarMenuSubItem actionScheduleButton;
     private boolean onSendLongClick(View view) {
         if (isInScheduleMode() || parentFragment != null && parentFragment.getChatMode() == ChatActivity.MODE_QUICK_REPLIES || animatorEphemeralMessageVisibility.getValue()) {
             return false;
         }
-
+        boolean sendWithoutSoundNax = NaConfig.INSTANCE.getSilentMessageByDefault().Bool();
         if (isStories || (messageEditText == null || TextUtils.isEmpty(messageEditText.getText())) && parentFragment != null && parentFragment.messagePreviewParams != null && parentFragment.messagePreviewParams.forwardMessages != null && parentFragment.messagePreviewParams.forwardMessages.messages != null && !parentFragment.messagePreviewParams.forwardMessages.messages.isEmpty()) {
 
             boolean self = parentFragment != null && UserObject.isUserSelf(parentFragment.getCurrentUser());
@@ -7389,15 +8188,72 @@ public class ChatActivityEnterView extends FrameLayout implements
                 }
                 if (sendWithoutSoundButtonValue) {
                     ActionBarMenuSubItem sendWithoutSoundButton = new ActionBarMenuSubItem(getContext(), !scheduleButtonValue, true, resourcesProvider);
-                    sendWithoutSoundButton.setTextAndIcon(LocaleController.getString(R.string.SendWithoutSound), R.drawable.input_notify_off);
+                    sendWithoutSoundButton.setTextAndIcon(sendWithoutSoundNax ? getString(R.string.SendWithSound) : getString(R.string.SendWithoutSound), sendWithoutSoundNax ? R.drawable.input_notify_on : R.drawable.input_notify_off);
                     sendWithoutSoundButton.setMinimumWidth(dp(196));
                     sendWithoutSoundButton.setOnClickListener(v -> {
                         if (sendPopupWindow != null && sendPopupWindow.isShowing()) {
                             sendPopupWindow.dismiss();
                         }
-                        sendMessageInternal(false, 0, 0, 0, true);
+                        sendMessageInternal(sendWithoutSoundNax, 0, 0, 0, true);
                     });
                     sendPopupLayout.addView(sendWithoutSoundButton, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, DEFAULT_HEIGHT));
+                }
+                if (messageEditText != null && messageEditText.getText().length() > 0) {
+                    ActionBarMenuSubItem preSendTranslateLlmButton = new ActionBarMenuSubItem(getContext(), false, false, resourcesProvider);
+                    long chatId = ChatsHelper.getChatId();
+                    String languageText = Translator.getInputTranslateLangForChat(chatId).toUpperCase();
+                    preSendTranslateLlmButton.setTextAndIcon(LocaleController.getString(R.string.TranslateMessageLLM) + " (" + languageText + ")", R.drawable.magic_stick_solar);
+                    preSendTranslateLlmButton.setMinimumWidth(AndroidUtilities.dp(196));
+                    preSendTranslateLlmButton.setOnClickListener(v -> {
+                        if (sendPopupWindow != null && sendPopupWindow.isShowing()) {
+                            sendPopupWindow.dismiss();
+                        }
+                        translateComment(Translator.getInputTranslateLangLocaleForChat(chatId), Translator.providerLLMTranslator);
+                    });
+                    preSendTranslateLlmButton.setOnLongClickListener(view1 -> {
+                        if (sendPopupWindow != null && sendPopupWindow.isShowing()) {
+                            sendPopupWindow.dismiss();
+                        }
+                        Translator.showTargetLangSelect(view, true, (locale) -> {
+                            if (menuPopupWindow != null && menuPopupWindow.isShowing()) {
+                                menuPopupWindow.dismiss();
+                            }
+                            translateComment(locale, Translator.providerLLMTranslator);
+                            Translator.setInputTranslateLangForChat(chatId, TranslatorKt.getLocale2code(locale));
+                            return Unit.INSTANCE;
+                        });
+                        return true;
+                    });
+                    preSendTranslateLlmButton.setVisibility(LlmConfig.isLLMTranslatorAvailable() && !LlmConfig.llmIsDefaultProvider());
+                    sendPopupLayout.addView(preSendTranslateLlmButton, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 48));
+                }
+                if (messageEditText != null && messageEditText.getText().length() > 0) {
+                    ActionBarMenuSubItem preSendTranslateButton = new ActionBarMenuSubItem(getContext(), false, false, resourcesProvider);
+                    long chatId = ChatsHelper.getChatId();
+                    String languageText = Translator.getInputTranslateLangForChat(chatId).toUpperCase();
+                    preSendTranslateButton.setTextAndIcon(LocaleController.getString(R.string.TranslateMessage) + " (" + languageText + ")", LlmConfig.llmIsDefaultProvider() ? R.drawable.magic_stick_solar : R.drawable.ic_translate);
+                    preSendTranslateButton.setMinimumWidth(AndroidUtilities.dp(196));
+                    preSendTranslateButton.setOnClickListener(v -> {
+                        if (sendPopupWindow != null && sendPopupWindow.isShowing()) {
+                            sendPopupWindow.dismiss();
+                        }
+                        translateComment(Translator.getInputTranslateLangLocaleForChat(chatId));
+                    });
+                    preSendTranslateButton.setOnLongClickListener(view1 -> {
+                        if (sendPopupWindow != null && sendPopupWindow.isShowing()) {
+                            sendPopupWindow.dismiss();
+                        }
+                        Translator.showTargetLangSelect(view, true, (locale) -> {
+                            if (menuPopupWindow != null && menuPopupWindow.isShowing()) {
+                                menuPopupWindow.dismiss();
+                            }
+                            translateComment(locale);
+                            Translator.setInputTranslateLangForChat(chatId, TranslatorKt.getLocale2code(locale));
+                            return Unit.INSTANCE;
+                        });
+                        return true;
+                    });
+                    sendPopupLayout.addView(preSendTranslateButton, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 48));
                 }
                 sendPopupWindow = new ActionBarPopupWindow(sendPopupLayout, LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT) {
                     @Override
@@ -7445,7 +8301,7 @@ public class ChatActivityEnterView extends FrameLayout implements
             sendPopupWindow.dimBehind();
             sendButton.invalidate();
             try {
-                view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP, HapticFeedbackConstants.FLAG_IGNORE_GLOBAL_SETTING);
+                if (!NekoConfig.disableVibration.Bool()) view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP, HapticFeedbackConstants.FLAG_IGNORE_GLOBAL_SETTING);
             } catch (Exception ignore) {}
 
             return true;
@@ -7463,6 +8319,11 @@ public class ChatActivityEnterView extends FrameLayout implements
         };
         messageSendPreview.setOnDismissListener(di -> {
             messageSendPreview = null;
+            if (sendButton != null) {
+                sendButton.setAlpha(1f);
+                checkSendButton(true);
+                sendButtonContainer.invalidate();
+            }
         });
 
         final boolean containsSendMessage = audioToSendMessageObject != null || messageEditText != null && !TextUtils.isEmpty(messageEditText.getText());
@@ -7705,9 +8566,9 @@ public class ChatActivityEnterView extends FrameLayout implements
         }
 
         if (sendWithoutSoundButtonValue) {
-            options.add(R.drawable.input_notify_off, getString(R.string.SendWithoutSound), () -> {
+            options.add(sendWithoutSoundNax ? R.drawable.input_notify_on : R.drawable.input_notify_off, sendWithoutSoundNax ? getString(R.string.SendWithSound) : getString(R.string.SendWithoutSound), () -> {
                 sentFromPreview = System.currentTimeMillis();
-                final boolean shownDialog = sendMessageInternal(false, 0, 0, 0, true);
+                final boolean shownDialog = sendMessageInternal(sendWithoutSoundNax, 0, 0, 0, true);
                 if (!containsSendMessage && messageSendPreview != null) {
                     messageSendPreview.dismiss(!shownDialog);
                     messageSendPreview = null;
@@ -7717,6 +8578,109 @@ public class ChatActivityEnterView extends FrameLayout implements
                     AndroidUtilities.runOnUIThread(dismissSendPreview, 500);
                 }
             });
+        }
+        if (messageEditText != null && messageEditText.getText().length() > 0) {
+            if (containsMarkdown(messageEditText.getText())) {
+                boolean withoutMarkdown = NaConfig.INSTANCE.getDisableMarkdown().Bool();
+                int markdownButtonDrawable = withoutMarkdown ? R.drawable.round_code_white : R.drawable.round_code_off_white;
+                String markdownButtonStr = withoutMarkdown ? getString(R.string.SendWithMarkdown) : getString(R.string.SendWithoutMarkdown);
+                options.add(markdownButtonDrawable, markdownButtonStr, () -> {
+                    sentFromPreview = System.currentTimeMillis();
+                    sendMessageInternal(!NaConfig.INSTANCE.getSilentMessageByDefault().Bool(), 0, 0, 0, true, SendMessageInternalParams.markdown(withoutMarkdown));
+                    if (!containsSendMessage && messageSendPreview != null) {
+                        messageSendPreview.dismiss(true);
+                        messageSendPreview = null;
+                    } else {
+                        AndroidUtilities.cancelRunOnUIThread(dismissSendPreview);
+                        AndroidUtilities.runOnUIThread(dismissSendPreview, 500);
+                    }
+                });
+            } else if (canSendAsDice(messageEditText.getText().toString(), parentFragment, dialog_id)) {
+                options.add(R.drawable.casino_icon, getString(R.string.SendAsEmoji), () -> {
+                    sentFromPreview = System.currentTimeMillis();
+                    sendMessageInternal(!NaConfig.INSTANCE.getSilentMessageByDefault().Bool(), 0, 0, 0, true, SendMessageInternalParams.game(false));
+                    if (!containsSendMessage && messageSendPreview != null) {
+                        messageSendPreview.dismiss(true);
+                        messageSendPreview = null;
+                    } else {
+                        AndroidUtilities.cancelRunOnUIThread(dismissSendPreview);
+                        AndroidUtilities.runOnUIThread(dismissSendPreview, 500);
+                    }
+                });
+            } else if (StringUtils.canUsePangu(messageEditText.getText().toString())) {
+                boolean shouldUsePangu = !NaConfig.INSTANCE.getEnablePanguOnSending().Bool();
+                int markdownButtonDrawable = shouldUsePangu ? R.drawable.round_code_white : R.drawable.round_code_off_white;
+                String markdownButtonStr = shouldUsePangu ? getString(R.string.SendWithPangu) : getString(R.string.SendWithoutPangu);
+                options.add(markdownButtonDrawable, markdownButtonStr, () -> {
+                    sentFromPreview = System.currentTimeMillis();
+                    sendMessageInternal(!NaConfig.INSTANCE.getSilentMessageByDefault().Bool(), 0, 0, 0, true, SendMessageInternalParams.pangu(shouldUsePangu));
+                    if (!containsSendMessage && messageSendPreview != null) {
+                        messageSendPreview.dismiss(true);
+                        messageSendPreview = null;
+                    } else {
+                        AndroidUtilities.cancelRunOnUIThread(dismissSendPreview);
+                        AndroidUtilities.runOnUIThread(dismissSendPreview, 500);
+                    }
+                });
+            }
+
+            long chatId = ChatsHelper.getChatId();
+            String languageText = Translator.getInputTranslateLangForChat(chatId).toUpperCase();
+            StringBuilder sb;
+            if (LlmConfig.isLLMTranslatorAvailable() && !LlmConfig.llmIsDefaultProvider()) {
+                sb = new StringBuilder();
+                sb.append(getString(R.string.TranslateMessageLLM));
+                sb.append(' ').append("(").append(languageText).append(")");
+                options.add(R.drawable.magic_stick_solar, sb,
+                    () -> {
+                        if (messageSendPreview != null) {
+                            messageSendPreview.dismiss(false);
+                            messageSendPreview = null;
+                        }
+                        Translator.showTargetLangSelect(view, true, (locale) -> {
+                            if (menuPopupWindow != null && menuPopupWindow.isShowing()) {
+                                menuPopupWindow.dismiss();
+                            }
+                            translateComment(locale, Translator.providerLLMTranslator);
+                            Translator.setInputTranslateLangForChat(chatId, TranslatorKt.getLocale2code(locale));
+                            return Unit.INSTANCE;
+                        });
+                    },
+                    () -> {
+                        translateComment(Translator.getInputTranslateLangLocaleForChat(chatId), Translator.providerLLMTranslator);
+                        if (messageSendPreview != null) {
+                            messageSendPreview.dismiss(false);
+                            messageSendPreview = null;
+                        }
+                    }
+                );
+            }
+            sb = new StringBuilder();
+            sb.append(getString(R.string.TranslateMessage));
+            sb.append(' ').append("(").append(languageText).append(")");
+            options.add(LlmConfig.llmIsDefaultProvider() ? R.drawable.magic_stick_solar : R.drawable.ic_translate, sb,
+                    () -> {
+                        if (messageSendPreview != null) {
+                            messageSendPreview.dismiss(false);
+                            messageSendPreview = null;
+                        }
+                       Translator.showTargetLangSelect(view, true, (locale) -> {
+                            if (menuPopupWindow != null && menuPopupWindow.isShowing()) {
+                                menuPopupWindow.dismiss();
+                            }
+                            translateComment(locale);
+                            Translator.setInputTranslateLangForChat(chatId, TranslatorKt.getLocale2code(locale));
+                            return Unit.INSTANCE;
+                        });
+                    },
+                    () -> {
+                        translateComment(Translator.getInputTranslateLangLocaleForChat(chatId));
+                        if (messageSendPreview != null) {
+                            messageSendPreview.dismiss(false);
+                            messageSendPreview = null;
+                        }
+                    }
+            );
         }
         options.setupSelectors();
         if (sendWhenOnlineButton != null) {
@@ -7730,9 +8694,8 @@ public class ChatActivityEnterView extends FrameLayout implements
         messageSendPreview.setItemOptions(options);
 
         messageSendPreview.show();
-
         try {
-            view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP, HapticFeedbackConstants.FLAG_IGNORE_GLOBAL_SETTING);
+            if (!NekoConfig.disableVibration.Bool()) view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP, HapticFeedbackConstants.FLAG_IGNORE_GLOBAL_SETTING);
         } catch (Exception ignore) {}
 
         return false;
@@ -7921,6 +8884,9 @@ public class ChatActivityEnterView extends FrameLayout implements
         }
 
         private void send(InputContentInfoCompat inputContentInfo, boolean notify, int scheduleDate, int scheduleRepeatPeriod) {
+            if (delegate != null) {
+                delegate.beforeMessageSend(null, true, scheduleDate, 0);
+            }
             if (messageSendPreview != null) {
                 messageSendPreview.dismiss(true);
                 messageSendPreview = null;
@@ -8098,8 +9064,8 @@ public class ChatActivityEnterView extends FrameLayout implements
             super.onMeasure(widthMeasureSpec, heightMeasureSpec);
             if (isInitLineCount) {
                 lineCount = getLineCount();
-                showAiButton(lineCount > 2 && !TextUtils.isEmpty(getText().toString().trim()));
-                showRichButton(lineCount > 2 && !TextUtils.isEmpty(getText().toString().trim()));
+                showAiButton(lineCount > AI_RICH_LINE_THRESHOLD && !TextUtils.isEmpty(getText().toString().trim()));
+                showRichButton(lineCount > AI_RICH_LINE_THRESHOLD && !TextUtils.isEmpty(getText().toString().trim()));
             }
             isInitLineCount = false;
         }
@@ -8120,7 +9086,26 @@ public class ChatActivityEnterView extends FrameLayout implements
             return super.onTextContextMenuItem(id);
         }
 
+        @Override
+        public boolean onDragEvent(DragEvent event) {
+            if (event.getAction() == DragEvent.ACTION_DROP) {
+                ClipData clipData = event.getClipData();
+                if (clipData != null && LaunchActivity.instance != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+                    LaunchActivity.instance.requestDragAndDropPermissions(event);
+                    if (clipData.getItemCount() == 1 && (clipData.getDescription().hasMimeType("image/*") || clipData.getDescription().hasMimeType("video/mp4")) && !isEditingBusinessLink()) {
+                        editPhoto(clipData.getItemAt(0).getUri(), clipData.getDescription().getMimeType(0));
+                        return true;
+                    } else if (clipData.getItemCount() > 1) {
+                        Toast.makeText(getContext(), "Don't drag more than 1 file at a time", Toast.LENGTH_SHORT).show();
+                        return true;
+                    }
+                }
+            }
+            return super.onDragEvent(event);
+        }
+
         private void editPhoto(Uri uri, String mime) {
+            boolean isVideo = mime.contains("video");
             final File file = AndroidUtilities.generatePicturePath(parentFragment != null && parentFragment.isSecretChat(), MimeTypeMap.getSingleton().getExtensionFromMimeType(mime));
             Utilities.globalQueue.postRunnable(() -> {
                 try {
@@ -8134,7 +9119,7 @@ public class ChatActivityEnterView extends FrameLayout implements
                     }
                     in.close();
                     fos.close();
-                    MediaController.PhotoEntry photoEntry = new MediaController.PhotoEntry(0, -1, 0, file.getAbsolutePath(), 0, false, 0, 0, 0);
+                    MediaController.PhotoEntry photoEntry = new MediaController.PhotoEntry(0, -1, 0, file.getAbsolutePath(), 0, isVideo, 0, 0, 0);
                     ArrayList<Object> entries = new ArrayList<>();
                     entries.add(photoEntry);
                     AndroidUtilities.runOnUIThread(() -> {
@@ -8190,9 +9175,13 @@ public class ChatActivityEnterView extends FrameLayout implements
                     info.ttl = photoEntry.ttl;
                     info.videoEditedInfo = videoEditedInfo;
                     info.canDeleteAfter = true;
+                    info.hasMediaSpoilers = photoEntry.hasSpoiler;
                     photos.add(info);
                     photoEntry.reset();
                     sending = true;
+                    if (delegate != null) {
+                        delegate.beforeMessageSend(null, notify, scheduleDate, 0);
+                    }
                     boolean updateStickersOrder = SendMessagesHelper.checkUpdateStickersOrder(info.caption);
                     SendMessagesHelper.prepareSendingMedia(accountInstance, photos, dialog_id, replyingMessageObject, getThreadMessage(), null, replyingQuote, false, false, editingMessageObject, notify, scheduleDate, scheduleRepeatPeriod, parentFragment == null ? 0 : parentFragment.getChatMode(), updateStickersOrder, null, parentFragment != null ? parentFragment.getMessageChatSendParams() : null, 0, false, 0, getSendMonoForumPeerId(), parentFragment != null ? parentFragment.messageSuggestionParams : null);
                     if (delegate != null) {
@@ -8386,21 +9375,28 @@ public class ChatActivityEnterView extends FrameLayout implements
             protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
                 super.onMeasure(widthMeasureSpec, heightMeasureSpec);
                 if (lineCount != messageEditText.getLineCount()) {
-                    showAiButton(messageEditText.getLineCount() > 2 && messageEditText.getText() != null && !TextUtils.isEmpty(messageEditText.getText().toString().trim()));
-                    showRichButton(messageEditText.getLineCount() > 2 && messageEditText.getText() != null && !TextUtils.isEmpty(messageEditText.getText().toString().trim()));
+                    showAiButton(messageEditText.getLineCount() > AI_RICH_LINE_THRESHOLD && messageEditText.getText() != null && !TextUtils.isEmpty(messageEditText.getText().toString().trim()));
+                    showRichButton(messageEditText.getLineCount() > AI_RICH_LINE_THRESHOLD && messageEditText.getText() != null && !TextUtils.isEmpty(messageEditText.getText().toString().trim()));
                 }
             }
         };
+        Typeface customRegular = tw.nekomimi.nekogram.helpers.TypefaceHelper.getCustomFontForCategory(tw.nekomimi.nekogram.helpers.TypefaceHelper.FONT_CATEGORY_REGULAR);
+        if (customRegular != null) {
+            messageEditText.setTypeface(customRegular);
+        }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
             messageEditText.setFallbackLineSpacing(false);
         }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM) {
             messageEditText.setLocalePreferredLineHeightForMinimumUsed(false);
         }
-        messageEditText.setDelegate(() -> {
-            messageEditText.invalidateEffects();
-            if (delegate != null) {
-                delegate.onTextSpansChanged(messageEditText.getTextToUse());
+        messageEditText.setDelegate(new EditTextCaption.EditTextCaptionDelegate() {
+            @Override
+            public void onSpansChanged() {
+                messageEditText.invalidateEffects();
+                if (delegate != null) {
+                    delegate.onTextSpansChanged(messageEditText.getTextToUse());
+                }
             }
         });
         if (parentFragment != null && parentFragment.getParentLayout() != null && parentFragment.getParentLayout().isSheet()) {
@@ -8420,7 +9416,7 @@ public class ChatActivityEnterView extends FrameLayout implements
         updateFieldHint(false);
         messageEditText.setSingleLine(false);
         messageEditText.setMaxLines(6);
-        messageEditText.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 18);
+        messageEditText.setTextSize(TypedValue.COMPLEX_UNIT_DIP, resolveInputBarTextSize());
         messageEditText.setGravity(Gravity.BOTTOM);
         messageEditText.setPadding(0, dp(9), 0, dp(10));
         messageEditText.setBackgroundDrawable(null);
@@ -8430,8 +9426,9 @@ public class ChatActivityEnterView extends FrameLayout implements
         ThemeBind.editHintColor(messageEditText, Theme.key_chat_messagePanelHint, resourcesProvider);
         ThemeBind.hintTextColor(messageEditText, Theme.key_chat_messagePanelHint, resourcesProvider);
         ThemeBind.cursorColor(messageEditText, Theme.key_chat_messagePanelCursor, resourcesProvider);
+        messageEditText.setCursorSize(dp(resolveInputBarTextSize() + 2));
         ThemeBind.editHandlesColor(messageEditText, Theme.key_chat_TextSelectionCursor, resourcesProvider);
-        messageEditTextContainer.addView(messageEditText, 1, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.BOTTOM, 52, 0, isChat ? 50 : 2, 1.5f));
+        messageEditTextContainer.addView(messageEditText, 1, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.BOTTOM, fieldLeftDp, 0, fieldRightDp, 1.5f));
 
         richDraftPreview = new RichMessageLayout.PreviewView(getContext(), currentAccount, resourcesProvider);
         richDraftPreview.setAllowActions(false);
@@ -8440,7 +9437,7 @@ public class ChatActivityEnterView extends FrameLayout implements
         richDraftPreview.setVisibility(View.GONE);
         richDraftPreview.setPadding(dp(8), dp(9), dp(8), dp(10));
         richDraftPreview.setOnClickListener(v -> openRichEditor());
-        messageEditTextContainer.addView(richDraftPreview, 2, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.BOTTOM, 52 - 8, 0, (isChat ? 50 : 2) - 8, 1.5f));
+        messageEditTextContainer.addView(richDraftPreview, 2, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.BOTTOM, fieldLeftDp - 8, 0, fieldRightDp - 8, 1.5f));
         messageEditText.setOnKeyListener(new OnKeyListener() {
 
             @Override
@@ -8490,7 +9487,7 @@ public class ChatActivityEnterView extends FrameLayout implements
                 return false;
             }
         });
-        messageEditText.setOnEditorActionListener(new TextView.OnEditorActionListener() {
+        messageEditText.setOnEditorActionListener(new EditTextCaption.OnEditorActionListener() {
 
             @Override
             public boolean onEditorAction(TextView textView, int i, KeyEvent keyEvent) {
@@ -8564,8 +9561,8 @@ public class ChatActivityEnterView extends FrameLayout implements
                         onLineCountChanged(lineCount, messageEditText.getLineCount());
                     }
                     lineCount = messageEditText.getLineCount();
-                    showAiButton(lineCount > 2 && charSequence != null && !TextUtils.isEmpty(charSequence.toString().trim()));
-                    showRichButton(lineCount > 2 && charSequence != null && !TextUtils.isEmpty(charSequence.toString().trim()));
+                    showAiButton(lineCount > AI_RICH_LINE_THRESHOLD && charSequence != null && !TextUtils.isEmpty(charSequence.toString().trim()));
+                    showRichButton(lineCount > AI_RICH_LINE_THRESHOLD && charSequence != null && !TextUtils.isEmpty(charSequence.toString().trim()));
                 } else {
                     heightShouldBeChanged = false;
                 }
@@ -8581,7 +9578,7 @@ public class ChatActivityEnterView extends FrameLayout implements
                 CharSequence message = AndroidUtilities.getTrimmedString(charSequence.toString());
                 if (delegate != null) {
                     if (!ignoreTextChange) {
-                        if (before > count + 1 || (count - before) > 2 || TextUtils.isEmpty(charSequence)) {
+                        if ((before > count + 1 || (count - before) > 2 || TextUtils.isEmpty(charSequence)) && delegate.getDisableLinkPreviewStatus() == 1) {
                             messageWebPageSearch = true;
                         }
                         delegate.onTextChanged(charSequence, before > count + 1 || (count - before) > 2, false);
@@ -8601,7 +9598,6 @@ public class ChatActivityEnterView extends FrameLayout implements
 
             @Override
             public void afterTextChanged(Editable editable) {
-                checkIosIconVibrant(); // [INPUT-ICON-VIBRANT] the placeholder's layer only while empty
                 if (ignorePrevTextChange) {
                     return;
                 }
@@ -8679,9 +9675,9 @@ public class ChatActivityEnterView extends FrameLayout implements
                     }
                 }
 
-                showAiButton(lineCount > 2 && editable != null && !TextUtils.isEmpty(editable.toString().trim()));
+                showAiButton(lineCount > AI_RICH_LINE_THRESHOLD && editable != null && !TextUtils.isEmpty(editable.toString().trim()));
                 checkIsEphemeralMessage(true);
-                showRichButton(lineCount > 2 && editable != null && !TextUtils.isEmpty(editable.toString().trim()));
+                showRichButton(lineCount > AI_RICH_LINE_THRESHOLD && editable != null && !TextUtils.isEmpty(editable.toString().trim()));
             }
         });
         messageEditText.addTextChangedListener(new EditTextSuggestionsFix());
@@ -8791,26 +9787,17 @@ public class ChatActivityEnterView extends FrameLayout implements
 
     private boolean shownAiButton;
     private void showAiButton(boolean show_) {
-        final boolean show = (show_ || richDraftActive) && parentFragment != null && !parentFragment.isSecretChat() && (dictation == null || !dictation.isActive()); // [DICTATION] the styles island replaces it
+        final boolean show = (show_ && !NaConfig.INSTANCE.getHideAiButtonInInputField().Bool() || richDraftActive) && parentFragment != null && !parentFragment.isSecretChat() && (dictation == null || !dictation.isActive()); // [DICTATION] the styles island replaces it
 
         if (shownAiButton == show) return;
         if (show) {
             MessagesController.getInstance(currentAccount).getTonesController().load();
         }
         shownAiButton = show;
-        aiButton.setVisibility(View.VISIBLE);
-        aiButton.animate()
-            .alpha(show ? 1.0f : 0.0f)
-            .scaleX(show ? 1.0f : 0.6f)
-            .scaleY(show ? 1.0f : 0.6f)
-            .setInterpolator(CubicBezierInterpolator.EASE_OUT_QUINT)
-            .setDuration(420)
-            .withEndAction(() -> {
-                if (!show) {
-                    aiButton.setVisibility(View.GONE);
-                }
-            })
-            .start();
+        aiButton.setVisibility(show ? View.VISIBLE : View.GONE);
+        aiButton.setAlpha(show ? 1.0f : 0.0f);
+        aiButton.setScaleX(show ? 1.0f : 0.6f);
+        aiButton.setScaleY(show ? 1.0f : 0.6f);
         if (show) {
             aiButton.postDelayed(aiButtonIcon::animate, 220);
 
@@ -8891,6 +9878,185 @@ public class ChatActivityEnterView extends FrameLayout implements
         }
     }
 
+    // --- Input Menu Start---
+    private void translateComment(Locale target) {
+        translateComment(target, 0);
+    }
+
+    private void translateComment(Locale target, int provider) {
+        if (messageEditText == null) return;
+
+        int start = messageEditText.getSelectionStart();
+        int end = messageEditText.getSelectionEnd();
+        CharSequence text = messageEditText.getText();
+        if (start != end) {
+            text = text.subSequence(start, end);
+        }
+
+        String origin = text.toString();
+        String llmContext = buildInputTranslationContext(provider);
+
+        if (llmContext != null) {
+            Translator.translateWithContext(target, origin, new ArrayList<>(), llmContext, provider, new Translator.Companion.TranslateCallBack2() {
+                final AtomicBoolean cancel = new AtomicBoolean();
+                AlertDialog status = AlertUtil.showProgress(parentActivity);
+
+                {
+                    status.setOnCancelListener((__) -> {
+                        cancel.set(true);
+                    });
+                    status.show();
+                }
+
+                @Override
+                public void onSuccess(@NotNull TLRPC.TL_textWithEntities finalText) {
+                    status.dismiss();
+                    String translation = finalText.text;
+                    if (start == end) messageEditText.replaceTextInternal(0, messageEditText.getText().length(), translation);
+                    else messageEditText.replaceTextInternal(start, end, translation);
+                }
+
+                @Override
+                public void onFailed(boolean unsupported, @NotNull String message) {
+                    status.dismiss();
+                    AlertUtil.showTransFailedDialog(parentActivity, unsupported, message, () -> {
+                        status = AlertUtil.showProgress(parentActivity);
+                        status.show();
+                        Translator.translateWithContext(target, origin, new ArrayList<>(), null, provider, this);
+                    });
+                }
+            });
+        } else {
+            Translator.translate(target, origin, provider, new Translator.Companion.TranslateCallBack() {
+
+                final AtomicBoolean cancel = new AtomicBoolean();
+                AlertDialog status = AlertUtil.showProgress(parentActivity);
+
+                {
+
+                    status.setOnCancelListener((__) -> {
+                        cancel.set(true);
+                    });
+
+                    status.show();
+
+                }
+
+                @Override
+                public void onSuccess(@NotNull String translation) {
+                    status.dismiss();
+                    if (start == end) messageEditText.replaceTextInternal(0, messageEditText.getText().length(), translation);
+                    else messageEditText.replaceTextInternal(start, end, translation);
+                }
+
+                @Override
+                public void onFailed(boolean unsupported, @NotNull String message) {
+                    status.dismiss();
+                    AlertUtil.showTransFailedDialog(parentActivity, unsupported, message, () -> {
+                        status = AlertUtil.showProgress(parentActivity);
+                        status.show();
+                        Translator.translate(target, origin, 0, this);
+                    });
+                }
+
+            });
+        }
+    }
+
+    @Nullable
+    private String buildInputTranslationContext(int provider) {
+        if (!NaConfig.INSTANCE.getLlmUseContext().Bool()) {
+            return null;
+        }
+        int effectiveProvider = provider != 0 ? provider : NekoConfig.translationProvider.Int();
+        if (effectiveProvider != Translator.providerLLMTranslator) {
+            return null;
+        }
+        if (replyingMessageObject == null || replyingMessageObject.messageOwner == null) {
+            return null;
+        }
+
+        String replyText = replyingMessageObject.messageOwner.message;
+        if (TextUtils.isEmpty(replyText)) {
+            return null;
+        }
+        replyText = replyText.trim();
+        if (replyText.isEmpty()) {
+            return null;
+        }
+
+        StringBuilder sb = new StringBuilder();
+        if (parentFragment != null && dialog_id != 0) {
+            String dialogTitle = DialogObject.getName(currentAccount, dialog_id).trim();
+            if (!TextUtils.isEmpty(dialogTitle)) {
+                sb.append("Chat: ").append(dialogTitle).append("\n\n");
+            }
+        }
+        sb.append("Replying to message:\n").append(replyText);
+        return sb.toString();
+    }
+
+    private void showReplace() {
+        if (messageEditText == null) return;
+        int start = messageEditText.getSelectionStart();
+        int end = messageEditText.getSelectionEnd();
+        CharSequence text = messageEditText.getText();
+        if (start != end) {
+            text = text.subSequence(start, end);
+        }
+
+        BottomBuilder builder = new BottomBuilder(getContext());
+
+        builder.addTitle(getString(R.string.ReplaceText), true);
+
+        TextCheckCell regexCheckCell = builder.addCheckItem(getString(R.string.ReplaceRegex), false, false, null);
+        EditText fromField = builder.addEditText(getString(R.string.TextOrigin));
+        EditText toField = builder.addEditText(getString(R.string.TextReplace));
+
+        String finalText = text.toString();
+        builder.addButton(getString(R.string.TextReplace), true, it -> {
+            String originText = fromField.getText().toString();
+            String replaceText = toField.getText().toString();
+            if (originText.isEmpty()) {
+                AndroidUtil.showInputError(fromField);
+                return Unit.INSTANCE;
+            }
+            boolean useRegex = regexCheckCell.isChecked();
+            AlertDialog progress = AlertUtil.showProgress(getContext());
+            progress.show();
+            Utilities.globalQueue.postRunnable(() -> {
+                String replaced;
+                if (useRegex) {
+                    try {
+                        replaced = finalText.replaceAll(originText, replaceText);
+                    } catch (Exception e) {
+                        AndroidUtilities.runOnUIThread(progress::dismiss);
+                        AlertUtil.showToast(e);
+                        return;
+                    }
+                } else {
+                    replaced = finalText.replace(originText, replaceText);
+                }
+                AndroidUtilities.runOnUIThread(() -> {
+                    if (start == end) messageEditText.setText(replaced);
+                    else messageEditText.getText().replace(start, end, replaced);
+                    progress.dismiss();
+                    builder.dismiss();
+                });
+            });
+            return Unit.INSTANCE;
+        });
+        builder.addCancelButton();
+        builder.setOnShowListener(dialog -> {
+            fromField.setFocusable(true);
+            fromField.setFocusableInTouchMode(true);
+            fromField.requestFocus();
+            AndroidUtilities.runOnUIThread(() -> AndroidUtilities.showKeyboard(fromField), 200);
+        });
+        builder.show();
+    }
+    // --- Input Menu End---
+
     public boolean isSendButtonVisible() {
         return sendButton.getVisibility() == VISIBLE;
     }
@@ -8899,6 +10065,7 @@ public class ChatActivityEnterView extends FrameLayout implements
         if (audioVideoSendButton == null) {
             return;
         }
+
         isInVideoMode = visible;
 
         if (animated) {
@@ -8910,7 +10077,11 @@ public class ChatActivityEnterView extends FrameLayout implements
             }
             preferences.edit().putBoolean(isChannel ? "currentModeVideoChannel" : "currentModeVideo", visible).apply();
         }
-        audioVideoSendButton.setState(isInVideoMode() ? ChatActivityEnterViewAnimatedIconView.State.VIDEO : ChatActivityEnterViewAnimatedIconView.State.VOICE, animated);
+        if (!NekoConfig.useChatAttachMediaMenu.Bool() || isStories)
+            audioVideoSendButton.setState(isInVideoMode() ? ChatActivityEnterViewAnimatedIconView.State.VIDEO : ChatActivityEnterViewAnimatedIconView.State.VOICE, animated);
+        else
+            audioVideoSendButton.setState(ChatActivityEnterViewAnimatedIconView.State.MENU, animated);
+        updateAudioVideoSendButtonColor();
         audioVideoSendButton.setContentDescription(getString(isInVideoMode() ? R.string.AccDescrVideoMessage : R.string.AccDescrVoiceMessage));
         audioVideoButtonContainer.setContentDescription(dictHold() ? getString(R.string.AccDescrHoldToDictate) : getString(isInVideoMode() ? R.string.AccDescrVideoMessage : R.string.AccDescrVoiceMessage)); // [DICT-HOLD]
         dictPinRecordPanel(); // [DICT-HOLD] dictation ⇄ round video
@@ -10565,6 +11736,8 @@ public class ChatActivityEnterView extends FrameLayout implements
 
     public void cancelRecordingAudioVideo() {
         if (hasRecordVideo && isInVideoMode()) {
+            CameraController.getInstance().cancelOnInitRunnable(onFinishInitCameraRunnable);
+            pendingCameraFront = null;
             delegate.needStartRecordVideo(5, true, 0, 0, voiceOnce ? 0x7FFFFFFF : 0, effectId, 0);
             sendButton.setEffect(effectId = 0);
         } else {
@@ -10629,6 +11802,7 @@ public class ChatActivityEnterView extends FrameLayout implements
         }
         if (slowModeTimer != 0 && currentTime > 0) {
             slowModeButton.setText(AndroidUtilities.formatDurationNoHours(Math.max(1, currentTime), false));
+            slowModeButton.setSlowModeTimes(currentTime, info != null ? info.slowmode_seconds : 0, ActionButtonStyle.resolveBackgroundColor(resourcesProvider), ActionButtonStyle.resolveIconColor(resourcesProvider), slowModeButton.getText());
             if (delegate != null) {
                 delegate.onUpdateSlowModeButton(slowModeButton, false, slowModeButton.getText());
             }
@@ -10847,7 +12021,7 @@ public class ChatActivityEnterView extends FrameLayout implements
 
         LayoutParams layoutParams = (LayoutParams) textFieldContainer.getLayoutParams();
         layoutParams.topMargin = (show ? topView.getLayoutParams().height : 0);
-        layoutParams.topMargin += dp(9); // for prevent clipping
+        layoutParams.topMargin += dp(9 + (isIosInputAppearance() ? iosGapDp : 0)); // for prevent clipping
         textFieldContainer.setLayoutParams(layoutParams);
 
         resizeForTopViewLastShow = show;
@@ -10882,6 +12056,7 @@ public class ChatActivityEnterView extends FrameLayout implements
             MediaDataController.getInstance(currentAccount).setDraftVoiceRegion(dialog_id, parentFragment != null && parentFragment.isTopic ? parentFragment.getTopicId() : 0, audioTimelineView == null ? 0.0f : audioTimelineView.getAudioLeft(), audioTimelineView == null ? 1.0f : audioTimelineView.getAudioRight());
         }
         destroyed = true;
+        NotificationCenter.getGlobalInstance().removeObserver(this, NotificationCenter.inputBarTextSizeChanged);
         NotificationCenter.getInstance(currentAccount).removeObserver(this, NotificationCenter.recordStarted);
         NotificationCenter.getInstance(currentAccount).removeObserver(this, NotificationCenter.recordPaused);
         NotificationCenter.getInstance(currentAccount).removeObserver(this, NotificationCenter.recordResumed);
@@ -10891,6 +12066,7 @@ public class ChatActivityEnterView extends FrameLayout implements
         NotificationCenter.getInstance(currentAccount).removeObserver(this, NotificationCenter.recordProgressChanged);
         NotificationCenter.getInstance(currentAccount).removeObserver(this, NotificationCenter.closeChats);
         NotificationCenter.getInstance(currentAccount).removeObserver(this, NotificationCenter.audioDidSent);
+        NotificationCenter.getInstance(currentAccount).removeObserver(this, NotificationCenter.beforeAudioDidSent);
         NotificationCenter.getInstance(currentAccount).removeObserver(this, NotificationCenter.audioRouteChanged);
         NotificationCenter.getInstance(currentAccount).removeObserver(this, NotificationCenter.messagePlayingProgressDidChanged);
         NotificationCenter.getInstance(currentAccount).removeObserver(this, NotificationCenter.featuredStickersDidLoad);
@@ -10928,6 +12104,11 @@ public class ChatActivityEnterView extends FrameLayout implements
         if (senderSelectPopupWindow != null) {
             senderSelectPopupWindow.setPauseNotifications(false);
             senderSelectPopupWindow.dismiss();
+        }
+        if (cameraSelectionPopup != null) {
+            cameraSelectionPopup.dismiss();
+            cameraSelectionPopup = null;
+            pendingCameraFront = null;
         }
     }
 
@@ -10979,10 +12160,10 @@ public class ChatActivityEnterView extends FrameLayout implements
             org.telegram.ui.Dictation.Dictation.refreshModels();
         }
 
-        audioVideoButtonContainer.setAlpha(audioVideoButtonContainerForbidden ? 0.5f : 1.0f);
+        audioVideoSendButton.setAlpha(audioVideoButtonContainerForbidden ? 0.5f : 1.0f);
+        audioVideoButtonContainer.setAlpha(1.0f);
         audioVideoButtonContainer.invalidate();
-        audioVideoSendButton.setColorFilter(new PorterDuffColorFilter(audioVideoButtonContainerForbidden ?
-            getThemedColor(Theme.key_glass_defaultIcon) : Color.WHITE, PorterDuff.Mode.SRC_IN));
+        updateAudioVideoSendButtonColor();
         audioVideoSendButton.invalidate();
         updateFieldHint(false);
         boolean currentModeVideo = isInVideoMode;
@@ -11016,9 +12197,14 @@ public class ChatActivityEnterView extends FrameLayout implements
     @Override
     protected void onConfigurationChanged(Configuration newConfig) {
         super.onConfigurationChanged(newConfig);
-        if (senderSelectPopupWindow != null){
+        if (senderSelectPopupWindow != null) {
             senderSelectPopupWindow.setPauseNotifications(false);
             senderSelectPopupWindow.dismiss();
+        }
+        if (cameraSelectionPopup != null) {
+            cameraSelectionPopup.dismiss();
+            cameraSelectionPopup = null;
+            pendingCameraFront = null;
         }
     }
 
@@ -11031,6 +12217,11 @@ public class ChatActivityEnterView extends FrameLayout implements
         if (senderSelectPopupWindow != null) {
             senderSelectPopupWindow.setPauseNotifications(false);
             senderSelectPopupWindow.dismiss();
+        }
+        if (cameraSelectionPopup != null) {
+            cameraSelectionPopup.dismiss();
+            cameraSelectionPopup = null;
+            pendingCameraFront = null;
         }
         if (keyboardVisible) {
             showKeyboardOnResume = true;
@@ -11045,6 +12236,8 @@ public class ChatActivityEnterView extends FrameLayout implements
 
     public void onResume() {
         isPaused = false;
+        updateSendBubbleGlass();
+        updateAudioVideoSendButtonColor();
         // [VOICE-FIELD-KEEP] a paused voice restored in this chat brings its field text back (the draft may land a bit later)
         if (org.telegram.ui.VoiceLive.VoiceLive.isFieldMode()) {
             for (long d : new long[]{150, 500, 1200}) {
@@ -11117,6 +12310,7 @@ public class ChatActivityEnterView extends FrameLayout implements
             NotificationCenter.getInstance(currentAccount).removeObserver(this, NotificationCenter.recordProgressChanged);
             NotificationCenter.getInstance(currentAccount).removeObserver(this, NotificationCenter.closeChats);
             NotificationCenter.getInstance(currentAccount).removeObserver(this, NotificationCenter.audioDidSent);
+            NotificationCenter.getInstance(currentAccount).removeObserver(this, NotificationCenter.beforeAudioDidSent);
             NotificationCenter.getInstance(currentAccount).removeObserver(this, NotificationCenter.audioRouteChanged);
             NotificationCenter.getInstance(currentAccount).removeObserver(this, NotificationCenter.messagePlayingProgressDidChanged);
             NotificationCenter.getInstance(currentAccount).removeObserver(this, NotificationCenter.featuredStickersDidLoad);
@@ -11138,6 +12332,7 @@ public class ChatActivityEnterView extends FrameLayout implements
             NotificationCenter.getInstance(currentAccount).addWeakObserver(this, NotificationCenter.recordProgressChanged);
             NotificationCenter.getInstance(currentAccount).addWeakObserver(this, NotificationCenter.closeChats);
             NotificationCenter.getInstance(currentAccount).addWeakObserver(this, NotificationCenter.audioDidSent);
+            NotificationCenter.getInstance(currentAccount).addWeakObserver(this, NotificationCenter.beforeAudioDidSent);
             NotificationCenter.getInstance(currentAccount).addWeakObserver(this, NotificationCenter.audioRouteChanged);
             NotificationCenter.getInstance(currentAccount).addWeakObserver(this, NotificationCenter.messagePlayingProgressDidChanged);
             NotificationCenter.getInstance(currentAccount).addWeakObserver(this, NotificationCenter.featuredStickersDidLoad);
@@ -11304,16 +12499,16 @@ public class ChatActivityEnterView extends FrameLayout implements
         } else if (botKeyboardViewVisible && botButtonsMessageObject != null && botButtonsMessageObject.messageOwner.reply_markup != null && !TextUtils.isEmpty(botButtonsMessageObject.messageOwner.reply_markup.placeholder)) {
             messageEditText.setHintText(botButtonsMessageObject.messageOwner.reply_markup.placeholder, animated);
         } else if (parentFragment != null && parentFragment.isForumInViewAsMessagesMode()) {
+            String topicTitle;
             if (replyingTopMessage != null && replyingTopMessage.replyToForumTopic != null && replyingTopMessage.replyToForumTopic.title != null) {
-                messageEditText.setHintText(LocaleController.formatString(R.string.TypeMessageIn, replyingTopMessage.replyToForumTopic.title), animated);
+                topicTitle = replyingTopMessage.replyToForumTopic.title;
             } else {
                 final TLRPC.TL_forumTopic topic = MessagesController.getInstance(currentAccount).getTopicsController().findTopic(parentFragment.getCurrentChat().id, 1);
-                if (topic != null && topic.title != null) {
-                    messageEditText.setHintText(LocaleController.formatString(R.string.TypeMessageIn, topic.title), animated);
-                } else {
-                    messageEditText.setHintText(getString(R.string.TypeMessage), animated);
-                }
+                topicTitle = (topic != null && topic.title != null) ? topic.title : null;
             }
+            SpannableStringBuilder hintText = new SpannableStringBuilder(topicTitle != null ? LocaleController.formatString(R.string.TypeMessageIn, topicTitle) : getString(R.string.TypeMessage));
+            maybeAppendSendAsUnderMessageHint(hintText);
+            messageEditText.setHintText(hintText, animated);
         } else {
             boolean isChannel = false;
             boolean anonymously = false;
@@ -11324,7 +12519,7 @@ public class ChatActivityEnterView extends FrameLayout implements
                 anonymously = !isChannel && ChatObject.getSendAsPeerId(chat, chatFull) == -dialog_id;
             }
             if (anonymously) {
-                messageEditText.setHintText(getString("SendAnonymously", R.string.SendAnonymously));
+                messageEditText.setHintText(getString(R.string.SendAnonymously));
             } else {
                 final TLRPC.User user = accountInstance.getMessagesController().getUser(dialog_id);
                 if (user != null && user.bot_forum_view && !user.bot_forum_can_manage_topics && parentFragment != null && !parentFragment.isTopic) {
@@ -11333,18 +12528,64 @@ public class ChatActivityEnterView extends FrameLayout implements
                     if (parentFragment.isReplyChatComment()) {
                         messageEditText.setHintText(getString(R.string.Comment));
                     } else {
-                        messageEditText.setHintText(getString("Reply", R.string.Reply));
+                        messageEditText.setHintText(getString(R.string.Reply));
                     }
                 } else if (isChannel) {
                     if (silent) {
-                        messageEditText.setHintText(getString("ChannelSilentBroadcast", R.string.ChannelSilentBroadcast), animated);
+                        messageEditText.setHintText(getString(R.string.ChannelSilentBroadcast), animated);
                     } else {
-                        messageEditText.setHintText(getString("ChannelBroadcast", R.string.ChannelBroadcast), animated);
+                        messageEditText.setHintText(getString(R.string.ChannelBroadcast), animated);
                     }
                 } else {
-                    messageEditText.setHintText(getString(R.string.TypeMessage));
+                    SpannableStringBuilder messageEditTextText = SpannableStringBuilder.valueOf(getString(R.string.TypeMessage));
+                    if (NaConfig.INSTANCE.getTypeMessageHintUseGroupName().Bool()) {
+                        TLRPC.Chat c = accountInstance.getMessagesController().getChat(-dialog_id);
+                        TLRPC.User u = accountInstance.getMessagesController().getUser(dialog_id);
+                        if (c != null) {
+                            messageEditTextText = SpannableStringBuilder.valueOf(c.title);
+                        } else if (u != null && u != accountInstance.getUserConfig().getCurrentUser()) {
+                            messageEditTextText = SpannableStringBuilder.valueOf((user.first_name != null ? user.first_name : "") + " " + (user.last_name != null ? user.last_name : ""));
+                        }
+                    }
+                    maybeAppendSendAsUnderMessageHint(messageEditTextText);
+                    messageEditText.setHintText(messageEditTextText, animated);
                 }
             }
+        }
+    }
+
+    private void maybeAppendSendAsUnderMessageHint(SpannableStringBuilder hintText) {
+        SpannableString sendAsText = getSendAsUnderMessageHintText();
+        if (sendAsText == null) {
+            return;
+        }
+        hintText.setSpan(new RelativeSizeSpan(0.9f), 0, hintText.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        sendAsText.setSpan(new RelativeSizeSpan(0.6f), 0, sendAsText.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        hintText.append(sendAsText);
+    }
+
+    private SpannableString getSendAsUnderMessageHintText() {
+        if (!NaConfig.INSTANCE.getShowSendAsUnderMessageHint().Bool() || delegate == null) {
+            return null;
+        }
+
+        TLRPC.ChatFull full = accountInstance.getMessagesController().getChatFull(-dialog_id);
+        TLRPC.Peer defPeer = full != null ? full.default_send_as : null;
+        if (defPeer == null && delegate.getSendAsPeers() != null && !delegate.getSendAsPeers().peers.isEmpty()) {
+            defPeer = delegate.getSendAsPeers().peers.get(0).peer;
+        }
+
+        if (defPeer != null) {
+            if (defPeer.channel_id != 0) {
+                TLRPC.Chat ch = accountInstance.getMessagesController().getChat(defPeer.channel_id);
+                return new SpannableString(ch != null ? "\nas " + ch.title : "");
+            } else {
+                TLRPC.User user = accountInstance.getMessagesController().getUser(defPeer.user_id);
+                return new SpannableString(user != null ? "\nas " + UserObject.getUserName(user) : "");
+            }
+        } else {
+            TLRPC.User user = UserConfig.getInstance(currentAccount).getCurrentUser();
+            return new SpannableString(user != null ? "\nas " + UserObject.getUserName(user) : "");
         }
     }
 
@@ -11407,11 +12648,95 @@ public class ChatActivityEnterView extends FrameLayout implements
 
     public void setWebPage(TLRPC.WebPage webPage, boolean searchWebPages) {
         messageWebPage = webPage;
-        messageWebPageSearch = searchWebPages;
+        messageWebPageSearch = searchWebPages && delegate.getDisableLinkPreviewStatus() == 1;
     }
 
     public boolean isMessageWebPageSearchEnabled() {
-        return messageWebPageSearch;
+        return messageWebPageSearch && delegate.getDisableLinkPreviewStatus() == 1;
+    }
+
+    private void setImageDrawableWithAnimation(ImageView imageView, int fromRes, int targetRes, int duration) {
+        Drawable currentDrawable = imageView.getDrawable();
+
+        if (currentDrawable == null) {
+            imageView.setImageResource(targetRes);
+            return;
+        }
+
+        TransitionDrawable transitionDrawable = new TransitionDrawable(new Drawable[]{
+                parentActivity.getResources().getDrawable(fromRes),
+                parentActivity.getResources().getDrawable(targetRes)
+        });
+        transitionDrawable.setCrossFadeEnabled(true);
+
+        imageView.setImageDrawable(transitionDrawable);
+        imageView.post(() -> transitionDrawable.startTransition(duration));
+    }
+
+    private void checkAttachButton(boolean use, int duration) {
+        int fromRes;
+        int targetRes;
+
+        Object oldStatus = attachButton.getTag();
+        if (oldStatus != null) {
+            int osi = (int) oldStatus;
+            if (use && osi == 1) return;
+            if (!use & osi == 2) return;
+        }
+
+        isInInput = use;
+
+        if (duration == 0 && botButton != null) {
+            if (use) {
+                botButton.setVisibility(View.GONE);
+            } else if (checkBotButton()) {
+                updateBotButton(true);
+            }
+        }
+
+        if (use && suggestButton != null) {
+            suggestButton.setVisibility(GONE);
+        }
+
+        if (use) {
+            attachButton.setTag(1);
+
+            fromRes = R.drawable.input_attach;
+            targetRes = R.drawable.ic_ab_other;
+
+            attachButton.setOnClickListener(this::onMenuClick);
+            attachButton.setContentDescription(LocaleController.getString("AccDescrAttachButton", R.string.AccDescrChatAttachEnterMenu));
+            if (delegate != null)
+                delegate.onAttachButtonHidden();
+
+        } else {
+            attachButton.setTag(2);
+
+            fromRes = R.drawable.ic_ab_other;
+            targetRes = R.drawable.input_attach;
+
+            attachButton.setOnClickListener(v -> {
+                if (adjustPanLayoutHelper != null && adjustPanLayoutHelper.animationInProgress()) {
+                    return;
+                }
+                delegate.didPressAttachButton();
+            });
+            attachButton.setContentDescription(LocaleController.getString("AccDescrAttachButton", R.string.AccDescrAttachButton));
+        }
+        if (duration == 0) {
+            attachButton.setImageResource(targetRes);
+        } else {
+            setImageDrawableWithAnimation(attachButton, fromRes, targetRes, duration);
+        }
+        if (this.paidMessagesPrice > 0 && attachLayout != null) {
+            attachLayout.setTranslationX(-dp(24));
+        }
+        if (suggestButton != null && suggestButton.getVisibility() == GONE) {
+            final boolean show = messageEditText != null && TextUtils.isEmpty(messageEditText.getText());
+            if (show) {
+                suggestButton.setVisibility(VISIBLE);
+            }
+        }
     }
 
     private void hideRecordedAudioPanel(boolean wasSent) {
@@ -11560,7 +12885,11 @@ public class ChatActivityEnterView extends FrameLayout implements
             }
             exitAnimation.setDuration(200);
 
-            AnimatorSet attachIconAnimator;
+            AnimatorSet attachIconAnimator = null;
+            AnimatorSet botIconAnimator = null;
+            if (attachButton != null && NekoConfig.useChatAttachMediaMenu.Bool() && !isStories && isIosButtonPlacement()) {
+                isAttachRestorePending = true;
+            }
             if (vacuumed) { // [CLIP-WITH-MIC] user 11-25: the bin's delete returns the clip as the slide / Cancel do
                 attachIconAnimator = null;
                 // user 11-25: it lay under the dissolving strip — hidden until the strip has cleared its place, then it
@@ -11592,8 +12921,21 @@ public class ChatActivityEnterView extends FrameLayout implements
                         ObjectAnimator.ofFloat(attachButton, View.SCALE_Y, 1.0f)
                 );
                 attachIconAnimator.setDuration(150);
-            } else {
-                attachIconAnimator = null;
+
+                updateBotButton(false);
+                if (botButton != null && botButton.getVisibility() == VISIBLE) {
+                    botButton.setAlpha(0f);
+                    botButton.setScaleX(0);
+                    botButton.setScaleY(0);
+
+                    botIconAnimator = new AnimatorSet();
+                    botIconAnimator.playTogether(
+                            ObjectAnimator.ofFloat(botButton, View.ALPHA, 1.0f),
+                            ObjectAnimator.ofFloat(botButton, View.SCALE_X, 1.0f),
+                            ObjectAnimator.ofFloat(botButton, View.SCALE_Y, 1.0f)
+                    );
+                    botIconAnimator.setDuration(150);
+                }
             }
 
             emojiButtonAlpha = 0;
@@ -11641,9 +12983,16 @@ public class ChatActivityEnterView extends FrameLayout implements
             if (attachIconAnimator != null) {
                 if (vacuumed) recordPannelAnimation.playTogether(exitAnimation, attachIconAnimator);
                 else recordPannelAnimation.playTogether(exitAnimation, attachIconAnimator, iconsEndAnimator);
+                if (botIconAnimator != null) {
+                    recordPannelAnimation.play(attachIconAnimator).with(botIconAnimator);
+                }
             } else {
                 if (vacuumed) recordPannelAnimation.playTogether(exitAnimation);
-                else recordPannelAnimation.playTogether(exitAnimation, iconsEndAnimator);
+                else if (isIosButtonPlacement() && NekoConfig.useChatAttachMediaMenu.Bool()) {
+                    // [BIN-CLIP-SEQUENCE] user 11-25: attach leaves with the clip, the bin dissolves only once it is gone
+                    recordPannelAnimation.playTogether(exitAnimation);
+                    recordPannelAnimation.play(iconsEndAnimator).after(exitAnimation);
+                } else recordPannelAnimation.playTogether(exitAnimation, iconsEndAnimator);
             }
 
             recordPannelAnimation.addListener(new AnimatorListenerAdapter() {
@@ -11690,7 +13039,7 @@ public class ChatActivityEnterView extends FrameLayout implements
     }
 
     private void hideRecordedAudioPanelInternal() {
-        resetNewVoice();
+        isAttachRestorePending = false;
         audioToSendPath = null;
         audioToSend = null;
         audioToSendMessageObject = null;
@@ -11701,6 +13050,10 @@ public class ChatActivityEnterView extends FrameLayout implements
         if (audioTimelineView != null) {
             audioTimelineView.setAlpha(1f);
             audioTimelineView.setTranslationX(0);
+        }
+        if (recordDeleteImageView != null) {
+            recordDeleteImageView.setProgress(0);
+            recordDeleteImageView.stopAnimation();
         }
 //        if (recordedAudioSeekBar != null) {
 //            recordedAudioSeekBar.setAlpha(1f);
@@ -11762,11 +13115,15 @@ public class ChatActivityEnterView extends FrameLayout implements
             }, resourcesProvider);
             return true;
         } else {
-            return sendMessageInternal(true, 0, 0, 0, true);
+            return sendMessageInternal(!NaConfig.INSTANCE.getSilentMessageByDefault().Bool(), 0, 0, 0, true);
         }
     }
 
     protected boolean sendMessageInternal(boolean notify, int scheduleDate, int scheduleRepeatPeriod, long payStars, boolean allowConfirm) {
+        return sendMessageInternal(notify, scheduleDate, scheduleRepeatPeriod, payStars, allowConfirm, new SendMessageInternalParams());
+    }
+
+    protected boolean sendMessageInternal(boolean notify, int scheduleDate, int scheduleRepeatPeriod, long payStars, boolean allowConfirm, SendMessageInternalParams internalParams) {
         final boolean allowConfirmFinal = allowConfirm && !animatorEphemeralMessageVisibility.getValue();
 
         final Runnable send = () -> {
@@ -11780,7 +13137,7 @@ public class ChatActivityEnterView extends FrameLayout implements
                 TLRPC.Chat chat = parentFragment.getCurrentChat();
                 TLRPC.User user = parentFragment.getCurrentUser();
                 if (user != null || ChatObject.isChannel(chat) && chat.megagroup || !ChatObject.isChannel(chat)) {
-                    MessagesController.getNotificationsSettings(currentAccount).edit().putBoolean("silent_" + dialog_id, !notify).commit();
+                    MessagesController.getNotificationsSettings(currentAccount).edit().putBoolean("silent_" + dialog_id, !notify).apply();
                 }
             }
             if (stickersExpanded) {
@@ -11791,7 +13148,7 @@ public class ChatActivityEnterView extends FrameLayout implements
                 }
             }
             if (allowConfirmFinal && showConfirmAlert(() -> {
-                sendMessageInternal(notify, scheduleDate, scheduleRepeatPeriod, payStars, false);
+                sendMessageInternal(notify, scheduleDate, scheduleRepeatPeriod, payStars, false, internalParams);
             })) {
                 return;
             }
@@ -11812,6 +13169,9 @@ public class ChatActivityEnterView extends FrameLayout implements
                 sendVoiceAsText(notify, scheduleDate, scheduleRepeatPeriod, payStars);
                 return;
             } else if (audioToSend != null) {
+                if (delegate != null) {
+                    delegate.beforeMessageSend(null, notify, scheduleDate, payStars);
+                }
                 MessageObject playing = MediaController.getInstance().getPlayingMessageObject();
                 if (playing != null && playing == audioToSendMessageObject) {
                     MediaController.getInstance().cleanupPlayer(true, true);
@@ -11843,6 +13203,8 @@ public class ChatActivityEnterView extends FrameLayout implements
                     }
                 }
                 SendMessagesHelper.SendMessageParams params = SendMessagesHelper.SendMessageParams.of(audioToSend, null, audioToSendPath, dialog_id, replyingMessageObject, getThreadMessage(), null, null, null, null, notify, scheduleDate, 0, voiceOnce ? 0x7FFFFFFF : 0, null, null, false);
+                params.caption = voiceCaption;
+                voiceCaption = null;
                 params.sendMessageChatArguments = parentFragment != null ? parentFragment.getMessageChatSendParams() : null;
                 params.effect_id = effectId;
                 params.payStars = payStars;
@@ -11888,37 +13250,51 @@ public class ChatActivityEnterView extends FrameLayout implements
             if (checkPremiumAnimatedEmoji(currentAccount, dialog_id, parentFragment, null, message)) {
                 return;
             }
-            if (processSendingText(message, notify, scheduleDate, scheduleRepeatPeriod, payStars)) {
-                if (delegate.hasForwardingMessages() || (scheduleDate != 0 && !isInScheduleMode()) || isInScheduleMode()) {
-                    if (messageEditText != null) {
-                        messageEditText.setText("");
-                    }
-                    if (delegate != null) {
-                        delegate.onMessageSend(message, notify, scheduleDate, scheduleRepeatPeriod, payStars);
-                    }
-                } else {
-                    messageTransitionIsRunning = false;
-                    AndroidUtilities.runOnUIThread(moveToSendStateRunnable = () -> {
-                        moveToSendStateRunnable = null;
-                        hideTopView(true);
+            if (!TextUtils.isEmpty(message)) {
+                if (delegate != null && delegate.isForwardTextEditModeEntered()) {
+                    delegate.onForwardEditTextSend(message, notify, scheduleDate, scheduleRepeatPeriod, payStars);
+                    return;
+                }
+                if (delegate != null) {
+                    delegate.beforeMessageSend(message, notify, scheduleDate, payStars);
+                }
+                if (processSendingText(message, notify, scheduleDate, scheduleRepeatPeriod, payStars, internalParams)) {
+                    if (delegate.hasForwardingMessages() || (scheduleDate != 0 && !isInScheduleMode()) || isInScheduleMode()) {
                         if (messageEditText != null) {
                             messageEditText.setText("");
                         }
                         if (delegate != null) {
                             delegate.onMessageSend(message, notify, scheduleDate, scheduleRepeatPeriod, payStars);
                         }
-                    }, 200);
+                    } else {
+                        messageTransitionIsRunning = false;
+                        AndroidUtilities.runOnUIThread(moveToSendStateRunnable = () -> {
+                            moveToSendStateRunnable = null;
+                            hideTopView(true);
+                            if (messageEditText != null) {
+                                messageEditText.setText("");
+                            }
+                            if (delegate != null) {
+                                delegate.onMessageSend(message, notify, scheduleDate, scheduleRepeatPeriod, payStars);
+                            }
+                        }, 200);
+                    }
+                    lastTypingTimeSend = 0;
                 }
-                lastTypingTimeSend = 0;
             } else if (forceShowSendButton) {
                 if (delegate != null) {
-                    delegate.onMessageSend(null, notify, scheduleDate, scheduleRepeatPeriod, payStars);
+                    if (delegate.isForwardTextEditModeEntered()) {
+                        delegate.onForwardEditTextSend("", notify, scheduleDate, scheduleRepeatPeriod, payStars);
+                    } else {
+                        delegate.beforeMessageSend(null, notify, scheduleDate, payStars);
+                        delegate.onMessageSend(null, notify, scheduleDate, scheduleRepeatPeriod, payStars);
+                    }
                 }
             }
             updateSendButtonPaid();
         };
         if (allowConfirmFinal) {
-            boolean alertShown = AlertsCreator.ensurePaidMessageConfirmation(currentAccount, dialog_id, getMessagesCount(), starsPrice -> sendMessageInternal(notify, scheduleDate, scheduleRepeatPeriod, starsPrice, false), payStars);
+            boolean alertShown = AlertsCreator.ensurePaidMessageConfirmation(currentAccount, dialog_id, getMessagesCount(), starsPrice -> sendMessageInternal(notify, scheduleDate, scheduleRepeatPeriod, starsPrice, false, internalParams), payStars);
             if (alertShown && sendButtonVisible) {
                 if (isInVideoMode()) {
                     if (delegate.isVideoRecordingPaused())
@@ -11944,6 +13320,30 @@ public class ChatActivityEnterView extends FrameLayout implements
         } else {
             send.run();
             return false;
+        }
+    }
+
+    public static class SendMessageInternalParams {
+        public Boolean withMarkdown = null;
+        public boolean withGame = true;
+        public Boolean canUsePangu = null;
+
+        public static SendMessageInternalParams markdown(Boolean withMarkdown) {
+            SendMessageInternalParams params = new SendMessageInternalParams();
+            params.withMarkdown = withMarkdown;
+            return params;
+        }
+
+        public static SendMessageInternalParams game(boolean withGame) {
+            SendMessageInternalParams params = new SendMessageInternalParams();
+            params.withGame = withGame;
+            return params;
+        }
+
+        public static SendMessageInternalParams pangu(Boolean canUsePangu) {
+            SendMessageInternalParams params = new SendMessageInternalParams();
+            params.canUsePangu = canUsePangu;
+            return params;
         }
     }
 
@@ -12116,7 +13516,7 @@ public class ChatActivityEnterView extends FrameLayout implements
             if (captionLimitView != null) {
                 AndroidUtilities.shakeViewSpring(captionLimitView, 3.5f);
                 try {
-                    captionLimitView.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP, HapticFeedbackConstants.FLAG_IGNORE_GLOBAL_SETTING);
+                    if (!NekoConfig.disableVibration.Bool()) captionLimitView.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP, HapticFeedbackConstants.FLAG_IGNORE_GLOBAL_SETTING);
                 } catch (Exception ignored) {
                 }
             }
@@ -12131,6 +13531,10 @@ public class ChatActivityEnterView extends FrameLayout implements
     }
 
     public void doneEditingMessage() {
+        doneEditingMessage(true);
+    }
+
+    public void doneEditingMessage(boolean withMarkdown) {
         if (editingMessageObject == null) {
             return;
         }
@@ -12152,7 +13556,7 @@ public class ChatActivityEnterView extends FrameLayout implements
             if (captionLimitView != null) {
                 AndroidUtilities.shakeViewSpring(captionLimitView, 3.5f);
                 try {
-                    captionLimitView.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP, HapticFeedbackConstants.FLAG_IGNORE_GLOBAL_SETTING);
+                    if (!NekoConfig.disableVibration.Bool()) captionLimitView.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP, HapticFeedbackConstants.FLAG_IGNORE_GLOBAL_SETTING);
                 } catch (Exception ignored) {}
             }
 
@@ -12186,8 +13590,8 @@ public class ChatActivityEnterView extends FrameLayout implements
         }
         ArrayList<TLRPC.MessageEntity> entities = MediaDataController.getInstance(currentAccount).getEntities(message, supportsSendingNewEntities());
         if (!TextUtils.equals(message[0], editingMessageObject.messageText) || entities != null && !entities.isEmpty() || !editingMessageObject.messageOwner.entities.isEmpty() || editingMessageObject.messageOwner.media instanceof TLRPC.TL_messageMediaWebPage) {
-            editingMessageObject.editingMessage = message[0];
-            editingMessageObject.editingMessageEntities = entities;
+            editingMessageObject.editingMessage = withMarkdown ? message[0] : messageEditText.getText().toString();
+            editingMessageObject.editingMessageEntities = withMarkdown ? entities : new ArrayList<>();
             editingMessageObject.editingMessageSearchWebPage = messageWebPageSearch;
             if (parentFragment != null && parentFragment.getCurrentChat() != null && (editingMessageObject.type == MessageObject.TYPE_TEXT || editingMessageObject.type == MessageObject.TYPE_EMOJIS) && !ChatObject.canSendEmbed(parentFragment.getCurrentChat())) {
                 editingMessageObject.editingMessageSearchWebPage = false;
@@ -12262,7 +13666,11 @@ public class ChatActivityEnterView extends FrameLayout implements
         setEditingMessageObject(null, null, false);
     }
 
-    public boolean processSendingText(CharSequence text, boolean notify, int scheduleDate, int scheduleRepeatPeriod, long payStars) {
+    public boolean processSendingText(CharSequence text, boolean notify, int scheduleDate, int scheduleRepeatPeriod, long payStars, SendMessageInternalParams internalParams) {
+        if (internalParams == null) internalParams = new SendMessageInternalParams();
+        boolean withMarkdown = internalParams.withMarkdown == null ? !NaConfig.INSTANCE.getDisableMarkdown().Bool() : internalParams.withMarkdown;
+        boolean withGame = internalParams.withGame;
+        Boolean canUsePangu = internalParams.canUsePangu;
         if (replyingQuote != null && parentFragment != null && replyingQuote.outdated) {
             parentFragment.showQuoteMessageUpdate();
             return false;
@@ -12341,6 +13749,10 @@ public class ChatActivityEnterView extends FrameLayout implements
                     sendAnimationData = new MessageObject.SendAnimationData();
                     sendAnimationData.fromPreview = System.currentTimeMillis() - sentFromPreview < 200;
                 }
+                if (!withMarkdown) {
+                    message[0] = text.toString();
+                    entities = new ArrayList<>();
+                }
 
                 boolean updateStickersOrder = false;
                 updateStickersOrder = SendMessagesHelper.checkUpdateStickersOrder(text);
@@ -12350,6 +13762,8 @@ public class ChatActivityEnterView extends FrameLayout implements
                     replyToTopMsg = replyingTopMessage;
                 }
                 SendMessagesHelper.SendMessageParams params = SendMessagesHelper.SendMessageParams.of(message[0].toString(), dialog_id, replyingMessageObject, replyToTopMsg, messageWebPage, messageWebPageSearch, entities, null, null, notify, scheduleDate, scheduleRepeatPeriod, sendAnimationData, updateStickersOrder);
+                params.canSendGames = withGame;
+                params.canUsePangu = canUsePangu;
                 params.sendMessageChatArguments = parentFragment != null ? parentFragment.getMessageChatSendParams() : null;
                 params.effect_id = effectId;
                 params.payStars = payStars;
@@ -12362,7 +13776,7 @@ public class ChatActivityEnterView extends FrameLayout implements
                     params.searchLinks = false;
                     params.mediaWebPage = null;
                 } else if (messageWebPage instanceof TLRPC.TL_webPagePending) {
-                    params.searchLinks = true;
+                    params.searchLinks = delegate.getDisableLinkPreviewStatus() == 1;
                     params.mediaWebPage = null;
                 } else if (messageWebPage != null) {
                     params.mediaWebPage = new TLRPC.TL_messageMediaWebPage();
@@ -12376,7 +13790,7 @@ public class ChatActivityEnterView extends FrameLayout implements
                     if (parentFragment.messagePreviewParams != null) {
                         parentFragment.messagePreviewParams.updateLink(currentAccount, null, "", null, null, null);
                     }
-                    setWebPage(null, true);
+                    setWebPage(null, delegate.getDisableLinkPreviewStatus() == 1);
                     parentFragment.fallbackFieldPanel();
                 }
                 SendMessagesHelper.getInstance(currentAccount).sendMessage(params);
@@ -12458,173 +13872,188 @@ public class ChatActivityEnterView extends FrameLayout implements
                         attachButtonAnimator = null;
                     }
 
-                    if (attachLayout != null) {
-                        runningAnimation2 = new AnimatorSet();
-                        ArrayList<Animator> animators = new ArrayList<>();
-                        animators.add(ObjectAnimator.ofFloat(attachLayout, ATTACH_LAYOUT_ALPHA, 0.0f));
-                        animators.add(ObjectAnimator.ofFloat(attachLayout, View.SCALE_X, 0.5f));
-                        scheduleButtonHidden = false;
-                        boolean hasScheduled = delegate != null && delegate.hasScheduledMessages();
-                        if (hasScheduled) {
-                            createScheduledButton();
-                        }
-                        if (sideButtons != null) {
-                            sideButtons.showButton(ChatActivitySideControlsButtonsLayout.BUTTON_ATTACH, false, true);
-                        }
-                        if (attachButton != null) {
-                            animators.add(ObjectAnimator.ofFloat(attachButton, View.ALPHA, attachButtonAlpha = 0.0f));
-                            animators.add(ObjectAnimator.ofFloat(attachButton, View.SCALE_X, 0.5f));
-                            animators.add(ObjectAnimator.ofFloat(attachButton, View.SCALE_Y, 0.5f));
-                        }
-                        if (scheduledButton != null) {
-                            scheduledButton.setScaleY(1.0f);
+                    if (attachLayout != null && !isIosInputAppearance()) {
+                        if (!NekoConfig.useChatAttachMediaMenu.Bool() || isStories) {
+                            runningAnimation2 = new AnimatorSet();
+                            ArrayList<Animator> animators = new ArrayList<>();
+                            animators.add(ObjectAnimator.ofFloat(attachLayout, ATTACH_LAYOUT_ALPHA, 0.0f));
+                            animators.add(ObjectAnimator.ofFloat(attachLayout, View.SCALE_X, 0.5f));
+                            scheduleButtonHidden = false;
+                            boolean hasScheduled = delegate != null && delegate.hasScheduledMessages();
                             if (hasScheduled) {
-                                scheduledButton.setVisibility(VISIBLE);
-                                scheduledButton.setTag(1);
-                                scheduledButton.setPivotX(dp(DEFAULT_HEIGHT));
-                                animators.add(animateScheduledTranslationX(0));
-                                animators.add(ObjectAnimator.ofFloat(scheduledButton, View.ALPHA, 1.0f));
-                                animators.add(ObjectAnimator.ofFloat(scheduledButton, View.SCALE_X, 1.0f));
-                            } else {
-                                scheduledButton.setTranslationX(0);
-                                scheduledButton.setAlpha(1.0f);
-                                scheduledButton.setScaleX(1.0f);
+                                createScheduledButton();
                             }
+                            if (sideButtons != null && (!NekoConfig.useChatAttachMediaMenu.Bool() || isStories)) {
+                                sideButtons.showButton(ChatActivitySideControlsButtonsLayout.BUTTON_ATTACH, false, true);
+                            }
+                            if (attachButton != null && (!NekoConfig.useChatAttachMediaMenu.Bool() || isStories)) {
+                                animators.add(ObjectAnimator.ofFloat(attachButton, View.ALPHA, attachButtonAlpha = 0.0f));
+                                animators.add(ObjectAnimator.ofFloat(attachButton, View.SCALE_X, 0.5f));
+                                animators.add(ObjectAnimator.ofFloat(attachButton, View.SCALE_Y, 0.5f));
+                            }
+                            if (scheduledButton != null) {
+                                scheduledButton.setScaleY(1.0f);
+                                if (hasScheduled) {
+                                    scheduledButton.setVisibility(VISIBLE);
+                                    scheduledButton.setTag(1);
+                                    scheduledButton.setPivotX(dp(DEFAULT_HEIGHT));
+                                    animators.add(animateScheduledTranslationX(0));
+                                    animators.add(ObjectAnimator.ofFloat(scheduledButton, View.ALPHA, 1.0f));
+                                    animators.add(ObjectAnimator.ofFloat(scheduledButton, View.SCALE_X, 1.0f));
+                                } else {
+                                    scheduledButton.setTranslationX(0);
+                                    scheduledButton.setAlpha(1.0f);
+                                    scheduledButton.setScaleX(1.0f);
+                                }
+                            }
+                            runningAnimation2.playTogether(animators);
+                            runningAnimation2.setDuration(100);
+                            runningAnimation2.addListener(new AnimatorListenerAdapter() {
+                                @Override
+                                public void onAnimationEnd(Animator animation) {
+                                    if (animation.equals(runningAnimation2)) {
+                                        attachLayout.setVisibility(GONE);
+                                        runningAnimation2 = null;
+                                    }
+                                }
+
+                                @Override
+                                public void onAnimationCancel(Animator animation) {
+                                    if (animation.equals(runningAnimation2)) {
+                                        runningAnimation2 = null;
+                                    }
+                                }
+                            });
+                            runningAnimation2.start();
+                            updateFieldRight(0);
+                            if (delegate != null && getVisibility() == VISIBLE) {
+                                delegate.onAttachButtonHidden();
+                            }
+                        } else {
+                            checkAttachButton(true, 150);
+                            updateFieldRight(1);
                         }
-                        runningAnimation2.playTogether(animators);
-                        runningAnimation2.setDuration(100);
-                        runningAnimation2.addListener(new AnimatorListenerAdapter() {
+
+                        runningAnimationType = 5;
+                        runningAnimation = new AnimatorSet();
+
+                        ArrayList<Animator> animators = new ArrayList<>();
+                        if (NekoConfig.useChatAttachMediaMenu.Bool() && !isStories && botButton != null && botButton.getVisibility() == VISIBLE) {
+                            animators.add(ObjectAnimator.ofFloat(botButton, View.SCALE_X, 0.1f));
+                            animators.add(ObjectAnimator.ofFloat(botButton, View.SCALE_Y, 0.1f));
+                            animators.add(ObjectAnimator.ofFloat(botButton, View.ALPHA, 0.0f));
+                        }
+                        if (audioVideoButtonContainer.getVisibility() == VISIBLE) {
+                            animators.add(ObjectAnimator.ofFloat(audioVideoSendButton, View.SCALE_X, 0.1f));
+                            animators.add(ObjectAnimator.ofFloat(audioVideoSendButton, View.SCALE_Y, 0.1f));
+                            animators.add(ObjectAnimator.ofFloat(audioVideoSendButton, View.ALPHA, 0.0f));
+                        }
+                        if (expandStickersButton != null && expandStickersButton.getVisibility() == VISIBLE) {
+                            animators.add(ObjectAnimator.ofFloat(expandStickersButton, View.SCALE_X, 0.1f));
+                            animators.add(ObjectAnimator.ofFloat(expandStickersButton, View.SCALE_Y, 0.1f));
+                            animators.add(ObjectAnimator.ofFloat(expandStickersButton, View.ALPHA, 0.0f));
+                        }
+                        if (getSendButtonInternal().getVisibility() == VISIBLE) {
+                            animators.add(animateSendButton(false));
+                        }
+                        if (cancelBotButton.getVisibility() == VISIBLE) {
+                            animators.add(ObjectAnimator.ofFloat(cancelBotButton, View.SCALE_X, 0.1f));
+                            animators.add(ObjectAnimator.ofFloat(cancelBotButton, View.SCALE_Y, 0.1f));
+                            animators.add(ObjectAnimator.ofFloat(cancelBotButton, View.ALPHA, 0.0f));
+                        }
+                        animators.add(ObjectAnimator.ofFloat(slowModeButton, View.SCALE_X, 1.0f));
+                        animators.add(ObjectAnimator.ofFloat(slowModeButton, View.SCALE_Y, 1.0f));
+                        animators.add(ObjectAnimator.ofFloat(slowModeButton, View.ALPHA, 1.0f));
+                        setSlowModeButtonVisible(true);
+                        runningAnimation.playTogether(animators);
+                        runningAnimation.setDuration(220);
+                        runningAnimation.setInterpolator(CubicBezierInterpolator.EASE_OUT_QUINT);
+                        runningAnimation.addListener(new AnimatorListenerAdapter() {
                             @Override
                             public void onAnimationEnd(Animator animation) {
-                                if (animation.equals(runningAnimation2)) {
-                                    attachLayout.setVisibility(GONE);
-                                    runningAnimation2 = null;
+                                if (animation.equals(runningAnimation)) {
+                                    getSendButtonInternal().setVisibility(GONE);
+                                    cancelBotButton.setVisibility(GONE);
+                                    audioVideoButtonContainer.setVisibility(GONE);
+                                    if (expandStickersButton != null) {
+                                        expandStickersButton.setVisibility(GONE);
+                                    }
+                                    runningAnimation = null;
+                                    runningAnimationType = 0;
                                 }
                             }
 
                             @Override
                             public void onAnimationCancel(Animator animation) {
-                                if (animation.equals(runningAnimation2)) {
-                                    runningAnimation2 = null;
+                                if (animation.equals(runningAnimation)) {
+                                    runningAnimation = null;
                                 }
                             }
                         });
-                        runningAnimation2.start();
-                        updateFieldRight(0);
-                        if (delegate != null && getVisibility() == VISIBLE) {
-                            delegate.onAttachButtonHidden();
+                        runningAnimation.start();
+                    } else {
+                        slowModeButton.setScaleX(1.0f);
+                        slowModeButton.setScaleY(1.0f);
+                        slowModeButton.setAlpha(1.0f);
+                        setSlowModeButtonVisible(true);
+
+                        audioVideoSendButton.setScaleX(0.1f);
+                        audioVideoSendButton.setScaleY(0.1f);
+                        audioVideoSendButton.setAlpha(0.0f);
+                        audioVideoButtonContainer.setVisibility(GONE);
+
+                        getSendButtonInternal().setScaleX(0.1f);
+                        getSendButtonInternal().setScaleY(0.1f);
+                        getSendButtonInternal().setAlpha(0.0f);
+                        getSendButtonInternal().setVisibility(GONE);
+
+                        cancelBotButton.setScaleX(0.1f);
+                        cancelBotButton.setScaleY(0.1f);
+                        cancelBotButton.setAlpha(0.0f);
+                        cancelBotButton.setVisibility(GONE);
+
+                        if (expandStickersButton != null && expandStickersButton.getVisibility() == VISIBLE) {
+                            expandStickersButton.setScaleX(0.1f);
+                            expandStickersButton.setScaleY(0.1f);
+                            expandStickersButton.setAlpha(0.0f);
+                            expandStickersButton.setVisibility(GONE);
                         }
-                    }
-
-                    runningAnimationType = 5;
-                    runningAnimation = new AnimatorSet();
-
-                    ArrayList<Animator> animators = new ArrayList<>();
-                    if (audioVideoButtonContainer.getVisibility() == VISIBLE) {
-                        animators.add(ObjectAnimator.ofFloat(audioVideoSendButton, View.SCALE_X, 0.1f));
-                        animators.add(ObjectAnimator.ofFloat(audioVideoSendButton, View.SCALE_Y, 0.1f));
-                        animators.add(ObjectAnimator.ofFloat(audioVideoSendButton, View.ALPHA, 0.0f));
-                    }
-                    if (expandStickersButton != null && expandStickersButton.getVisibility() == VISIBLE) {
-                        animators.add(ObjectAnimator.ofFloat(expandStickersButton, View.SCALE_X, 0.1f));
-                        animators.add(ObjectAnimator.ofFloat(expandStickersButton, View.SCALE_Y, 0.1f));
-                        animators.add(ObjectAnimator.ofFloat(expandStickersButton, View.ALPHA, 0.0f));
-                    }
-                    if (getSendButtonInternal().getVisibility() == VISIBLE) {
-                        animators.add(animateSendButton(false));
-                    }
-                    if (cancelBotButton.getVisibility() == VISIBLE) {
-                        animators.add(ObjectAnimator.ofFloat(cancelBotButton, View.SCALE_X, 0.1f));
-                        animators.add(ObjectAnimator.ofFloat(cancelBotButton, View.SCALE_Y, 0.1f));
-                        animators.add(ObjectAnimator.ofFloat(cancelBotButton, View.ALPHA, 0.0f));
-                    }
-                    animators.add(ObjectAnimator.ofFloat(slowModeButton, View.SCALE_X, 1.0f));
-                    animators.add(ObjectAnimator.ofFloat(slowModeButton, View.SCALE_Y, 1.0f));
-                    animators.add(ObjectAnimator.ofFloat(slowModeButton, View.ALPHA, 1.0f));
-                    setSlowModeButtonVisible(true);
-                    runningAnimation.playTogether(animators);
-                    runningAnimation.setDuration(220);
-                    runningAnimation.setInterpolator(CubicBezierInterpolator.EASE_OUT_QUINT);
-                    runningAnimation.addListener(new AnimatorListenerAdapter() {
-                        @Override
-                        public void onAnimationEnd(Animator animation) {
-                            if (animation.equals(runningAnimation)) {
-                                getSendButtonInternal().setVisibility(GONE);
-                                cancelBotButton.setVisibility(GONE);
-                                audioVideoButtonContainer.setVisibility(GONE);
-                                if (expandStickersButton != null) {
-                                    expandStickersButton.setVisibility(GONE);
+                        if (attachLayout != null && !isIosInputAppearance()) {
+                            if (!NekoConfig.useChatAttachMediaMenu.Bool() || isStories) {
+                                attachLayout.setVisibility(GONE);
+                                if (delegate != null && getVisibility() == VISIBLE) {
+                                    delegate.onAttachButtonHidden();
                                 }
-                                runningAnimation = null;
-                                runningAnimationType = 0;
+                                updateFieldRight(0);
+
+                                if (sideButtons != null) {
+                                    sideButtons.showButton(ChatActivitySideControlsButtonsLayout.BUTTON_ATTACH, false, false);
+                                }
+                                if (attachButton != null) {
+                                    attachButton.setAlpha(attachButtonAlpha = 0.0f);
+                                    attachButton.setScaleX(0.5f);
+                                    attachButton.setScaleY(0.5f);
+                                }
+                            } else if (!(isStories && isIosButtonPlacement())) {
+                                checkAttachButton(true, 0);
+                                updateFieldRight(1);
                             }
                         }
-
-                        @Override
-                        public void onAnimationCancel(Animator animation) {
-                            if (animation.equals(runningAnimation)) {
-                                runningAnimation = null;
-                            }
-                        }
-                    });
-                    runningAnimation.start();
-                } else {
-                    slowModeButton.setScaleX(1.0f);
-                    slowModeButton.setScaleY(1.0f);
-                    slowModeButton.setAlpha(1.0f);
-                    setSlowModeButtonVisible(true);
-
-                    audioVideoSendButton.setScaleX(0.1f);
-                    audioVideoSendButton.setScaleY(0.1f);
-                    audioVideoSendButton.setAlpha(0.0f);
-                    audioVideoButtonContainer.setVisibility(GONE);
-
-                    getSendButtonInternal().setScaleX(0.1f);
-                    getSendButtonInternal().setScaleY(0.1f);
-                    getSendButtonInternal().setAlpha(0.0f);
-                    getSendButtonInternal().setVisibility(GONE);
-
-                    cancelBotButton.setScaleX(0.1f);
-                    cancelBotButton.setScaleY(0.1f);
-                    cancelBotButton.setAlpha(0.0f);
-                    cancelBotButton.setVisibility(GONE);
-
-                    if (expandStickersButton != null && expandStickersButton.getVisibility() == VISIBLE) {
-                        expandStickersButton.setScaleX(0.1f);
-                        expandStickersButton.setScaleY(0.1f);
-                        expandStickersButton.setAlpha(0.0f);
-                        expandStickersButton.setVisibility(GONE);
-                    }
-                    if (attachLayout != null) {
-                        attachLayout.setVisibility(GONE);
-                        if (delegate != null && getVisibility() == VISIBLE) {
-                            delegate.onAttachButtonHidden();
-                        }
-                        updateFieldRight(0);
-
-                        if (sideButtons != null) {
-                            sideButtons.showButton(ChatActivitySideControlsButtonsLayout.BUTTON_ATTACH, false, false);
-                        }
-                        if (attachButton != null) {
-                            attachButton.setAlpha(attachButtonAlpha = 0.0f);
-                            attachButton.setScaleX(0.5f);
-                            attachButton.setScaleY(0.5f);
-                        }
-                    }
-                    scheduleButtonHidden = false;
-                    final boolean hasScheduled = delegate != null && delegate.hasScheduledMessages();
-                    if (hasScheduled) {
-                        createScheduledButton();
-                    }
-                    if (scheduledButton != null) {
+                        scheduleButtonHidden = false;
+                        final boolean hasScheduled = delegate != null && delegate.hasScheduledMessages();
                         if (hasScheduled) {
-                            scheduledButton.setVisibility(VISIBLE);
-                            scheduledButton.setTag(1);
+                            createScheduledButton();
                         }
-                        scheduledButton.setTranslationX(0);
-                        scheduledButton.setAlpha(1.0f);
-                        scheduledButton.setScaleX(1.0f);
-                        scheduledButton.setScaleY(1.0f);
+                        if (scheduledButton != null) {
+                            if (hasScheduled) {
+                                scheduledButton.setVisibility(VISIBLE);
+                                scheduledButton.setTag(1);
+                            }
+                            scheduledButton.setTranslationX(0);
+                            scheduledButton.setAlpha(1.0f);
+                            scheduledButton.setScaleX(1.0f);
+                            scheduledButton.setScaleY(1.0f);
+                        }
                     }
                 }
             }
@@ -12639,7 +14068,10 @@ public class ChatActivityEnterView extends FrameLayout implements
             } else {
                 color = getThemedColor(Theme.key_chat_messagePanelSend);
             }
-            boolean captionNearAttach = isCaptionNearAttach();
+            boolean captionNearAttach = !isIosInputAppearance() && isCaptionNearAttach();
+            // a recording (paused too) has its own panel in the input: the attach button is neither in it nor over it
+            final boolean recordShown = recordInterfaceState != 0 || audioToSend != null || videoToSendMessageObject != null;
+            final boolean attachInInput = !captionNearAttach && !recordShown;
 
             if (color != sendButtonBackgroundColor) {
                 sendButtonBackgroundColor = color;
@@ -12660,73 +14092,86 @@ public class ChatActivityEnterView extends FrameLayout implements
                         runningAnimation2 = null;
                     }
 
-                    if (attachLayout != null) {
-                        runningAnimation2 = new AnimatorSet();
-                        ArrayList<Animator> animators = new ArrayList<>();
-                        animators.add(ObjectAnimator.ofFloat(attachLayout, ATTACH_LAYOUT_ALPHA, 0.0f));
-                        animators.add(ObjectAnimator.ofFloat(attachLayout, View.SCALE_X, 0.5f));
-                        if (attachButtonAnimator != null) {
-                            attachButtonAnimator.cancel();
-                            attachButtonAnimator = null;
-                        }
-                        if (sideButtons != null) {
-                            sideButtons.showButton(ChatActivitySideControlsButtonsLayout.BUTTON_ATTACH, captionNearAttach && !voiceLiveClipActive(), true);
-                            if (attachButton != null) {
-                                animators.add(ObjectAnimator.ofFloat(attachButton, View.ALPHA, attachButtonAlpha = attachHiddenBySend(captionNearAttach) ? 0.0f : 1.0f));
-                                animators.add(ObjectAnimator.ofFloat(attachButton, View.SCALE_X, attachHiddenBySend(captionNearAttach) ? 0.5f : 1.0f));
-                                animators.add(ObjectAnimator.ofFloat(attachButton, View.SCALE_Y, attachHiddenBySend(captionNearAttach) ? 0.5f : 1.0f));
-                            }
-                        } else if (attachButton != null) {
-                            animators.add(ObjectAnimator.ofFloat(attachButton, View.ALPHA, attachButtonAlpha = 0.0f));
-                            animators.add(ObjectAnimator.ofFloat(attachButton, View.SCALE_X, 0.5f));
-                            animators.add(ObjectAnimator.ofFloat(attachButton, View.SCALE_Y, 0.5f));
-                        }
-                        boolean hasScheduled = delegate != null && delegate.hasScheduledMessages();
-                        scheduleButtonHidden = true;
-                        if (scheduledButton != null) {
-                            scheduledButton.setScaleY(1.0f);
-                            if (hasScheduled) {
-                                scheduledButton.setTag(null);
-                                animators.add(ObjectAnimator.ofFloat(scheduledButton, View.ALPHA, 0.0f));
-                                animators.add(ObjectAnimator.ofFloat(scheduledButton, View.SCALE_X, 0.0f));
-                                animators.add(animateScheduledTranslationX(0));
-                            } else {
-                                scheduledButton.setAlpha(0.0f);
-                                scheduledButton.setScaleX(0.0f);
-                                scheduledButton.setTranslationX(0);
-                            }
-                        }
-                        runningAnimation2.playTogether(animators);
-                        runningAnimation2.setDuration(100);
-                        runningAnimation2.addListener(new AnimatorListenerAdapter() {
-                            @Override
-                            public void onAnimationEnd(Animator animation) {
-                                if (animation.equals(runningAnimation2)) {
-                                    attachLayout.setVisibility(GONE);
-                                    if (hasScheduled && scheduledButton != null) {
-                                        scheduledButton.setVisibility(GONE);
-                                    }
-                                    runningAnimation2 = null;
-                                }
-                            }
+                    if (attachLayout != null && !isIosInputAppearance()) {
 
-                            @Override
-                            public void onAnimationCancel(Animator animation) {
-                                if (animation.equals(runningAnimation2)) {
-                                    runningAnimation2 = null;
+                        if ((!NekoConfig.useChatAttachMediaMenu.Bool() || isStories) && !(isStories && isIosButtonPlacement())) {
+                            runningAnimation2 = new AnimatorSet();
+                            ArrayList<Animator> animators = new ArrayList<>();
+                            animators.add(ObjectAnimator.ofFloat(attachLayout, ATTACH_LAYOUT_ALPHA, 0.0f));
+                            animators.add(ObjectAnimator.ofFloat(attachLayout, View.SCALE_X, 0.5f));
+                            if (attachButtonAnimator != null) {
+                                attachButtonAnimator.cancel();
+                                attachButtonAnimator = null;
+
+                            }
+                            if (sideButtons != null && (!NekoConfig.useChatAttachMediaMenu.Bool() || isStories)) {
+                                sideButtons.showButton(ChatActivitySideControlsButtonsLayout.BUTTON_ATTACH, captionNearAttach, true);
+                                if (attachButton != null) {
+                                    animators.add(ObjectAnimator.ofFloat(attachButton, View.ALPHA, attachButtonAlpha = captionNearAttach ? 0.0f : 1.0f));
+                                    animators.add(ObjectAnimator.ofFloat(attachButton, View.SCALE_X, captionNearAttach ? 0.5f : 1.0f));
+                                    animators.add(ObjectAnimator.ofFloat(attachButton, View.SCALE_Y, captionNearAttach ? 0.5f : 1.0f));
+                                }
+                            } else if (attachButton != null && (!NekoConfig.useChatAttachMediaMenu.Bool() || isStories)) {
+                                animators.add(ObjectAnimator.ofFloat(attachButton, View.ALPHA, attachButtonAlpha = 0.0f));
+                                animators.add(ObjectAnimator.ofFloat(attachButton, View.SCALE_X, 0.5f));
+                                animators.add(ObjectAnimator.ofFloat(attachButton, View.SCALE_Y, 0.5f));
+                            }
+                            boolean hasScheduled = delegate != null && delegate.hasScheduledMessages();
+                            scheduleButtonHidden = !isIosButtonPlacement();
+                            if (scheduledButton != null && !isIosButtonPlacement()) {
+                                scheduledButton.setScaleY(1.0f);
+                                if (hasScheduled) {
+                                    scheduledButton.setTag(null);
+                                    animators.add(ObjectAnimator.ofFloat(scheduledButton, View.ALPHA, 0.0f));
+                                    animators.add(ObjectAnimator.ofFloat(scheduledButton, View.SCALE_X, 0.0f));
+                                    animators.add(animateScheduledTranslationX(0));
+                                } else {
+                                    scheduledButton.setAlpha(0.0f);
+                                    scheduledButton.setScaleX(0.0f);
+                                    scheduledButton.setTranslationX(0);
                                 }
                             }
-                        });
-                        runningAnimation2.start();
-                        updateFieldRight(0);
-                        if (delegate != null && getVisibility() == VISIBLE) {
-                            delegate.onAttachButtonHidden();
+                            runningAnimation2.playTogether(animators);
+                            runningAnimation2.setDuration(100);
+                            runningAnimation2.addListener(new AnimatorListenerAdapter() {
+                                @Override
+                                public void onAnimationEnd(Animator animation) {
+                                    if (animation.equals(runningAnimation2)) {
+                                        attachLayout.setVisibility(GONE);
+                                        if (hasScheduled && scheduledButton != null && !isIosButtonPlacement()) {
+                                            scheduledButton.setVisibility(GONE);
+                                        }
+                                        runningAnimation2 = null;
+                                        updateScheduledButtonLayoutParams();
+                                        updateFieldRight(0);
+                                    }
+                                }
+
+                                @Override
+                                public void onAnimationCancel(Animator animation) {
+                                    if (animation.equals(runningAnimation2)) {
+                                        runningAnimation2 = null;
+                                    }
+                                }
+                            });
+                            runningAnimation2.start();
+                            updateFieldRight(0);
+                            if (delegate != null && getVisibility() == VISIBLE) {
+                                delegate.onAttachButtonHidden();
+                            }
+                        } else if (!(isStories && isIosButtonPlacement())) {
+                            checkAttachButton(true, 150);
                         }
                     }
 
                     runningAnimation = new AnimatorSet();
 
                     ArrayList<Animator> animators = new ArrayList<>();
+                    if (botButton != null && NekoConfig.useChatAttachMediaMenu.Bool() && !isStories && botButton.getVisibility() == VISIBLE) {
+                        animators.add(ObjectAnimator.ofFloat(botButton, View.SCALE_X, 0.1f));
+                        animators.add(ObjectAnimator.ofFloat(botButton, View.SCALE_Y, 0.1f));
+                        animators.add(ObjectAnimator.ofFloat(botButton, View.ALPHA, 0.0f));
+                    }
                     if (audioVideoButtonContainer.getVisibility() == VISIBLE) {
                         animators.add(ObjectAnimator.ofFloat(audioVideoSendButton, View.SCALE_X, 0.1f));
                         animators.add(ObjectAnimator.ofFloat(audioVideoSendButton, View.SCALE_Y, 0.1f));
@@ -12768,6 +14213,10 @@ public class ChatActivityEnterView extends FrameLayout implements
                         @Override
                         public void onAnimationEnd(Animator animation) {
                             if (animation.equals(runningAnimation)) {
+                                if (NekoConfig.useChatAttachMediaMenu.Bool() && !isStories && botButton != null) {
+                                    botButton.setVisibility(View.GONE);
+                                    updateFieldRight(1);
+                                }
                                 if (caption != null) {
                                     cancelBotButton.setVisibility(VISIBLE);
                                     getSendButtonInternal().setVisibility(GONE);
@@ -12829,28 +14278,34 @@ public class ChatActivityEnterView extends FrameLayout implements
                         expandStickersButton.setAlpha(0.0f);
                         expandStickersButton.setVisibility(GONE);
                     }
-                    if (attachLayout != null) {
-                        attachLayout.setVisibility(GONE);
-                        if (delegate != null && getVisibility() == VISIBLE) {
-                            delegate.onAttachButtonHidden();
-                        }
-                        updateFieldRight(0);
+                    if (attachLayout != null && !isIosInputAppearance()) {
+                        if ((!NekoConfig.useChatAttachMediaMenu.Bool() || isStories) && !(isStories && isIosButtonPlacement())) {
+                            attachLayout.setVisibility(GONE);
+                            if (delegate != null && getVisibility() == VISIBLE) {
+                                delegate.onAttachButtonHidden();
 
-                        if (sideButtons != null) {
-                            sideButtons.showButton(ChatActivitySideControlsButtonsLayout.BUTTON_ATTACH, captionNearAttach && !voiceLiveClipActive(), true);
-                            if (attachButton != null) {
-                                attachButton.setAlpha(attachButtonAlpha = attachHiddenBySend(captionNearAttach) ? 0.0f : 1.0f);
-                                attachButton.setScaleX(attachHiddenBySend(captionNearAttach) ? 0.5f : 1.0f);
-                                attachButton.setScaleY(attachHiddenBySend(captionNearAttach) ? 0.5f : 1.0f);
                             }
-                        } else if (attachButton != null) {
-                            attachButton.setAlpha(attachButtonAlpha = 0.0f);
-                            attachButton.setScaleX(0.5f);
-                            attachButton.setScaleY(0.5f);
+                            updateFieldRight(0);
+
+                            if (sideButtons != null) {
+                                sideButtons.showButton(ChatActivitySideControlsButtonsLayout.BUTTON_ATTACH, captionNearAttach, true);
+                                if (attachButton != null) {
+                                    attachButton.setAlpha(attachButtonAlpha = captionNearAttach ? 0.0f : 1.0f);
+                                    attachButton.setScaleX(captionNearAttach ? 0.5f : 1.0f);
+                                    attachButton.setScaleY(captionNearAttach ? 0.5f : 1.0f);
+                                }
+                            } else if (attachButton != null) {
+                                attachButton.setAlpha(attachButtonAlpha = 0.0f);
+                                attachButton.setScaleX(0.5f);
+                                attachButton.setScaleY(0.5f);
+                            }
+                        } else {
+                            checkAttachButton(true, 0);
+                            updateFieldRight(1);
                         }
                     }
-                    scheduleButtonHidden = true;
-                    if (scheduledButton != null) {
+                    scheduleButtonHidden = !isIosButtonPlacement();
+                    if (scheduledButton != null && !isIosButtonPlacement()) {
                         if (delegate != null && delegate.hasScheduledMessages()) {
                             scheduledButton.setVisibility(GONE);
                             scheduledButton.setTag(null);
@@ -12862,8 +14317,8 @@ public class ChatActivityEnterView extends FrameLayout implements
                     }
                 }
             } else {
-                if (sideButtons != null) {
-                    sideButtons.showButton(ChatActivitySideControlsButtonsLayout.BUTTON_ATTACH, captionNearAttach && !voiceLiveClipActive(), true);
+                if (sideButtons != null && (!NekoConfig.useChatAttachMediaMenu.Bool() || isStories) && !(isStories && isIosButtonPlacement())) {
+                    sideButtons.showButton(ChatActivitySideControlsButtonsLayout.BUTTON_ATTACH, captionNearAttach && !recordShown && !voiceLiveClipActive(), true);
                     if (attachButton != null) {
                         if (attachButtonAnimator != null) {
                             attachButtonAnimator.cancel();
@@ -12900,10 +14355,10 @@ public class ChatActivityEnterView extends FrameLayout implements
                     ArrayList<Animator> animators = new ArrayList<>();
                     animators.add(ObjectAnimator.ofFloat(attachLayout, ATTACH_LAYOUT_ALPHA, 1.0f));
                     animators.add(ObjectAnimator.ofFloat(attachLayout, View.SCALE_X, 1.0f));
-                    if (sideButtons != null) {
+                    if (sideButtons != null && (!NekoConfig.useChatAttachMediaMenu.Bool() || isStories)) {
                         sideButtons.showButton(ChatActivitySideControlsButtonsLayout.BUTTON_ATTACH, false, true);
                     }
-                    if (attachButton != null) {
+                    if (attachButton != null && (!NekoConfig.useChatAttachMediaMenu.Bool() || isStories)) {
                         if (attachButtonAnimator != null) {
                             attachButtonAnimator.cancel();
                             attachButtonAnimator = null;
@@ -12950,6 +14405,7 @@ public class ChatActivityEnterView extends FrameLayout implements
                         }
                     });
                     runningAnimation2.start();
+                    checkAttachButton(false, 150);
                     updateFieldRight(1);
                     if (getVisibility() == VISIBLE) {
                         delegate.onAttachButtonShow();
@@ -12978,9 +14434,7 @@ public class ChatActivityEnterView extends FrameLayout implements
                     animators.add(ObjectAnimator.ofFloat(slowModeButton, View.SCALE_Y, 0.1f));
                     animators.add(ObjectAnimator.ofFloat(slowModeButton, View.ALPHA, 0.0f));
                 } else {
-                    animators.add(ObjectAnimator.ofFloat(getSendButtonInternal(), View.SCALE_X, 0.1f));
-                    animators.add(ObjectAnimator.ofFloat(getSendButtonInternal(), View.SCALE_Y, 0.1f));
-                    animators.add(ObjectAnimator.ofFloat(getSendButtonInternal(), View.ALPHA, 0.0f));
+                    animators.add(animateSendButton(false));
                 }
 
                 runningAnimation.playTogether(animators);
@@ -13034,6 +14488,7 @@ public class ChatActivityEnterView extends FrameLayout implements
                         delegate.onAttachButtonShow();
                     }
                     attachLayout.setVisibility(VISIBLE);
+                    checkAttachButton(false, 0);
                     updateFieldRight(1);
                 }
                 scheduleButtonHidden = false;
@@ -13083,10 +14538,10 @@ public class ChatActivityEnterView extends FrameLayout implements
                     ArrayList<Animator> animators = new ArrayList<>();
                     animators.add(ObjectAnimator.ofFloat(attachLayout, ATTACH_LAYOUT_ALPHA, 1.0f));
                     animators.add(ObjectAnimator.ofFloat(attachLayout, View.SCALE_X, 1.0f));
-                    if (sideButtons != null) {
+                    if (sideButtons != null && (!NekoConfig.useChatAttachMediaMenu.Bool() || isStories)) {
                         sideButtons.showButton(ChatActivitySideControlsButtonsLayout.BUTTON_ATTACH, false, true);
                     }
-                    if (attachButton != null) {
+                    if (attachButton != null && (!NekoConfig.useChatAttachMediaMenu.Bool() || isStories)) {
                         if (attachButtonAnimator != null) {
                             attachButtonAnimator.cancel();
                             attachButtonAnimator = null;
@@ -13110,6 +14565,8 @@ public class ChatActivityEnterView extends FrameLayout implements
                             animators.add(animateScheduledTranslationX(0));
                             if (notifyButton != null && notifyButton.getVisibility() == View.VISIBLE) {
                                 notifyButton.setVisibility(View.GONE);
+                                updateFieldLeftIos();
+                                updateFieldRight(lastAttachVisible);
                             }
                         } else {
                             scheduledButton.setAlpha(1.0f);
@@ -13117,6 +14574,11 @@ public class ChatActivityEnterView extends FrameLayout implements
                             scheduledButton.setScaleY(1.0f);
                             scheduledButton.setTranslationX(0);
                         }
+                    }
+                    if (NekoConfig.useChatAttachMediaMenu.Bool() && !isStories && checkBotButton()) {
+                        animators.add(ObjectAnimator.ofFloat(botButton, View.SCALE_X, 1f));
+                        animators.add(ObjectAnimator.ofFloat(botButton, View.SCALE_Y, 1f));
+                        animators.add(ObjectAnimator.ofFloat(botButton, View.ALPHA, 1f));
                     }
                     runningAnimation2.playTogether(animators);
                     runningAnimation2.setDuration(100);
@@ -13126,6 +14588,12 @@ public class ChatActivityEnterView extends FrameLayout implements
                             if (animation.equals(runningAnimation2)) {
                                 runningAnimation2 = null;
                             }
+                            if (NekoConfig.useChatAttachMediaMenu.Bool() && !isStories && checkBotButton()) {
+                                updateBotButton(true);
+                                updateFieldRight(1);
+                            }
+                            updateScheduledButtonLayoutParams();
+                            updateFieldRight(1);
                         }
 
                         @Override
@@ -13136,6 +14604,7 @@ public class ChatActivityEnterView extends FrameLayout implements
                         }
                     });
                     runningAnimation2.start();
+                    checkAttachButton(false, 150);
                     updateFieldRight(1);
                     if (getVisibility() == VISIBLE) {
                         delegate.onAttachButtonShow();
@@ -13157,9 +14626,10 @@ public class ChatActivityEnterView extends FrameLayout implements
                     alpha = userFull.voice_messages_forbidden && !dictHoldMode ? 0.5f : 1.0f;
                 }
 
+                final float targetAlpha = alpha;
                 animators.add(ObjectAnimator.ofFloat(audioVideoSendButton, View.SCALE_X, 1f));
                 animators.add(ObjectAnimator.ofFloat(audioVideoSendButton, View.SCALE_Y, 1f));
-                animators.add(ObjectAnimator.ofFloat(audioVideoSendButton, View.ALPHA, alpha));
+                animators.add(ObjectAnimator.ofFloat(audioVideoSendButton, View.ALPHA, targetAlpha));
                 if (cancelBotButton.getVisibility() == VISIBLE) {
                     animators.add(ObjectAnimator.ofFloat(cancelBotButton, View.SCALE_X, 0.1f));
                     animators.add(ObjectAnimator.ofFloat(cancelBotButton, View.SCALE_Y, 0.1f));
@@ -13173,9 +14643,7 @@ public class ChatActivityEnterView extends FrameLayout implements
                     animators.add(ObjectAnimator.ofFloat(slowModeButton, View.SCALE_Y, 0.1f));
                     animators.add(ObjectAnimator.ofFloat(slowModeButton, View.ALPHA, 0.0f));
                 } else {
-                    animators.add(ObjectAnimator.ofFloat(getSendButtonInternal(), View.SCALE_X, 0.1f));
-                    animators.add(ObjectAnimator.ofFloat(getSendButtonInternal(), View.SCALE_Y, 0.1f));
-                    animators.add(ObjectAnimator.ofFloat(getSendButtonInternal(), View.ALPHA, 0.0f));
+                    animators.add(animateSendButton(false));
                 }
 
                 runningAnimation.playTogether(animators);
@@ -13184,12 +14652,20 @@ public class ChatActivityEnterView extends FrameLayout implements
                     @Override
                     public void onAnimationEnd(Animator animation) {
                         if (animation.equals(runningAnimation)) {
+                            getSendButtonInternal().setVisibility(GONE);
+                            cancelBotButton.setVisibility(GONE);
+                            if (expandStickersButton != null) {
+                                expandStickersButton.setVisibility(GONE);
+                            }
                             setSlowModeButtonVisible(false);
+                            audioVideoSendButton.setScaleX(1.0f);
+                            audioVideoSendButton.setScaleY(1.0f);
+                            audioVideoSendButton.setAlpha(targetAlpha);
                             runningAnimation = null;
                             runningAnimationType = 0;
-
                             if (audioVideoButtonContainer != null) {
                                 audioVideoButtonContainer.setVisibility(VISIBLE);
+                                audioVideoButtonContainer.invalidate();
                             }
                         }
                     }
@@ -13233,6 +14709,7 @@ public class ChatActivityEnterView extends FrameLayout implements
                     updateAttachLayoutParams();
                     attachLayout.setScaleX(1.0f);
                     attachLayout.setVisibility(VISIBLE);
+                    checkAttachButton(false, 0);
                     updateFieldRight(1);
                 }
                 if (attachButton != null) {
@@ -13279,13 +14756,131 @@ public class ChatActivityEnterView extends FrameLayout implements
     }
 
     private int lastAttachVisible;
-    private void updateFieldRight(int attachVisible) {
-        lastAttachVisible = attachVisible;
-        if (messageEditText == null || (editingMessageObject != null && !editingMessageObject.needResendWhenEdit())) {
+
+    private void updateIosLayoutSeeds() {
+        iosGapDp = isCompactInputSize() ? 2 : 8;
+        attachGravity = isIosButtonPlacement() ? (Gravity.BOTTOM | Gravity.LEFT) : (Gravity.BOTTOM | Gravity.RIGHT);
+        fieldLeftDp = isIosButtonPlacement() ? (IOS_LEFT_EDGE_MARGIN_DP + DEFAULT_HEIGHT + iosGapDp) : 52;
+        attachLayoutRightDp = isIosButtonPlacement() ? 0 : DEFAULT_HEIGHT;
+        emojiGravity = isIosButtonPlacement() ? (Gravity.BOTTOM | Gravity.RIGHT) : (Gravity.BOTTOM | Gravity.LEFT);
+        fieldRightDp = isIosButtonPlacement() ? (DEFAULT_HEIGHT + iosGapDp * 2) : (isChat ? 50 : 2);
+        emojiLeftDp = isIosButtonPlacement() ? 0 : 2;
+        emojiRightDp = isIosButtonPlacement() ? iosGapDp : 0;
+        aiButtonGravity = isIosButtonPlacement() ? (Gravity.TOP | Gravity.RIGHT) : (Gravity.TOP | Gravity.LEFT);
+        aiButtonRightMarginDp = isIosButtonPlacement() ? (DEFAULT_HEIGHT + iosGapDp) : 0;
+    }
+
+    private int resolveAttachGroupWidthDp() {
+        if (attachLayout == null || attachLayout.getVisibility() != VISIBLE) {
+            return 0;
+        }
+        int widthDp = 0;
+        for (int i = 0; i < attachLayout.getChildCount(); i++) {
+            View child = attachLayout.getChildAt(i);
+            if (child.getVisibility() == VISIBLE && child.getAlpha() > 0) {
+                widthDp += child == botButton ? BOT_BUTTON_WIDTH_DP : DEFAULT_HEIGHT;
+            }
+        }
+        return widthDp;
+    }
+
+    private void updateFieldLeftIos() {
+        if (messageEditText == null) {
             return;
         }
+        if (!isIosButtonPlacement() && editingMessageObject != null && !editingMessageObject.needResendWhenEdit()) {
+            return;
+        }
+        int cursorDp = IOS_LEFT_EDGE_MARGIN_DP;
+        boolean hasLeftAttach = false;
+        if (attachButton != null && attachButton.getVisibility() == VISIBLE && (attachButtonAlpha > 0 || isAttachRestorePending)) {
+            setLeftMarginDp(attachButton, IOS_LEFT_EDGE_MARGIN_DP);
+            cursorDp += DEFAULT_HEIGHT + iosGapDp;
+            hasLeftAttach = true;
+        } else if (editingMessageObject != null) {
+            cursorDp += iosGapDp;
+        } else if (!isIosInputAppearance()) {
+            cursorDp += NO_ICON_TEXT_INSET_DP;
+        }
+        if (isIosInputAppearance() && !(isStories && isIosButtonPlacement() && hasLeftAttach)) {
+            cursorDp += CAPSULE_INSET_DP;
+        }
+        if (senderSelectView != null && (senderSelectView.getVisibility() == VISIBLE || isSenderSelectSlotReserved)) {
+            if (senderSelectView.getVisibility() == VISIBLE) {
+                setLeftMarginDp(senderSelectView, cursorDp);
+            }
+            cursorDp += SENDER_SELECT_WIDTH_DP + iosGapDp;
+        }
+        int attachGroupWidthDp = resolveAttachGroupWidthDp();
+        if (attachGroupWidthDp > 0) {
+            setLeftMarginDp(attachLayout, cursorDp);
+            cursorDp += attachGroupWidthDp + iosGapDp;
+        }
+        if (botCommandsMenuButton != null && botCommandsMenuButton.getVisibility() == VISIBLE) {
+            int botCommandsWidthDp = botCommandsMenuButton.getMeasuredWidth() > 0
+                    ? Math.round(botCommandsMenuButton.getMeasuredWidth() / AndroidUtilities.density)
+                    : BOT_COMMANDS_MIN_WIDTH_DP;
+            setLeftMarginDp(botCommandsMenuButton, cursorDp);
+            cursorDp += botCommandsWidthDp + (isCompactInputSize() ? COMPACT_TEXT_INSET_DP : NO_ICON_TEXT_INSET_DP);
+        }
+        boolean hasInsideIcon = attachGroupWidthDp > 0
+                || (senderSelectView != null && (senderSelectView.getVisibility() == VISIBLE || isSenderSelectSlotReserved))
+                || (botCommandsMenuButton != null && botCommandsMenuButton.getVisibility() == VISIBLE);
+        if (isIosInputAppearance() && !hasInsideIcon) {
+            cursorDp += NO_ICON_TEXT_INSET_DP;
+        }
+        setLeftMarginDp(messageEditText, cursorDp);
+        if (richDraftPreview != null) {
+            setLeftMarginDp(richDraftPreview, cursorDp - 8);
+        }
+    }
+
+    private void setLeftMarginDp(View view, int leftMarginDp) {
+        MarginLayoutParams layoutParams = (MarginLayoutParams) view.getLayoutParams();
+        int leftMarginPx = dp(leftMarginDp);
+        if (layoutParams.leftMargin != leftMarginPx) {
+            layoutParams.leftMargin = leftMarginPx;
+            view.setLayoutParams(layoutParams);
+        }
+    }
+
+    private void updateFieldRight(int attachVisible) {
+        lastAttachVisible = attachVisible;
+        if (messageEditText == null || (!isIosButtonPlacement() && editingMessageObject != null && !editingMessageObject.needResendWhenEdit())) {
+            return;
+        }
+        updateScheduledButtonLayoutParams();
         FrameLayout.LayoutParams layoutParams = (FrameLayout.LayoutParams) messageEditText.getLayoutParams();
         int oldRightMargin = layoutParams.rightMargin;
+        if (isIosButtonPlacement()) {
+            int reserve = (editingMessageObject == null && scheduledButton != null && scheduledButton.getVisibility() == VISIBLE) ? DEFAULT_HEIGHT : 0;
+            int fieldRightMarginDp = fieldRightDp;
+            boolean hasInsideRightIcon = emojiButton != null && emojiButton.getVisibility() == VISIBLE && emojiButton.getAlpha() > 0;
+            if (isIosInputAppearance() && !hasInsideRightIcon) {
+                fieldRightMarginDp = DEFAULT_HEIGHT + iosGapDp + NO_ICON_TEXT_INSET_DP;
+            }
+            layoutParams.rightMargin = dp(fieldRightMarginDp + reserve);
+            if (oldRightMargin != layoutParams.rightMargin) {
+                messageEditText.setLayoutParams(layoutParams);
+            }
+            if (emojiButton != null) {
+                MarginLayoutParams emojiLayoutParams = (MarginLayoutParams) emojiButton.getLayoutParams();
+                int emojiRightMarginPx = dp(emojiRightDp + reserve);
+                if (emojiLayoutParams.rightMargin != emojiRightMarginPx) {
+                    emojiLayoutParams.rightMargin = emojiRightMarginPx;
+                    emojiButton.setLayoutParams(emojiLayoutParams);
+                }
+            }
+            if (recordedAudioPanel != null) {
+                FrameLayout.LayoutParams recordedLayoutParams = (FrameLayout.LayoutParams) recordedAudioPanel.getLayoutParams();
+                // [IOS-VOICE-STRIP] the capsule already stops before the send button; the strip ends with it
+                recordedLayoutParams.rightMargin = editingMessageObject == null
+                        ? (isIosInputAppearance() ? 0 : Math.max(0, sendButton.width() - dp(DEFAULT_HEIGHT)))
+                        : 0;
+                recordedAudioPanel.setLayoutParams(recordedLayoutParams);
+            }
+            return;
+        }
         if (isStories && isLiveComment) {
             layoutParams.rightMargin = dp(suggestButtonVisible ? 50 : 2) + Math.max(0, sendButton.width() - dp(DEFAULT_HEIGHT));
         } else if ((attachVisible == 1 || attachVisible == 2/* && layoutParams.rightMargin != dp(2)*/) && !dictTypingIntoField()) {
@@ -13301,11 +14896,29 @@ public class ChatActivityEnterView extends FrameLayout implements
                 layoutParams.rightMargin += dp(48);
             }
         } else {
-            if (scheduledButton != null && scheduledButton.getTag() != null) {
-                layoutParams.rightMargin = dp(50);
+            boolean isScheduledVisible = scheduledButton != null && scheduledButton.getVisibility() == VISIBLE && !scheduleButtonHidden;
+            boolean isPaperclipVisible = attachVisible != 0 && attachButton != null && attachButton.getVisibility() == VISIBLE && attachButtonAlpha > 0f;
+            if (isScheduledVisible) {
+                int scheduledRightMargin = ((FrameLayout.LayoutParams) scheduledButton.getLayoutParams()).rightMargin;
+                layoutParams.rightMargin = scheduledRightMargin + dp(DEFAULT_HEIGHT + RIGHT_CLUSTER_GAP_DP);
+            } else if (isPaperclipVisible) {
+                layoutParams.rightMargin = dp(DEFAULT_HEIGHT + RIGHT_CLUSTER_GAP_DP);
             } else {
-                layoutParams.rightMargin = dp(2);
+                layoutParams.rightMargin = isIosInputAppearance()
+                        ? dp(iosGapDp + CAPSULE_INSET_DP + NO_ICON_TEXT_INSET_DP)
+                        : dp(2);
             }
+        }
+        boolean isScheduledShown = scheduledButton != null && scheduledButton.getVisibility() == VISIBLE;
+        int attachGroupWidthDp = isScheduledShown ? 0 : resolveAttachGroupWidthDp();
+        if (attachGroupWidthDp > 0) {
+            layoutParams.rightMargin += dp(attachGroupWidthDp + RIGHT_CLUSTER_GAP_DP);
+        }
+        boolean isBellVisible = notifyButton != null && notifyButton.getVisibility() == VISIBLE
+                && attachLayout != null && attachLayout.getVisibility() == VISIBLE;
+        if (isBellVisible) {
+            int bellClusterDp = DEFAULT_HEIGHT + RIGHT_CLUSTER_GAP_DP + Math.max(attachGroupWidthDp, DEFAULT_HEIGHT);
+            layoutParams.rightMargin = Math.max(layoutParams.rightMargin, dp(bellClusterDp));
         }
         if (dictHold() && recordingAudioVideo) {
             layoutParams.rightMargin = dictCircleMargin(); // [DICT-VOICE] the text stops before the send circle (paused too)
@@ -13319,7 +14932,10 @@ public class ChatActivityEnterView extends FrameLayout implements
         }
         if (recordedAudioPanel != null) {
             FrameLayout.LayoutParams layoutParams2 = (FrameLayout.LayoutParams) recordedAudioPanel.getLayoutParams();
-            layoutParams2.rightMargin = editingMessageObject == null ? Math.max(0, sendButton.width() - dp(DEFAULT_HEIGHT)) : 0;
+            // [IOS-VOICE-STRIP] appearance off / placement on: the strip ends at the capsule's right edge
+            layoutParams2.rightMargin = editingMessageObject == null
+                    ? (isIosInputAppearance() ? dp(DEFAULT_HEIGHT + iosGapDp) : Math.max(0, sendButton.width() - dp(DEFAULT_HEIGHT)))
+                    : 0;
             recordedAudioPanel.setLayoutParams(layoutParams2);
         }
     }
@@ -13601,6 +15217,11 @@ public class ChatActivityEnterView extends FrameLayout implements
 
             runningAnimationAudio = new AnimatorSet();
             //EXIT TRANSITION
+            if (isIosButtonPlacement()) {
+                isAttachRestorePending = true;
+                updateFieldLeftIos();
+            }
+
             if (shouldShowFastTransition || recordState == RECORD_STATE_CANCEL_BY_TIME) {
                 if (audioVideoSendButton != null) {
                     audioVideoSendButton.setVisibility(View.VISIBLE);
@@ -13634,7 +15255,8 @@ public class ChatActivityEnterView extends FrameLayout implements
                     audioVideoSendButton.setScaleX(1f);
                     audioVideoSendButton.setScaleY(1f);
                     runningAnimationAudio.playTogether(ObjectAnimator.ofFloat(audioVideoButtonContainer, View.ALPHA, 1));
-                    audioVideoSendButton.setState(isInVideoMode() ? ChatActivityEnterViewAnimatedIconView.State.VIDEO : ChatActivityEnterViewAnimatedIconView.State.VOICE, true);
+                    if (!NekoConfig.useChatAttachMediaMenu.Bool() || isStories)
+                        audioVideoSendButton.setState(isInVideoMode() ? ChatActivityEnterViewAnimatedIconView.State.VIDEO : ChatActivityEnterViewAnimatedIconView.State.VOICE, true);
                 }
                 if (scheduledButton != null) {
                     runningAnimationAudio.playTogether(
@@ -13807,10 +15429,12 @@ public class ChatActivityEnterView extends FrameLayout implements
                     messageEditText.setAlpha(0f);
 
                     if (audioVideoSendButton != null) {
-                        audioVideoSendButton.setState(isInVideoMode() ? ChatActivityEnterViewAnimatedIconView.State.VIDEO : ChatActivityEnterViewAnimatedIconView.State.VOICE, animated);
-                        audioVideoButtonContainer.setAlpha(1f);
-                        audioVideoButtonContainer.setScaleX(1f);
-                        audioVideoButtonContainer.setScaleY(1f);
+                        if (!NekoConfig.useChatAttachMediaMenu.Bool() || isStories) {
+                            audioVideoSendButton.setState(isInVideoMode() ? ChatActivityEnterViewAnimatedIconView.State.VIDEO : ChatActivityEnterViewAnimatedIconView.State.VOICE, animated);
+                            audioVideoButtonContainer.setAlpha(1f);
+                            audioVideoButtonContainer.setScaleX(1f);
+                            audioVideoButtonContainer.setScaleY(1f);
+                        }
                     }
                     if (botCommandsMenuButton != null) {
                         botCommandsMenuButton.setAlpha(0f);
@@ -13891,7 +15515,8 @@ public class ChatActivityEnterView extends FrameLayout implements
                             ObjectAnimator.ofFloat(audioVideoButtonContainer, View.SCALE_X, 1),
                             ObjectAnimator.ofFloat(audioVideoButtonContainer, View.SCALE_Y, 1)
                         );
-                        audioVideoSendButton.setState(isInVideoMode() ? ChatActivityEnterViewAnimatedIconView.State.VIDEO : ChatActivityEnterViewAnimatedIconView.State.VOICE, true);
+                        if (!NekoConfig.useChatAttachMediaMenu.Bool() || isStories)
+                            audioVideoSendButton.setState(isInVideoMode() ? ChatActivityEnterViewAnimatedIconView.State.VIDEO : ChatActivityEnterViewAnimatedIconView.State.VOICE, true);
                     }
                     if (botCommandsMenuButton != null) {
                         iconsAnimator.playTogether(
@@ -13973,7 +15598,16 @@ public class ChatActivityEnterView extends FrameLayout implements
                 recordIsCanceled = true;
                 isRecordingStateChanged();
                 final Animator vtSeq = createRecordCancelDust(); // [VOICE-TRASH] dot → bin, button → dust → bin → smiley
-                if (vtSeq != null) AndroidUtilities.runOnUIThread(this::earlyClipReturn, 80); // [CLIP-WITH-MIC] user 11-25
+                // [BIN-CLIP-SEQUENCE] user 12-08: as on the paused path, the clip returns once the bin has turned into the
+                // smiley (the vtSeq's end), not mid-dust — before the fix it came at 80 ms, while the bin was still opening
+                if (vtSeq != null) {
+                    vtSeq.addListener(new AnimatorListenerAdapter() {
+                        @Override
+                        public void onAnimationEnd(Animator animation) {
+                            earlyClipReturn();
+                        }
+                    });
+                }
                 AnimatorSet iconsAnimator = new AnimatorSet();
                 if (vtSeq == null)
                 iconsAnimator.playTogether(
@@ -14010,12 +15644,17 @@ public class ChatActivityEnterView extends FrameLayout implements
                 );
 
                 if (recordState != RECORD_STATE_CANCEL_BY_GESTURE) {
+                    AnimatorSet attachIconAnimator = null;
                     audioVideoButtonContainer.setScaleX(0);
                     audioVideoButtonContainer.setScaleY(0);
 
-                    if (attachButton != null && attachButton.getVisibility() == View.VISIBLE) {
-                        attachButton.setScaleX(0.5f);
-                        attachButton.setScaleY(0.5f);
+                    if (attachButton != null) {
+                        if (NekoConfig.useChatAttachMediaMenu.Bool() && !isStories) {
+                            checkAttachButton(false, 150);
+                        } else if (attachButton.getVisibility() == View.VISIBLE) {
+                            attachButton.setScaleX(0.5f);
+                            attachButton.setScaleY(0.5f);
+                        }
                     }
 
                     if (botButton != null && botButton.getVisibility() == View.VISIBLE) {
@@ -14034,6 +15673,23 @@ public class ChatActivityEnterView extends FrameLayout implements
                             attachButtonAnimator.cancel();
                             attachButtonAnimator = null;
                         }
+                        if (isIosButtonPlacement()) {
+                            attachIconAnimator = new AnimatorSet();
+                            attachIconAnimator.playTogether(
+                                ObjectAnimator.ofFloat(attachLayout, ATTACH_LAYOUT_ALPHA, 1f),
+                                ObjectAnimator.ofFloat(attachLayout, ATTACH_LAYOUT_TRANSLATION_X, 0),
+                                ObjectAnimator.ofFloat(attachButton, View.ALPHA, attachButtonAlpha = 1.0f),
+                                ObjectAnimator.ofFloat(attachButton, View.SCALE_X, 1.0f),
+                                ObjectAnimator.ofFloat(attachButton, View.SCALE_Y, 1.0f)
+                            );
+                            attachIconAnimator.setDuration(150);
+                            attachIconAnimator.addListener(new AnimatorListenerAdapter() {
+                                @Override
+                                public void onAnimationStart(Animator animation) {
+                                    updateSendAsButton();
+                                }
+                            });
+                        } else {
                         prepareAttachReturn(); // [ATTACH-RETURN] a short slide + a light scale instead of the full path from the button
                         iconsAnimator.playTogether(
                             ObjectAnimator.ofFloat(attachLayout, ATTACH_LAYOUT_ALPHA, voiceLiveClipActive() || dictRightStayHidden ? 0f : 1f) /* [VTT-CLIP-AWAY] */,
@@ -14045,12 +15701,15 @@ public class ChatActivityEnterView extends FrameLayout implements
                             ObjectAnimator.ofFloat(attachButton, View.SCALE_X, 1.0f),
                             ObjectAnimator.ofFloat(attachButton, View.SCALE_Y, 1.0f)
                         );
+                        }
                     }
                     if (sideButtons != null) {
                         sideButtons.showButton(ChatActivitySideControlsButtonsLayout.BUTTON_ATTACH, false, true);
                     }
                     if (botButton != null) {
                         iconsAnimator.playTogether(
+                                ObjectAnimator.ofFloat(botButton, View.ALPHA, 1f),
+                                ObjectAnimator.ofFloat(botButton, View.TRANSLATION_X, 0),
                                 ObjectAnimator.ofFloat(botButton, View.SCALE_X, 1f),
                                 ObjectAnimator.ofFloat(botButton, View.SCALE_Y, 1f)
                         );
@@ -14059,7 +15718,8 @@ public class ChatActivityEnterView extends FrameLayout implements
                         iconsAnimator.playTogether(ObjectAnimator.ofFloat(audioVideoButtonContainer, View.ALPHA, 1));
                         iconsAnimator.playTogether(ObjectAnimator.ofFloat(audioVideoButtonContainer, View.SCALE_X, 1));
                         iconsAnimator.playTogether(ObjectAnimator.ofFloat(audioVideoButtonContainer, View.SCALE_Y, 1));
-                        audioVideoSendButton.setState(isInVideoMode() ? ChatActivityEnterViewAnimatedIconView.State.VIDEO : ChatActivityEnterViewAnimatedIconView.State.VOICE, true);
+                        if (!NekoConfig.useChatAttachMediaMenu.Bool() || isStories)
+                            audioVideoSendButton.setState(isInVideoMode() ? ChatActivityEnterViewAnimatedIconView.State.VIDEO : ChatActivityEnterViewAnimatedIconView.State.VOICE, true);
                     }
                     if (scheduledButton != null) {
                         iconsAnimator.playTogether(
@@ -14067,7 +15727,11 @@ public class ChatActivityEnterView extends FrameLayout implements
                             animateScheduledTranslationX(0)
                         );
                     }
+                    if (attachIconAnimator != null) {
+                        runningAnimationAudio.play(attachIconAnimator).after(iconsAnimator);
+                    }
                 } else {
+                    AnimatorSet attachIconAnimator = null;
                     AnimatorSet icons2 = new AnimatorSet();
                     if (recordState != RECORD_STATE_CANCEL_BY_GESTURE) {
                         // [DICTATION] by gesture the returning record circle hands off to the mic itself (full opacity at landing)
@@ -14078,6 +15742,23 @@ public class ChatActivityEnterView extends FrameLayout implements
                             attachButtonAnimator.cancel();
                             attachButtonAnimator = null;
                         }
+                        if (isIosButtonPlacement()) {
+                            attachIconAnimator = new AnimatorSet();
+                            attachIconAnimator.playTogether(
+                                ObjectAnimator.ofFloat(attachLayout, ATTACH_LAYOUT_TRANSLATION_X, 0),
+                                ObjectAnimator.ofFloat(attachLayout, ATTACH_LAYOUT_ALPHA, 1f),
+                                ObjectAnimator.ofFloat(attachButton, View.ALPHA, attachButtonAlpha = 1.0f),
+                                ObjectAnimator.ofFloat(attachButton, View.SCALE_X, 1.0f),
+                                ObjectAnimator.ofFloat(attachButton, View.SCALE_Y, 1.0f)
+                            );
+                            attachIconAnimator.setDuration(150);
+                            attachIconAnimator.addListener(new AnimatorListenerAdapter() {
+                                @Override
+                                public void onAnimationStart(Animator animation) {
+                                    updateSendAsButton();
+                                }
+                            });
+                        } else {
                         prepareAttachReturn(); // [ATTACH-RETURN] a short slide + a light scale instead of the full path from the button
                         icons2.playTogether(
                             ObjectAnimator.ofFloat(attachLayout, ATTACH_LAYOUT_TRANSLATION_X, 0),
@@ -14089,6 +15770,7 @@ public class ChatActivityEnterView extends FrameLayout implements
                             ObjectAnimator.ofFloat(attachButton, View.SCALE_X, 1.0f),
                             ObjectAnimator.ofFloat(attachButton, View.SCALE_Y, 1.0f)
                         );
+                        }
                     }
                     if (sideButtons != null) {
                         sideButtons.showButton(ChatActivitySideControlsButtonsLayout.BUTTON_ATTACH, false, true);
@@ -14113,6 +15795,9 @@ public class ChatActivityEnterView extends FrameLayout implements
                         }
                     });
                     runningAnimationAudio.playTogether(icons2);
+                    if (attachIconAnimator != null) {
+                        runningAnimationAudio.play(attachIconAnimator).after(iconsAnimator);
+                    }
                 }
 
                 iconsAnimator.setDuration(150);
@@ -14210,7 +15895,8 @@ public class ChatActivityEnterView extends FrameLayout implements
                     audioVideoSendButton.setScaleX(1f);
                     audioVideoSendButton.setScaleY(1f);
                     iconsAnimator.playTogether(ObjectAnimator.ofFloat(audioVideoButtonContainer, View.ALPHA, 1));
-                    audioVideoSendButton.setState(isInVideoMode() ? ChatActivityEnterViewAnimatedIconView.State.VIDEO : ChatActivityEnterViewAnimatedIconView.State.VOICE, true);
+                    if (!NekoConfig.useChatAttachMediaMenu.Bool() || isStories)
+                        audioVideoSendButton.setState(isInVideoMode() ? ChatActivityEnterViewAnimatedIconView.State.VIDEO : ChatActivityEnterViewAnimatedIconView.State.VOICE, true);
                 }
                 if (attachLayout != null) {
                     if (attachButtonAnimator != null) {
@@ -14295,13 +15981,18 @@ public class ChatActivityEnterView extends FrameLayout implements
             }
         }
         delegate.onAudioVideoInterfaceUpdated();
-        updateSendAsButton();
+        // skip the immediate restore — cancelRecordInterfaceInternal() re-shows the avatar when the exit animation ends (same chaining as attach 769cd3e)
+        if (recordingAudioVideo || runningAnimationAudio == null || !runningAnimationAudio.isRunning()
+                || (senderSelectView != null && senderSelectView.getVisibility() == View.VISIBLE)) {
+            updateSendAsButton();
+        }
         lastRecordState = recordState;
         dictUpdateControlsShift(); // [DICT-VOICE] the recording's start / end
         if (dictHoldMode) updateFieldRight(lastAttachVisible); // [DICT-VOICE] the circle's margin comes / goes with its UI
     }
 
     private void cancelRecordInterfaceInternal() {
+        isAttachRestorePending = false;
         if (recordPanel != null) {
             recordPanel.setVisibility(GONE);
         }
@@ -14403,25 +16094,42 @@ public class ChatActivityEnterView extends FrameLayout implements
                 openKeyboard();
             }
         } else {
-            if (slowModeTimer > 0 && !isInScheduleMode()) {
-                if (delegate != null) {
-                    delegate.onUpdateSlowModeButton(slowModeButton, true, slowModeButton.getText());
-                }
-                return;
-            }
-            TLRPC.User user = messageObject != null && DialogObject.isChatDialog(dialog_id) ? accountInstance.getMessagesController().getUser(messageObject.messageOwner.from_id.user_id) : null;
-            SendMessagesHelper.SendMessageParams sendMessageParams;
-            if ((botCount != 1 || username) && user != null && user.bot && !command.contains("@")) {
-                sendMessageParams = SendMessagesHelper.SendMessageParams.of(String.format(Locale.US, "%s@%s", command, UserObject.getPublicUsername(user)), dialog_id, replyingMessageObject, getThreadMessage(), null, false, null, null, null, true, 0, 0, null, false);
+            // NagramX: Ask before sending bot command
+            if (NaConfig.INSTANCE.getDisableClickCommandToSend().Bool()) {
+                AlertDialog.Builder builder = new AlertDialog.Builder(parentActivity);
+                builder.setTitle(LocaleController.getString(R.string.botCommandConfirmTitle));
+                String message = String.format(LocaleController.getString(R.string.botCommandConfirmText), command);
+                builder.setMessage(message);
+                builder.setPositiveButton(LocaleController.getString(R.string.OK), (dialogInterface, i) -> {
+                    sendCommand(command, effectId, messageObject, username, botCount);
+                });
+                builder.setNegativeButton(LocaleController.getString(R.string.Cancel), null);
+                parentFragment.showDialog(builder.create());
             } else {
-                sendMessageParams = SendMessagesHelper.SendMessageParams.of(command, dialog_id, replyingMessageObject, getThreadMessage(), null, false, null, null, null, true, 0, 0, null, false);
+                sendCommand(command, effectId, messageObject, username, botCount);
             }
-            sendMessageParams.sendMessageChatArguments = parentFragment != null ? parentFragment.getMessageChatSendParams() : null;
-            sendMessageParams.effect_id = effectId;
-            sendButton.setEffect(effectId = 0);
-            applyStoryToSendMessageParams(sendMessageParams);
-            SendMessagesHelper.getInstance(currentAccount).sendMessage(sendMessageParams);
         }
+    }
+
+    private void sendCommand(String command, long effectId, MessageObject messageObject, boolean username, int botCount) {
+        if (slowModeTimer > 0 && !isInScheduleMode()) {
+            if (delegate != null) {
+                delegate.onUpdateSlowModeButton(slowModeButton, true, slowModeButton.getText());
+            }
+            return;
+        }
+        TLRPC.User user = messageObject != null && DialogObject.isChatDialog(dialog_id) ? accountInstance.getMessagesController().getUser(messageObject.messageOwner.from_id.user_id) : null;
+        SendMessagesHelper.SendMessageParams sendMessageParams;
+        if ((botCount != 1 || username) && user != null && user.bot && !command.contains("@")) {
+            sendMessageParams = SendMessagesHelper.SendMessageParams.of(String.format(Locale.US, "%s@%s", command, UserObject.getPublicUsername(user)), dialog_id, replyingMessageObject, getThreadMessage(), null, false, null, null, null, true, 0, 0, null, false);
+        } else {
+            sendMessageParams = SendMessagesHelper.SendMessageParams.of(command, dialog_id, replyingMessageObject, getThreadMessage(), null, false, null, null, null, true, 0, 0, null, false);
+        }
+        sendMessageParams.sendMessageChatArguments = parentFragment != null ? parentFragment.getMessageChatSendParams() : null;
+        sendMessageParams.effect_id = effectId;
+        sendButton.setEffect(effectId = 0);
+        applyStoryToSendMessageParams(sendMessageParams);
+        SendMessagesHelper.getInstance(currentAccount).sendMessage(sendMessageParams);
     }
 
     public void setEditingBusinessLink(TL_account.TL_businessChatLink businessLink) {
@@ -14440,7 +16148,7 @@ public class ChatActivityEnterView extends FrameLayout implements
             doneButton.setScaleX(0.1f);
             doneButton.setScaleY(0.1f);
             doneButton.setAlpha(0.0f);
-            doneButton.animate().alpha(1f).scaleX(1).scaleY(1).setDuration(150).setInterpolator(CubicBezierInterpolator.DEFAULT).start();
+            doneButton.animate().alpha(1f).scaleX(1).scaleY(1).setDuration(150).setInterpolator(CubicBezierInterpolator.DEFAULT).withEndAction(() -> textFieldContainer.invalidate()).start();
 
             currentLimit = accountInstance.getMessagesController().getMaxMessageLength();
             final Paint.FontMetricsInt fontMetricsInt;
@@ -14613,7 +16321,7 @@ public class ChatActivityEnterView extends FrameLayout implements
             doneButton.setScaleX(0.1f);
             doneButton.setScaleY(0.1f);
             doneButton.setAlpha(0.0f);
-            doneButton.animate().alpha(1f).scaleX(1).scaleY(1).setDuration(150).setInterpolator(CubicBezierInterpolator.DEFAULT).start();
+            doneButton.animate().alpha(1f).scaleX(1).scaleY(1).setDuration(150).setInterpolator(CubicBezierInterpolator.DEFAULT).withEndAction(() -> textFieldContainer.invalidate()).start();
 
             CharSequence editingText;
             if (caption) {
@@ -14664,7 +16372,7 @@ public class ChatActivityEnterView extends FrameLayout implements
             openKeyboard();
             if (messageEditText != null) {
                 FrameLayout.LayoutParams layoutParams = (FrameLayout.LayoutParams) messageEditText.getLayoutParams();
-                layoutParams.rightMargin = dp(4);
+                layoutParams.rightMargin = dp(isIosButtonPlacement() ? fieldRightDp : (isIosInputAppearance() ? (iosGapDp + CAPSULE_INSET_DP) : 4));
                 messageEditText.setLayoutParams(layoutParams);
             }
             if (recordedAudioPanel != null) {
@@ -14686,6 +16394,7 @@ public class ChatActivityEnterView extends FrameLayout implements
             if (scheduledButton != null) {
                 scheduledButton.setVisibility(GONE);
             }
+            updateFieldRight(0);
         } else {
             if (setTextFieldRunnable != null) {
                 AndroidUtilities.cancelRunOnUIThread(setTextFieldRunnable);
@@ -14783,6 +16492,7 @@ public class ChatActivityEnterView extends FrameLayout implements
             if (getVisibility() == VISIBLE) {
                 delegate.onAttachButtonShow();
             }
+            checkAttachButton(false, 0);
             updateFieldRight(1);
         }
         updateFieldHint(true);
@@ -14945,6 +16655,7 @@ public class ChatActivityEnterView extends FrameLayout implements
             getSendButtonInternal().setAlpha(lerp(fromAlpha, toAlpha, t));
             getSendButtonInternal().setScaleX(lerp(fromScaleX, toScaleX, t));
             getSendButtonInternal().setScaleY(lerp(fromScaleY, toScaleY, t));
+            sendButtonContainer.invalidate();
         });
         return a;
     }
@@ -14965,62 +16676,15 @@ public class ChatActivityEnterView extends FrameLayout implements
         return trendingStickersAlert;
     }
 
-    // [INPUT-ICON-VIBRANT] (from Anim) Night: the attach / emoji glyphs and the "Message" placeholder are drawn white through
-    // a hardware layer that adds them (PLUS) over the input island's blurred backdrop — see-through, tinted by what's
-    // behind. Typed text stays solid: the field's layer exists only while it is empty.
-    private Paint iosIconLayerPaint, iosHintLayerPaint;
-    private boolean iosIconVibrantOn;
-    private static final float ICON_GLYPH_A = .70f, ICON_HINT_A = .54f, ICON_TINT_K = .20f;
-
-    private void checkIosIconVibrant() {
-        final boolean on = Build.VERSION.SDK_INT >= 29 && (resourcesProvider != null ? resourcesProvider.isDark() : Theme.isCurrentThemeDark());
-        if (on) {
-            if (iosIconLayerPaint == null) iosIconLayerPaint = new Paint();
-            if (iosHintLayerPaint == null) iosHintLayerPaint = new Paint();
-            for (Paint lp : new Paint[]{iosIconLayerPaint, iosHintLayerPaint}) {
-                lp.setBlendMode(android.graphics.BlendMode.PLUS);
-                lp.setColorFilter(new PorterDuffColorFilter(0xFFFFFFFF, PorterDuff.Mode.SRC_IN));
-            }
-            iosIconLayerPaint.setAlpha(Math.round(255 * ICON_GLYPH_A));
-            // attach / emoji: white with 20 % of the composer's blue (the send button's)
-            iosIconLayerPaint.setColorFilter(new PorterDuffColorFilter(ColorUtils.blendARGB(0xFFFFFFFF, getThemedColor(Theme.key_chat_messagePanelSend) | 0xFF000000, ICON_TINT_K), PorterDuff.Mode.SRC_IN));
-            iosHintLayerPaint.setAlpha(Math.round(255 * ICON_HINT_A));
-            iosIconVibrantOn = true;
-            setIosIconLayer(emojiButton, true, iosIconLayerPaint);
-            setIosIconLayer(attachButton, true, iosIconLayerPaint);
-            setIosIconLayer(messageEditText, messageEditText != null && messageEditText.length() == 0, iosHintLayerPaint);
-        } else if (iosIconVibrantOn) {
-            iosIconVibrantOn = false;
-            setIosIconLayer(emojiButton, false, null);
-            setIosIconLayer(attachButton, false, null);
-            setIosIconLayer(messageEditText, false, null);
-        }
-    }
-
     @Override
     protected void onAttachedToWindow() {
         super.onAttachedToWindow();
-        checkIosIconVibrant(); // [INPUT-ICON-VIBRANT] the first frame already (updateColors comes only on a theme change)
-    }
-
-    /** [INPUT-ICON-VIBRANT] Night: the layer paint the hold-state glyphs (lock, ^, slide text) are added through, as attach / emoji; null otherwise */
-    Paint nightGlyphLayer() {
-        return iosIconVibrantOn ? iosIconLayerPaint : null;
-    }
-
-    private void setIosIconLayer(View v, boolean on, Paint layerPaint) {
-        if (v == null) return;
-        if (on) {
-            v.setLayerType(View.LAYER_TYPE_HARDWARE, layerPaint);
-        } else if (v.getLayerType() != View.LAYER_TYPE_NONE) {
-            v.setLayerType(View.LAYER_TYPE_NONE, null);
-        }
+        applyInputBarTextSize();
     }
 
     @Override
     public void updateColors() {
         updateColorsExtra();
-        checkIosIconVibrant(); // [INPUT-ICON-VIBRANT]
         if (dictation != null) { // [DICTATION]
             dictation.updateColors();
         }
@@ -15068,13 +16732,7 @@ public class ChatActivityEnterView extends FrameLayout implements
         if (botKeyboardView != null) {
             botKeyboardView.updateColors();
         }
-        // emojiButton / deleteRichDraftButton / sendOutlineView icon colors are ThemeBind bindings
-        final int audioVideoColor = audioVideoButtonContainerForbidden ? getThemedColor(Theme.key_glass_defaultIcon) : Color.WHITE;
-        if (audioVideoSendButton != null && (!audioVideoColorApplied || audioVideoColor != lastAudioVideoColor)) {
-            audioVideoColorApplied = true;
-            lastAudioVideoColor = audioVideoColor;
-            audioVideoSendButton.setColorFilter(new PorterDuffColorFilter(audioVideoColor, PorterDuff.Mode.SRC_IN));
-        }
+        updateAudioVideoSendButtonColor();
         final int selectorColor = getThemedColor(Theme.key_listSelector);
         if (!emojiSelectorApplied || selectorColor != lastEmojiSelectorColor) {
             emojiSelectorApplied = true;
@@ -15086,6 +16744,23 @@ public class ChatActivityEnterView extends FrameLayout implements
                 deleteRichDraftButton.setBackground(Theme.createInsetRoundRectDrawable(selectorColor, dp(19), dp(1), dp(3)));
             }
         }
+    }
+
+    private void updateAudioVideoSendButtonColor() {
+        if (audioVideoSendButton == null || audioVideoButtonContainer == null) {
+            return;
+        }
+        boolean isMenuState = audioVideoSendButton.getCurrentState() == ChatActivityEnterViewAnimatedIconView.State.MENU;
+        int color;
+        if (!isIosInputAppearance() && (audioVideoButtonContainerForbidden || isMenuState)) {
+            color = getThemedColor(Theme.key_glass_defaultIcon);
+        } else {
+            color = ActionButtonStyle.resolveIconColor(resourcesProvider);
+        }
+        audioVideoSendButton.setColorFilter(new PorterDuffColorFilter(color, PorterDuff.Mode.SRC_IN));
+        audioVideoButtonContainer.setBackground(isMenuState
+                ? Theme.createSelectorDrawable(getThemedColor(Theme.key_listSelector))
+                : null);
     }
 
     private int lastDoneCheckColor, lastAudioVideoColor, lastEmojiSelectorColor;
@@ -15128,6 +16803,7 @@ public class ChatActivityEnterView extends FrameLayout implements
         } catch (Exception e) {
             FileLog.e(e);
         }
+
     }
 
     private void updateRecordedDeleteIconColors() {
@@ -15505,14 +17181,15 @@ public class ChatActivityEnterView extends FrameLayout implements
             sendButton.setLocked(false);
         }
         updateButtons();
+        updateDeleteRichDraftButtonMargin();
         if (wasActive != richDraftActive) {
             checkSendButton(true);
         }
     }
 
     private void updateButtons() {
-        showAiButton(messageEditText != null && messageEditText.getLineCount() > 2 && messageEditText.getText() != null && !TextUtils.isEmpty(messageEditText.getText().toString().trim()));
-        showRichButton(messageEditText != null && messageEditText.getLineCount() > 2 && messageEditText.getText() != null && !TextUtils.isEmpty(messageEditText.getText().toString().trim()));
+        showAiButton(messageEditText != null && messageEditText.getLineCount() > AI_RICH_LINE_THRESHOLD && messageEditText.getText() != null && !TextUtils.isEmpty(messageEditText.getText().toString().trim()));
+        showRichButton(messageEditText != null && messageEditText.getLineCount() > AI_RICH_LINE_THRESHOLD && messageEditText.getText() != null && !TextUtils.isEmpty(messageEditText.getText().toString().trim()));
     }
 
     private void sendRichDraftAsSimpleMessage() {
@@ -15667,6 +17344,7 @@ public class ChatActivityEnterView extends FrameLayout implements
     }
 
     public void updateGiftButton(boolean animated) {
+        if (true) return; // hide gift button
 
         final TLRPC.UserFull userInfo = getParentFragment() == null ? null : getParentFragment().getCurrentUserInfo();
         final TLRPC.UserFull myUserInfo = MessagesController.getInstance(currentAccount).getUserFull(UserConfig.getInstance(currentAccount).getClientUserId());
@@ -15803,6 +17481,8 @@ public class ChatActivityEnterView extends FrameLayout implements
                     int newVisibility = !hasScheduled && notifyVisible && scheduledButton.getVisibility() != VISIBLE ? VISIBLE : GONE;
                     if (newVisibility != notifyButton.getVisibility()) {
                         notifyButton.setVisibility(newVisibility);
+                        updateFieldLeftIos();
+                        updateFieldRight(lastAttachVisible);
                     }
                 }
                 return;
@@ -15812,6 +17492,8 @@ public class ChatActivityEnterView extends FrameLayout implements
             int newVisibility = !hasScheduled && notifyVisible ? VISIBLE : GONE;
             if (newVisibility != notifyButton.getVisibility()) {
                 notifyButton.setVisibility(newVisibility);
+                updateFieldLeftIos();
+                updateFieldRight(lastAttachVisible);
             }
         }
         if (scheduledButtonAnimation != null) {
@@ -15825,11 +17507,21 @@ public class ChatActivityEnterView extends FrameLayout implements
                 scheduledButton.setScaleX(visible ? 1.0f : 0.1f);
                 scheduledButton.setScaleY(visible ? 1.0f : 0.1f);
                 if (notifyButton != null) {
-                    notifyButton.setVisibility(notifyVisible && scheduledButton.getVisibility() != VISIBLE ? VISIBLE : GONE);
+                    int newVisibility = notifyVisible && scheduledButton.getVisibility() != VISIBLE ? VISIBLE : GONE;
+                    if (newVisibility != notifyButton.getVisibility()) {
+                        notifyButton.setVisibility(newVisibility);
+                        updateFieldLeftIos();
+                        updateFieldRight(lastAttachVisible);
+                    }
                 }
                 scheduledButton.setTranslationX(0);
             } else if (notifyButton != null) {
-                notifyButton.setVisibility(notifyVisible ? VISIBLE : GONE);
+                int newVisibility = notifyVisible ? VISIBLE : GONE;
+                if (newVisibility != notifyButton.getVisibility()) {
+                    notifyButton.setVisibility(newVisibility);
+                    updateFieldLeftIos();
+                    updateFieldRight(lastAttachVisible);
+                }
             }
         } else if (scheduledButton != null) {
             if (visible) {
@@ -15852,6 +17544,8 @@ public class ChatActivityEnterView extends FrameLayout implements
             });
             scheduledButtonAnimation.start();
         }
+        updateScheduledButtonLayoutParams();
+        updateFieldRight(lastAttachVisible);
     }
 
     public void updateSendAsButton() {
@@ -15911,6 +17605,8 @@ public class ChatActivityEnterView extends FrameLayout implements
             return;
         }
         createMessageEditText();
+        if (NekoConfig.hideSendAsChannel.Bool())
+            return;
         TLRPC.Chat chat;
         TLRPC.Peer defPeer;
         if (isLiveComment) {
@@ -15963,6 +17659,12 @@ public class ChatActivityEnterView extends FrameLayout implements
         }
 
         if (wasVisible == isVisible) {
+            if (isIosButtonPlacement() && isSenderSelectSlotReserved && !isVisible && !isRecordingAudioVideo()
+                    && (recordedAudioPanel == null || recordedAudioPanel.getVisibility() != View.VISIBLE)) {
+                isSenderSelectSlotReserved = false;
+                updateFieldLeftIos();
+                requestLayout();
+            }
             return;
         }
 
@@ -15970,6 +17672,61 @@ public class ChatActivityEnterView extends FrameLayout implements
         if (animator != null) {
             animator.cancel();
             senderSelectView.setTag(null);
+        }
+
+        if (isIosButtonPlacement() && senderSelectView != null) {
+            if (!isVisible && (isRecordingAudioVideo() || (recordedAudioPanel != null && recordedAudioPanel.getVisibility() == View.VISIBLE))) {
+                isSenderSelectSlotReserved = true;
+            }
+            if (!(isLiveComment || parentFragment != null && parentFragment.getOtherSameChatsDiff() == 0 && parentFragment.fragmentOpened) || !animated) {
+                senderSelectView.setVisibility(isVisible ? VISIBLE : GONE);
+                senderSelectView.setScaleX(isVisible ? 1f : 0f);
+                senderSelectView.setScaleY(isVisible ? 1f : 0f);
+                senderSelectView.setAlpha(isVisible ? 1f : 0f);
+                if (isVisible) {
+                    isSenderSelectSlotReserved = false;
+                }
+                emojiButton.setTranslationX(0);
+                messageTextTranslationX = 0;
+                updateMessageTextParams();
+                updateFieldLeftIos();
+                requestLayout();
+                return;
+            }
+            senderSelectView.setVisibility(VISIBLE);
+            updateFieldLeftIos();
+            float fromScale = isVisible ? 0f : senderSelectView.getScaleX();
+            float fromAlpha = isVisible ? 0f : senderSelectView.getAlpha();
+            senderSelectView.setScaleX(fromScale);
+            senderSelectView.setScaleY(fromScale);
+            senderSelectView.setAlpha(fromAlpha);
+            ValueAnimator popAnim = ValueAnimator.ofFloat(0, 1).setDuration(150);
+            popAnim.addUpdateListener(animation -> {
+                float val = (float) animation.getAnimatedValue();
+                float scale = fromScale + ((isVisible ? 1f : 0f) - fromScale) * val;
+                float alpha = fromAlpha + ((isVisible ? 1f : 0f) - fromAlpha) * val;
+                senderSelectView.setScaleX(scale);
+                senderSelectView.setScaleY(scale);
+                senderSelectView.setAlpha(alpha);
+            });
+            popAnim.addListener(new AnimatorListenerAdapter() {
+                @Override
+                public void onAnimationEnd(Animator animation) {
+                    senderSelectView.setTag(null);
+                    senderSelectView.setScaleX(isVisible ? 1f : 0f);
+                    senderSelectView.setScaleY(isVisible ? 1f : 0f);
+                    senderSelectView.setAlpha(isVisible ? 1f : 0f);
+                    if (!isVisible) {
+                        senderSelectView.setVisibility(GONE);
+                    } else {
+                        isSenderSelectSlotReserved = false;
+                    }
+                    updateFieldLeftIos();
+                    requestLayout();
+                }
+            });
+            popAnim.start();
+            senderSelectView.setTag(popAnim);
         }
 
         if (!isVisible && senderSelectView != null && dictHold() && recordingAudioVideo && messageEditText != null && animated) {
@@ -16019,6 +17776,9 @@ public class ChatActivityEnterView extends FrameLayout implements
 
                 @Override
                 public void onAnimationEnd(Animator animation) {
+                    if (senderSelectView != null) {
+                        senderSelectView.setTag(null);
+                    }
                     if (!isVisible) {
                         if (senderSelectView != null) {
                             senderSelectView.setVisibility(GONE);
@@ -16027,6 +17787,7 @@ public class ChatActivityEnterView extends FrameLayout implements
                         messageTextTranslationX = 0;
                         updateMessageTextParams();
                     }
+                    requestLayout();
                 }
 
                 @Override
@@ -16104,7 +17865,7 @@ public class ChatActivityEnterView extends FrameLayout implements
                     botButton.setContentDescription(getString("AccDescrBotKeyboard", R.string.AccDescrBotKeyboard));
                 }
             } else {
-                if (!canShowBotsMenu) {
+                if (!canShowBotsMenu && !NaConfig.INSTANCE.getHideBotButtonInInputField().Bool()) {
                     createBotButton();
                     botButtonDrawable.setIcon(R.drawable.input_bot1, true);
                     botButton.setContentDescription(getString("AccDescrBotCommands", R.string.AccDescrBotCommands));
@@ -16128,7 +17889,9 @@ public class ChatActivityEnterView extends FrameLayout implements
             changed = changed || textChanged || wasWebView != botCommandsMenuButton.isWebView;
         }
         if (changed && animated) {
-            beginDelayedTransition();
+            if (!isIosButtonPlacement()) {
+                beginDelayedTransition();
+            }
 
             boolean show = botButton != null && botButton.getVisibility() == VISIBLE;
             if (show != wasVisible && botButton != null) {
@@ -16137,12 +17900,14 @@ public class ChatActivityEnterView extends FrameLayout implements
                     botButton.setAlpha(0f);
                     botButton.setScaleX(0.1f);
                     botButton.setScaleY(0.1f);
+                    botButton.setTag(null);
                 } else if (!show) {
                     botButton.setAlpha(1f);
                     botButton.setScaleX(1f);
                     botButton.setScaleY(1f);
+                    botButton.setTag(1);
                 }
-                AndroidUtilities.updateViewVisibilityAnimated(botButton, show, 0.1f, true, 1f, true, a -> {
+                AndroidUtilities.updateViewVisibilityAnimated(botButton, show, 0.1f, true, 1f, !isIosButtonPlacement(), a -> {
                     if (scheduledButton != null) {
                         scheduledButton.setTranslationX(scheduledButton.getTranslationX());
                     }
@@ -16150,6 +17915,40 @@ public class ChatActivityEnterView extends FrameLayout implements
             }
         }
         updateFieldRight(botButton != null && botButton.getVisibility() == VISIBLE && TextUtils.isEmpty(messageEditText == null ? "" : AndroidUtilities.getTrimmedString(messageEditText.getTextToUse())) ? 2 : lastAttachVisible);
+    }
+
+    private boolean checkBotButton() {
+        if (botButton == null) {
+            return false;
+        }
+        boolean canShowBotsMenu = hasBotCommands && dialog_id > 0;
+//        if (canShowBotsMenu && ) {
+//            TLRPC.Chat chat = accountInstance.getMessagesController().getChat(-(int) dialog_id);
+//            canShowBotsMenu = chat == null || !chat.megagroup;
+//        }
+
+        if (hasBotCommands || botReplyMarkup != null) {
+            if (botReplyMarkup != null) {
+                if (isPopupShowing() && currentPopupContentType == 1) {
+                    botButtonDrawable.setIcon(R.drawable.input_keyboard, true);
+                    botButton.setContentDescription(LocaleController.getString(R.string.AccDescrShowKeyboard));
+                } else {
+                    botButtonDrawable.setIcon(R.drawable.input_bot2, true);
+                    botButton.setContentDescription(LocaleController.getString("AccDescrBotKeyboard", R.string.AccDescrBotKeyboard));
+                }
+                if (botButton.getVisibility() != VISIBLE) {
+                    return true;
+                }
+            } else {
+                if (!canShowBotsMenu && !NaConfig.INSTANCE.getHideBotButtonInInputField().Bool()) {
+                    botButtonDrawable.setIcon(R.drawable.input_bot1, true);
+                    botButton.setContentDescription(LocaleController.getString("AccDescrBotCommands", R.string.AccDescrBotCommands));
+                    return true;
+                }
+            }
+        }
+        return false;
+
     }
 
     public boolean isRtlText() {
@@ -16176,7 +17975,7 @@ public class ChatActivityEnterView extends FrameLayout implements
         if (hasBotCommands != hasCommands || this.hasQuickReplies != hasQuickReplies) {
             hasBotCommands = hasCommands;
             this.hasQuickReplies = hasQuickReplies;
-            updateBotButton(animated);
+            if (!hasText()) updateBotButton(animated);
         }
     }
 
@@ -16211,6 +18010,9 @@ public class ChatActivityEnterView extends FrameLayout implements
             botKeyboardView.setDelegate(button -> {
                 boolean replyingIsTopicStarter = replyingMessageObject != null && parentFragment != null && parentFragment.isTopic && parentFragment.getTopicId() == replyingMessageObject.getId();
                 MessageObject object = replyingMessageObject != null && !replyingIsTopicStarter || BotForumHelper.isBotForum(currentAccount, dialog_id) ? replyingMessageObject : (DialogObject.isChatDialog(dialog_id) ? botButtonsMessageObject : null);
+                if (delegate != null) {
+                    delegate.beforeMessageSend(null, true, 0, 0);
+                }
                 boolean open = didPressedBotButton(button, object, replyingMessageObject != null && !replyingIsTopicStarter ? replyingMessageObject : botButtonsMessageObject);
                 if (replyingMessageObject != null && !replyingIsTopicStarter) {
                     openKeyboardInternal();
@@ -16290,10 +18092,11 @@ public class ChatActivityEnterView extends FrameLayout implements
             SendMessagesHelper.SendMessageParams params = SendMessagesHelper.SendMessageParams.of(keyboardButton.text, dialog_id, replyMessageObject, getThreadMessage(), null, false, null, null, null, true, 0, 0, null, false);
             params.sendMessageChatArguments = parentFragment != null ? parentFragment.getMessageChatSendParams() : null;
             params.effect_id = effectId;
+            params.canUsePangu = false;  // Na: Always Do not use pangu for bot button text
             sendButton.setEffect(effectId = 0);
             SendMessagesHelper.getInstance(currentAccount).sendMessage(params);
         } else if (buttonTypeUrl != null) {
-            if (Browser.urlMustNotHaveConfirmation(buttonTypeUrl.url)) {
+            if (Browser.urlMustNotHaveConfirmation(buttonTypeUrl.url) && !NaConfig.INSTANCE.getConfirmAllLinks().Bool()) {
                 Browser.openUrl(parentActivity, Uri.parse(buttonTypeUrl.url), true, true, progress);
             } else {
                 AlertsCreator.showOpenUrlAlert(parentFragment, buttonTypeUrl.url, false, true, true, progress, resourcesProvider);
@@ -16663,10 +18466,9 @@ public class ChatActivityEnterView extends FrameLayout implements
                 }
             }
 
-            public void onCustomEmojiSelected(long documentId, TLRPC.Document document,  String emoticon, boolean isRecent) {
+            public void onCustomEmojiSelected(long documentId, TLRPC.Document document, String emoticon, boolean isRecent) {
                 final EditTextBoldCursor messageEditText = mOverrideEditTextView != null ?
                     mOverrideEditTextView : ChatActivityEnterView.this.messageEditText;
-
                 AndroidUtilities.runOnUIThread(() -> {
                     if (messageEditText == null) {
                         return;
@@ -17024,6 +18826,9 @@ public class ChatActivityEnterView extends FrameLayout implements
                     }
                     AlertsCreator.ensurePaidMessageConfirmation(currentAccount, dialog_id, 1, stars -> {
                         Runnable runnable = () -> {
+                            if (delegate != null) {
+                                delegate.beforeMessageSend(null, notify, scheduleDate, stars);
+                            }
                             if (stickersExpanded) {
                                 if (searchingType != 0) {
                                     emojiView.hideSearchKeyboard();
@@ -17376,6 +19181,9 @@ public class ChatActivityEnterView extends FrameLayout implements
                         setSearchingTypeInternal(0, true);
                         emojiView.closeSearch(true);
                         emojiView.hideSearchKeyboard();
+                    }
+                    if (delegate != null) {
+                        delegate.beforeMessageSend(null, notify, scheduleDate, stars);
                     }
                     setStickersExpanded(false, true, false);
                     final TL_stories.StoryItem storyItem = delegate != null ? delegate.getReplyToStory() : null;
@@ -18042,20 +19850,24 @@ public class ChatActivityEnterView extends FrameLayout implements
 
             if (currentView != null) {
                 FrameLayout.LayoutParams layoutParams = (FrameLayout.LayoutParams) currentView.getLayoutParams();
-
-                final boolean needRebuild = !closeAnimationInProgress && !stickersExpanded
-                    && ((layoutParams.width != AndroidUtilities.displaySize.x || layoutParams.height != newHeight) &&
-                        (windowInsetsInAppController == null || layoutParams.width != LayoutHelper.MATCH_PARENT || layoutParams.height != LayoutHelper.MATCH_PARENT));
+                final boolean panelSizeChanged = windowInsetsInAppController == null ?
+                        layoutParams.width != AndroidUtilities.displaySize.x || layoutParams.height != newHeight :
+                        emojiPadding != newHeight;
+                final boolean needRebuild = !closeAnimationInProgress && !stickersExpanded && panelSizeChanged;
 
                 if (needRebuild) {
+                    int currentPanelHeight = newHeight;
                     if (windowInsetsInAppController == null) {
                         layoutParams.width = AndroidUtilities.displaySize.x;
                         layoutParams.height = newHeight;
                         currentView.setLayoutParams(layoutParams);
+                        currentPanelHeight = layoutParams.height;
+                    } else if (newHeight > 0) {
+                        windowInsetsInAppController.requestInAppKeyboardHeightIncludeNavbar(newHeight);
                     }
                     if (sizeNotifierLayout != null) {
                         int oldHeight = emojiPadding;
-                        emojiPadding = layoutParams.height;
+                        emojiPadding = currentPanelHeight;
                         sizeNotifierLayout.requestLayout();
                         onWindowSizeChanged();
                         if (smoothKeyboard && !keyboardVisible && oldHeight != emojiPadding && pannelAnimationEnabled()) {
@@ -18150,7 +19962,9 @@ public class ChatActivityEnterView extends FrameLayout implements
             if (account == currentAccount && args.length > 0 && (long) args[0] == aiDialogId()) updateAiAlways();
             return;
         }
-        if (id == NotificationCenter.emojiLoaded) {
+        if (id == NotificationCenter.inputBarTextSizeChanged) {
+            applyInputBarTextSize();
+        } else if (id == NotificationCenter.emojiLoaded) {
             if (emojiView != null) {
                 emojiView.invalidateViews();
             }
@@ -18217,7 +20031,7 @@ public class ChatActivityEnterView extends FrameLayout implements
             }
             boolean audio = (Boolean) args[1];
             isInVideoMode = !audio;
-            if (audioVideoSendButton != null) {
+            if (audioVideoSendButton != null && (!NekoConfig.useChatAttachMediaMenu.Bool() || isStories)) {
                 audioVideoSendButton.setState(audio ? ChatActivityEnterViewAnimatedIconView.State.VOICE : ChatActivityEnterViewAnimatedIconView.State.VIDEO, true);
             }
             if (!recordingAudioVideo) {
@@ -18363,6 +20177,10 @@ public class ChatActivityEnterView extends FrameLayout implements
                         delegate.onMessageSend(null, true, 0, 0, 0);
                     }
                 }
+            }
+        } else if (id == NotificationCenter.beforeAudioDidSent) {
+            if (delegate != null) {
+                delegate.beforeMessageSend(null, true, 0, 0);
             }
         } else if (id == NotificationCenter.audioRouteChanged) {
             if (parentActivity != null) {
@@ -18557,6 +20375,7 @@ public class ChatActivityEnterView extends FrameLayout implements
     public void setStickersExpanded(boolean expanded, boolean animated, boolean byDrag) {
         setStickersExpanded(expanded, animated, byDrag, true);
     }
+
     public void setStickersExpanded(boolean expanded, boolean animated, boolean byDrag, boolean stopAllHeavy) {
         if (adjustPanLayoutHelper != null && adjustPanLayoutHelper.animationInProgress() || waitingForKeyboardOpenAfterAnimation) {
             return;
@@ -18902,6 +20721,8 @@ public class ChatActivityEnterView extends FrameLayout implements
 
         public void onCancelButtonPressed() {
             if (hasRecordVideo && isInVideoMode()) {
+                CameraController.getInstance().cancelOnInitRunnable(onFinishInitCameraRunnable);
+                pendingCameraFront = null;
                 delegate.needStartRecordVideo(5, true, 0, 0, voiceOnce ? 0x7FFFFFFF : 0, effectId, 0);
                 sendButton.setEffect(effectId = 0);
             } else {
@@ -19046,8 +20867,6 @@ public class ChatActivityEnterView extends FrameLayout implements
 
             if (cancelToProgress != 1) {
                 int slideDelta = (int) (-getMeasuredWidth() / 4 * (1f - slideProgress) + recordCircle.getTranslationX() * 0.3f);
-                final Paint vibS = nightGlyphLayer(); // [SLIDE-VIBRANT] user 11-25: "‹ Slide to cancel" in the attach / emoji style (Night)
-                final int vibSave = vibS != null ? canvas.saveLayer(0, 0, getMeasuredWidth(), getMeasuredHeight(), vibS) : -1;
                 canvas.save();
                 canvas.clipRect((recordTimerView == null ? 0 : recordTimerView.getLeftProperty()) + dp(4), 0, getMeasuredWidth(), getMeasuredHeight());
                 canvas.save();
@@ -19060,7 +20879,6 @@ public class ChatActivityEnterView extends FrameLayout implements
                 slideToLayout.draw(canvas);
                 canvas.restore();
                 canvas.restore();
-                if (vibSave >= 0) canvas.restoreToCount(vibSave);
             }
 
             float xi;
@@ -19361,30 +21179,82 @@ public class ChatActivityEnterView extends FrameLayout implements
     @Override
     protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
         int wasHeight = textFieldContainer.getMeasuredHeight();
-        if (botCommandsMenuButton != null && botCommandsMenuButton.getTag() != null) {
+        updateIosLayoutSeeds();
+        if (isIosButtonPlacement()) {
+            if (botCommandsMenuButton != null && botCommandsMenuButton.getVisibility() == VISIBLE) {
+                botCommandsMenuButton.measure(widthMeasureSpec, heightMeasureSpec);
+            }
+            updateFieldLeftIos();
+        } else if (botCommandsMenuButton != null && botCommandsMenuButton.getTag() != null) {
             botCommandsMenuButton.measure(widthMeasureSpec, heightMeasureSpec);
-            ((MarginLayoutParams) emojiButton.getLayoutParams()).leftMargin = dp(10) + (botCommandsMenuButton == null ? 0 : botCommandsMenuButton.getMeasuredWidth());
-            if (deleteRichDraftButton != null) {
-                ((MarginLayoutParams) deleteRichDraftButton.getLayoutParams()).leftMargin = dp(10) + (botCommandsMenuButton == null ? 0 : botCommandsMenuButton.getMeasuredWidth());
-            }
-            if (messageEditText != null) {
-                ((MarginLayoutParams) messageEditText.getLayoutParams()).leftMargin = dp(57) + (botCommandsMenuButton == null ? 0 : botCommandsMenuButton.getMeasuredWidth());
-            }
-            if (richDraftPreview != null) {
-                ((MarginLayoutParams) richDraftPreview.getLayoutParams()).leftMargin = dp(57) + (botCommandsMenuButton == null ? 0 : botCommandsMenuButton.getMeasuredWidth());
+            if (isIosInputAppearance()) {
+                int cursorDp = IOS_LEFT_EDGE_MARGIN_DP + DEFAULT_HEIGHT + iosGapDp + CAPSULE_INSET_DP;
+                ((MarginLayoutParams) emojiButton.getLayoutParams()).leftMargin = dp(IOS_LEFT_EDGE_MARGIN_DP);
+                if (deleteRichDraftButton != null) {
+                    ((MarginLayoutParams) deleteRichDraftButton.getLayoutParams()).leftMargin = dp(IOS_LEFT_EDGE_MARGIN_DP);
+                }
+                ((MarginLayoutParams) botCommandsMenuButton.getLayoutParams()).leftMargin = dp(cursorDp);
+                cursorDp += Math.round(botCommandsMenuButton.getMeasuredWidth() / AndroidUtilities.density)
+                        + (isCompactInputSize() ? COMPACT_TEXT_INSET_DP : NO_ICON_TEXT_INSET_DP);
+                if (messageEditText != null) {
+                    ((MarginLayoutParams) messageEditText.getLayoutParams()).leftMargin = dp(cursorDp);
+                }
+                if (richDraftPreview != null) {
+                    ((MarginLayoutParams) richDraftPreview.getLayoutParams()).leftMargin = dp(cursorDp - 8);
+                }
+            } else {
+                ((MarginLayoutParams) botCommandsMenuButton.getLayoutParams()).leftMargin = dp(8);
+                ((MarginLayoutParams) emojiButton.getLayoutParams()).leftMargin = dp(10) + botCommandsMenuButton.getMeasuredWidth();
+                if (deleteRichDraftButton != null) {
+                    ((MarginLayoutParams) deleteRichDraftButton.getLayoutParams()).leftMargin = dp(10) + botCommandsMenuButton.getMeasuredWidth();
+                }
+                if (messageEditText != null) {
+                    ((MarginLayoutParams) messageEditText.getLayoutParams()).leftMargin = dp(57) + botCommandsMenuButton.getMeasuredWidth();
+                }
+                if (richDraftPreview != null) {
+                    ((MarginLayoutParams) richDraftPreview.getLayoutParams()).leftMargin = dp(57) + botCommandsMenuButton.getMeasuredWidth();
+                }
             }
         } else if (senderSelectView != null && senderSelectView.getVisibility() == View.VISIBLE) {
             int width = senderSelectView.getLayoutParams().width, height = senderSelectView.getLayoutParams().height;
             senderSelectView.measure(MeasureSpec.makeMeasureSpec(width, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(height, MeasureSpec.EXACTLY));
-            ((MarginLayoutParams) emojiButton.getLayoutParams()).leftMargin = dp(7) + width;
+            if (isIosInputAppearance()) {
+                int cursorDp = IOS_LEFT_EDGE_MARGIN_DP + DEFAULT_HEIGHT + iosGapDp + CAPSULE_INSET_DP;
+                ((MarginLayoutParams) emojiButton.getLayoutParams()).leftMargin = dp(IOS_LEFT_EDGE_MARGIN_DP);
+                ((MarginLayoutParams) senderSelectView.getLayoutParams()).leftMargin = dp(cursorDp);
+                cursorDp += SENDER_SELECT_WIDTH_DP + iosGapDp;
+                if (deleteRichDraftButton != null) {
+                    ((MarginLayoutParams) deleteRichDraftButton.getLayoutParams()).leftMargin = dp(IOS_LEFT_EDGE_MARGIN_DP);
+                }
+                if (messageEditText != null) {
+                    ((MarginLayoutParams) messageEditText.getLayoutParams()).leftMargin = dp(cursorDp);
+                }
+                if (richDraftPreview != null) {
+                    ((MarginLayoutParams) richDraftPreview.getLayoutParams()).leftMargin = dp(cursorDp);
+                }
+            } else {
+                ((MarginLayoutParams) emojiButton.getLayoutParams()).leftMargin = dp(7) + width;
+                if (deleteRichDraftButton != null) {
+                    ((MarginLayoutParams) deleteRichDraftButton.getLayoutParams()).leftMargin = dp(7) + width;
+                }
+                if (messageEditText != null) {
+                    ((MarginLayoutParams) messageEditText.getLayoutParams()).leftMargin = dp(54) + width;
+                }
+                if (richDraftPreview != null) {
+                    ((MarginLayoutParams) richDraftPreview.getLayoutParams()).leftMargin = dp(54) + width;
+                }
+            }
+        } else if (isIosInputAppearance()) {
+            int cursorDp = IOS_LEFT_EDGE_MARGIN_DP + DEFAULT_HEIGHT + iosGapDp + CAPSULE_INSET_DP;
+            ((MarginLayoutParams) emojiButton.getLayoutParams()).leftMargin = dp(IOS_LEFT_EDGE_MARGIN_DP);
             if (deleteRichDraftButton != null) {
-                ((MarginLayoutParams) deleteRichDraftButton.getLayoutParams()).leftMargin = dp(7) + width;
+                ((MarginLayoutParams) deleteRichDraftButton.getLayoutParams()).leftMargin = dp(IOS_LEFT_EDGE_MARGIN_DP);
             }
             if (messageEditText != null) {
-                ((MarginLayoutParams) messageEditText.getLayoutParams()).leftMargin = dp(54) + width;
+                ((MarginLayoutParams) messageEditText.getLayoutParams()).leftMargin = dp(cursorDp + NO_ICON_TEXT_INSET_DP);
             }
             if (richDraftPreview != null) {
-                ((MarginLayoutParams) richDraftPreview.getLayoutParams()).leftMargin = dp(54) + width;
+                ((MarginLayoutParams) richDraftPreview.getLayoutParams()).leftMargin = dp(cursorDp);
             }
         } else {
             ((MarginLayoutParams) emojiButton.getLayoutParams()).leftMargin = dp(3);
@@ -19418,20 +21288,26 @@ public class ChatActivityEnterView extends FrameLayout implements
         checkUi_TopViewVisibility();
 
         if (wasHeight > 0 && textFieldContainer.getMeasuredHeight() != wasHeight) {
-            for (int i = 0; i < 2; ++i) {
-                final View view = i == 0 ? aiButton : richButton;
-                view.setTranslationY(view.getTranslationY() + textFieldContainer.getMeasuredHeight() - wasHeight);
-                view.animate()
-                    .translationY(0)
-                    .setInterpolator(CubicBezierInterpolator.EASE_OUT_QUINT).setDuration(420)
-                    .start();
-            }
-            if (aiHint != null) {
-                aiHint.setTranslationY(aiHint.getTranslationY() + textFieldContainer.getMeasuredHeight() - wasHeight);
-                aiHint.animate()
-                    .translationY(0)
-                    .setInterpolator(CubicBezierInterpolator.EASE_OUT_QUINT).setDuration(420)
-                    .start();
+            final int delta = textFieldContainer.getMeasuredHeight() - wasHeight;
+            if (Math.abs(delta) >= dp(12)) {
+                for (int i = 0; i < 2; ++i) {
+                    final View view = i == 0 ? aiButton : richButton;
+                    if (view.getVisibility() != VISIBLE) continue;
+                    view.animate().cancel();
+                    view.setTranslationY(view.getTranslationY() + delta);
+                    view.animate()
+                        .translationY(0)
+                        .setInterpolator(CubicBezierInterpolator.EASE_OUT_QUINT).setDuration(250)
+                        .start();
+                }
+                if (aiHint != null) {
+                    aiHint.animate().cancel();
+                    aiHint.setTranslationY(aiHint.getTranslationY() + delta);
+                    aiHint.animate()
+                        .translationY(0)
+                        .setInterpolator(CubicBezierInterpolator.EASE_OUT_QUINT).setDuration(250)
+                        .start();
+                }
             }
         }
     }
@@ -19572,6 +21448,9 @@ public class ChatActivityEnterView extends FrameLayout implements
         updateEmojiButtonParams();
         emojiButton.setTranslationX(-leftPadding);
         messageTextPaddingTranslationX = -leftPadding - (messageEditText == null ? 0 : dp(40) + (senderSelectView != null && senderSelectView.getVisibility() == View.VISIBLE ? dp(18) : 0)) * (1f - progress);
+        if (isStories) {
+            messageTextPaddingTranslationX = 0;
+        }
         if (recordDeleteImageView != null) {
             recordDeleteImageView.setTranslationX(-leftPadding);
         }
@@ -19619,7 +21498,7 @@ public class ChatActivityEnterView extends FrameLayout implements
             }
         }
         if (messageEditText != null) {
-            float scale = lerp(0.88f, 1f, progress);
+            float scale = isStories ? 1f : lerp(0.88f, 1f, progress);
             messageEditText.setPivotX(0);
             messageEditText.setPivotY(messageEditText.getMeasuredHeight() / 2f);
             messageEditText.setScaleX(scale);
@@ -19657,8 +21536,9 @@ public class ChatActivityEnterView extends FrameLayout implements
         }
     }
 
-    /** [CLIP-WITH-MIC] user 11-25: on a cancel the clip comes back as the send button turns into the mic (~80 ms in),
-     *  not with the smiley ~700 ms later — the same short slide + scale + fade; the later return then finds it in place */
+    /** [CLIP-WITH-MIC] user 11-25: on a cancel the clip comes back with the bin's end state (paused path: after the
+     *  strip clears; user 12-08: the slide/Cancel path now waits for the vtSeq's bin→smiley end too) — the same short
+     *  slide + scale + fade; the later return then finds it in place */
     private long clipHoldUntil;
     private float clipReturnDx; // [CLIP-WITH-MIC] the clip's own short slide-in offset // [CLIP-WITH-MIC] the clip stays hidden until then (the bin's delete waits for the strip)
 
@@ -19726,7 +21606,7 @@ public class ChatActivityEnterView extends FrameLayout implements
     private void updateAttachLayoutParams() {
         updateAttachButtonTranslationX();
         if (attachLayout != null) {
-            attachLayout.setTranslationX(attachLayoutPaddingTranslationX + attachLayoutTranslationX + clipReturnDx);
+            attachLayout.setTranslationX(isIosButtonPlacement() ? 0 : attachLayoutPaddingTranslationX + attachLayoutTranslationX + clipReturnDx);
             attachLayout.setAlpha(SystemClock.uptimeMillis() < clipHoldUntil ? 0f : attachLayoutAlpha * attachLayoutPaddingAlpha); // [CLIP-WITH-MIC] hold
             attachLayout.setVisibility(attachLayout.getAlpha() > 0 ? View.VISIBLE : View.GONE);
             if (attachButton != null && isStories) {
@@ -19744,6 +21624,10 @@ public class ChatActivityEnterView extends FrameLayout implements
 
     private void updateAttachButtonTranslationX() {
         if (attachButton == null) return;
+        if (isIosButtonPlacement()) {
+            attachButton.setTranslationX(0);
+            return;
+        }
         attachButton.setTranslationX(attachLayoutPaddingTranslationX + attachLayoutTranslationX + clipReturnDx + (sendButton != null ? (
             -Math.max(0, sendButton.width() - dp(DEFAULT_HEIGHT + 12)) * sendButton.getAlpha()
         ) : 0));
@@ -19859,6 +21743,10 @@ public class ChatActivityEnterView extends FrameLayout implements
         public boolean center;
 
         private final Paint backgroundPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Paint neutralStrokePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final RectF neutralStrokeRect = new RectF();
+        private int lastCountTextColor;
+        private int lastInverseIconColor;
 
         public SendButton(Context context, int resId, Theme.ResourcesProvider resourcesProvider) {
             this(context, resId, resourcesProvider, false);
@@ -19927,6 +21815,8 @@ public class ChatActivityEnterView extends FrameLayout implements
                 drawable = getContext().getResources().getDrawable(resId).mutate();
                 inactiveDrawable = getContext().getResources().getDrawable(resId).mutate();
                 drawableInverse = getContext().getResources().getDrawable(resId).mutate();
+                drawableColor = 0;
+                lastInverseIconColor = 0;
                 invalidate();
             }
         }
@@ -20078,6 +21968,10 @@ public class ChatActivityEnterView extends FrameLayout implements
             return false;
         }
 
+        public boolean shouldDrawInternalCircle() {
+            return true;
+        }
+
         public int getFillColor() {
             return Theme.getColor(Theme.key_chat_messagePanelSend, resourcesProvider);
         }
@@ -20140,8 +22034,16 @@ public class ChatActivityEnterView extends FrameLayout implements
                 if (left > 0) postInvalidateDelayed(left + 16);
             }
             // user 11-25: no halo around the send button while Always-AI rewrites (aiFx.drawGlow)
-            if (isNewDesignSendButton) {
+            if (isNewDesignSendButton && shouldDrawInternalCircle()) {
                 canvas.drawRoundRect(backgroundRect, dp(RADIUS), dp(RADIUS), backgroundPaint);
+                if (ActionButtonStyle.getCurrentStyle() != ActionButtonStyle.ACCENT) {
+                    neutralStrokePaint.setStyle(Paint.Style.STROKE);
+                    neutralStrokePaint.setStrokeWidth(dpf2(1));
+                    neutralStrokePaint.setColor(ActionButtonStyle.resolveStrokeColor(resourcesProvider));
+                    neutralStrokeRect.set(backgroundRect);
+                    neutralStrokeRect.inset(dpf2(0.5f), dpf2(0.5f));
+                    canvas.drawRoundRect(neutralStrokeRect, dp(RADIUS), dp(RADIUS), neutralStrokePaint);
+                }
             }
             if (aiFxOn) aiFx.drawUnder(canvas, backgroundRect, backgroundPaint.getColor());
 
@@ -20238,8 +22140,18 @@ public class ChatActivityEnterView extends FrameLayout implements
                     blurredBackgroundDrawable.draw(canvas);
                 }
 
-                if (!isNewDesignSendButton) {
+                if (!isNewDesignSendButton && shouldDrawInternalCircle()) {
                     canvas.drawPath(path, backgroundPaint);
+                    if (ActionButtonStyle.getCurrentStyle() != ActionButtonStyle.ACCENT) {
+                        int strokeColor = ActionButtonStyle.resolveStrokeColor(resourcesProvider);
+                        if (Color.alpha(strokeColor) > 0) {
+                            neutralStrokePaint.setStyle(Paint.Style.STROKE);
+                            neutralStrokePaint.setStrokeWidth(dpf2(1));
+                            neutralStrokePaint.setColor(strokeColor);
+                            neutralStrokePaint.setAlpha((int) (Color.alpha(strokeColor) * backgroundPaint.getAlpha() / 255f));
+                            canvas.drawPath(path, neutralStrokePaint);
+                        }
+                    }
                 }
                 canvas.clipPath(path);
                 if (loadingShown > 0) {
@@ -20326,6 +22238,12 @@ public class ChatActivityEnterView extends FrameLayout implements
                     if (!isNewDesignSendButton) {
                         canvas.drawCircle(_cx, _cy, (sz / 2f + dp(2)) * countScale * countBounceScale, Theme.PAINT_CLEAR);
                         canvas.drawCircle(_cx, _cy, sz / 2f * countScale * countBounceScale, backgroundPaint);
+                        if (ActionButtonStyle.getCurrentStyle() != ActionButtonStyle.ACCENT) {
+                            neutralStrokePaint.setStyle(Paint.Style.STROKE);
+                            neutralStrokePaint.setStrokeWidth(dpf2(1));
+                            neutralStrokePaint.setColor(ActionButtonStyle.resolveStrokeColor(resourcesProvider));
+                            canvas.drawCircle(_cx, _cy, Math.max(0, sz / 2f * countScale * countBounceScale - dpf2(0.5f)), neutralStrokePaint);
+                        }
                     }
                     count.setAlpha((int) (0xFF * countScale));
                     count.draw(canvas);
@@ -20379,10 +22297,19 @@ public class ChatActivityEnterView extends FrameLayout implements
         }
 
         private BlurredBackgroundDrawable blurredBackgroundDrawable;
+        private BlurredBackgroundColorProviderThemed actionBubbleColorProvider;
+
+        public void setActionBubbleColorProvider(BlurredBackgroundColorProviderThemed actionBubbleColorProvider) {
+            this.actionBubbleColorProvider = actionBubbleColorProvider;
+        }
+
+        public BlurredBackgroundColorProviderThemed getActionBubbleColorProvider() {
+            return actionBubbleColorProvider;
+        }
 
         public void setBlurredBackgroundDrawable(BlurredBackgroundDrawable blurredBackgroundDrawable) {
             this.blurredBackgroundDrawable = blurredBackgroundDrawable;
-            this.blurredBackgroundDrawable.setRadius(dp(22));
+            this.blurredBackgroundDrawable.setRadius(dp(IOS_BUBBLE_RADIUS_DP));
             this.blurredBackgroundDrawable.setPadding(dp(4));
         }
 
@@ -20420,19 +22347,47 @@ public class ChatActivityEnterView extends FrameLayout implements
 
         private int drawableColor, inactiveDrawableColor, drawableInverseColor;
 
-        public void updateColors() {
-            int color = isNewDesignSendButton ? Color.WHITE : Theme.getColor(Theme.key_chat_messagePanelSend, resourcesProvider);
-            int c = Theme.getColor(Theme.key_glass_defaultIcon, resourcesProvider);
-            int inverseColor = Theme.getColor(Theme.key_chat_messagePanelVoicePressed, resourcesProvider);
-            if (color != drawableColor || c != inactiveDrawableColor || inverseColor != drawableInverseColor) {
-                drawableColor = color;
-                inactiveDrawableColor = c;
-                drawableInverseColor = inverseColor;
-                drawable.setColorFilter(new PorterDuffColorFilter(color, PorterDuff.Mode.SRC_IN));
-                inactiveDrawable.setColorFilter(new PorterDuffColorFilter(Color.argb(0xb4, Color.red(c), Color.green(c), Color.blue(c)), PorterDuff.Mode.SRC_IN));
-                drawableInverse.setColorFilter(new PorterDuffColorFilter(inverseColor, PorterDuff.Mode.SRC_IN));
+        public int resolveSendIconColor(int themeColor) {
+            if (ActionButtonStyle.getCurrentStyle() == ActionButtonStyle.ACCENT) {
+                return isNewDesignSendButton ? Color.WHITE : themeColor;
             }
-            if (isNewDesignSendButton) {
+            if (shouldUseActionStyleColors()) {
+                return ActionButtonStyle.resolveIconColor(resourcesProvider);
+            }
+            return themeColor;
+        }
+
+        private boolean shouldUseActionStyleColors() {
+            return isNewDesignSendButton || shouldDrawBackground();
+        }
+
+        public void updateColors() {
+            boolean shouldUseActionStyle = ActionButtonStyle.getCurrentStyle() != ActionButtonStyle.ACCENT && shouldUseActionStyleColors();
+            int color = resolveSendIconColor(Theme.getColor(Theme.key_chat_messagePanelSend, resourcesProvider));
+            if (color != drawableColor) {
+                drawableColor = color;
+                drawable.setColorFilter(new PorterDuffColorFilter(color, PorterDuff.Mode.SRC_IN));
+                int inactiveColorBase = shouldUseActionStyle
+                        ? ActionButtonStyle.resolveIconColor(resourcesProvider)
+                        : Theme.getColor(Theme.key_glass_defaultIcon, resourcesProvider);
+                inactiveDrawable.setColorFilter(new PorterDuffColorFilter(Color.argb(0xb4, Color.red(inactiveColorBase), Color.green(inactiveColorBase), Color.blue(inactiveColorBase)), PorterDuff.Mode.SRC_IN));
+            }
+            int inverseIconColor = ActionButtonStyle.getCurrentStyle() == ActionButtonStyle.ACCENT
+                    ? Theme.getColor(Theme.key_chat_messagePanelVoicePressed, resourcesProvider)
+                    : ActionButtonStyle.resolveIconColor(resourcesProvider);
+            if (inverseIconColor != lastInverseIconColor) {
+                lastInverseIconColor = inverseIconColor;
+                drawableInverse.setColorFilter(new PorterDuffColorFilter(inverseIconColor, PorterDuff.Mode.SRC_IN));
+            }
+            int countTextColor = ActionButtonStyle.resolveIconColor(resourcesProvider);
+            if (countTextColor != lastCountTextColor) {
+                lastCountTextColor = countTextColor;
+                count.setTextColor(countTextColor);
+            }
+            if (shouldUseActionStyle) {
+                backgroundPaint.setColor(ActionButtonStyle.resolveBackgroundColor(resourcesProvider));
+            } else if (isNewDesignSendButton) {
+
                 backgroundPaint.setColor(Theme.getColor(Theme.key_chat_messagePanelSend, resourcesProvider));
             } else if (shouldDrawBackground()) {
                 backgroundPaint.setColor(getFillColor());
@@ -20575,7 +22530,7 @@ public class ChatActivityEnterView extends FrameLayout implements
         text.text = message[0].toString();
         return text;
     }
-    
+
     private WindowInsetsInAppController windowInsetsInAppController;
 
     public void setInAppInsetsController(WindowInsetsInAppController inAppInsetsController) {
@@ -20667,7 +22622,8 @@ public class ChatActivityEnterView extends FrameLayout implements
         if (topView != null) {
             final float y = getMeasuredHeight() - animatorInputFieldHeight.getFactor();
 
-            topView.setTranslationY(y - topView.getMeasuredHeight() * visibility);
+            float replyFieldGapPx = isIosInputAppearance() ? dp(iosGapDp) : 0f;
+            topView.setTranslationY(y - topView.getMeasuredHeight() * visibility - replyFieldGapPx);
             topView.setVisibility(visibility > 0 ? VISIBLE : GONE);
         }
 
@@ -20685,7 +22641,8 @@ public class ChatActivityEnterView extends FrameLayout implements
             (animatorTopViewVisibility.getValue() ? 1 : 0):
             animatorTopViewVisibility.getFloatValue();
 
-        return fieldHeight + (topView != null ? topView.getMeasuredHeight() : 0) * topViewVisibility;
+        return fieldHeight + (topView != null ? topView.getMeasuredHeight() : 0) * topViewVisibility
+                + (isIosInputAppearance() ? dp(iosGapDp) * topViewVisibility : 0);
     }
 
 
@@ -20790,5 +22747,126 @@ public class ChatActivityEnterView extends FrameLayout implements
         InputFilter[] newFilters = Arrays.copyOf(oldFilters, oldFilters.length + 1);
         newFilters[oldFilters.length] = noNewLinesFilter;
         editText.setFilters(newFilters);
+    }
+
+    private void proceedWithVideoRecording() {
+        if (delegate == null || parentActivity == null) {
+            pendingCameraFront = null;
+            return;
+        }
+        if (!checkMenuPermissions(true)) {
+            pendingCameraFront = null;
+            return;
+        }
+        isInVideoMode = true;
+        // initialize state that would have been set in recordAudioVideoRunnable
+        delegate.onPreAudioVideoRecord();
+        calledRecordRunnable = true;
+        recordAudioVideoRunnableStarted = false;
+        if (slideText != null) {
+            slideText.setAlpha(1.0f);
+            slideText.setTranslationY(0);
+        }
+        audioToSendPath = null;
+        audioToSend = null;
+        // initialize camera and start recording
+        if (!CameraController.getInstance().isCameraInitied()) {
+            CameraController.getInstance().initCamera(onFinishInitCameraRunnable);
+        } else {
+            onFinishInitCameraRunnable.run();
+        }
+        if (!recordingAudioVideo) {
+            recordingAudioVideo = true;
+            updateRecordInterface(RECORD_STATE_ENTER, true);
+            if (recordCircle != null) {
+                recordCircle.showWaves(false, false);
+            }
+            if (recordTimerView != null) {
+                recordTimerView.reset();
+            }
+        }
+        // setup recording mode
+        delegate.onSwitchRecordMode(isInVideoMode());
+        setRecordVideoButtonVisible(isInVideoMode(), true);
+        if (!NekoConfig.disableVibration.Bool()) performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP);
+        sendButtonVisible = true;
+        startLockTransition();
+    }
+
+    private void showCameraSelectionPopup(View anchorView, Runnable onFrontSelected, Runnable onRearSelected) {
+        if (parentActivity == null) {
+            return;
+        }
+
+        final boolean[] cameraSelected = {false};
+
+        ActionBarPopupWindow.ActionBarPopupWindowLayout popupLayout = new ActionBarPopupWindow.ActionBarPopupWindowLayout(parentActivity, R.drawable.popup_fixed_alert4, resourcesProvider);
+        popupLayout.setAnimationEnabled(false);
+
+        // front camera option
+        ActionBarMenuSubItem frontItem = new ActionBarMenuSubItem(getContext(), true, false);
+        frontItem.setTextAndIcon(getString(R.string.CameraInVideoMessagesFront), R.drawable.msg_openprofile_solar);
+        frontItem.setOnClickListener(v -> {
+            cameraSelected[0] = true;
+            if (cameraSelectionPopup != null && cameraSelectionPopup.isShowing()) {
+                cameraSelectionPopup.dismiss();
+            }
+            onFrontSelected.run();
+        });
+        frontItem.setMinimumWidth(dp(196));
+        popupLayout.addView(frontItem, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 48, LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT, 0, 0, 0, 0));
+        // rear camera option
+        ActionBarMenuSubItem rearItem = new ActionBarMenuSubItem(getContext(), false, true);
+        rearItem.setTextAndIcon(getString(R.string.CameraInVideoMessagesRear), R.drawable.msg_rear_camera_solar);
+        rearItem.setOnClickListener(v -> {
+            cameraSelected[0] = true;
+            if (cameraSelectionPopup != null && cameraSelectionPopup.isShowing()) {
+                cameraSelectionPopup.dismiss();
+            }
+            onRearSelected.run();
+        });
+        rearItem.setMinimumWidth(dp(196));
+        popupLayout.addView(rearItem, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 48, LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT, 0, 48, 0, 0));
+        popupLayout.updateRadialSelectors();
+
+        cameraSelectionPopup = new ActionBarPopupWindow(popupLayout, LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT);
+        cameraSelectionPopup.setAnimationEnabled(false);
+        cameraSelectionPopup.setAnimationStyle(R.style.PopupContextAnimation2);
+        cameraSelectionPopup.setOutsideTouchable(true);
+        cameraSelectionPopup.setClippingEnabled(true);
+        cameraSelectionPopup.setInputMethodMode(ActionBarPopupWindow.INPUT_METHOD_NOT_NEEDED);
+        cameraSelectionPopup.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_UNSPECIFIED);
+        cameraSelectionPopup.getContentView().setFocusableInTouchMode(true);
+        cameraSelectionPopup.setOnDismissListener(() -> {
+            if (!cameraSelected[0]) {
+                // reset state only when popup is dismissed without selection
+                calledRecordRunnable = false;
+                pendingCameraFront = null;
+            }
+            cameraSelectionPopup = null;
+        });
+
+        popupLayout.measure(MeasureSpec.makeMeasureSpec(dp(1000), MeasureSpec.AT_MOST), MeasureSpec.makeMeasureSpec(dp(1000), MeasureSpec.AT_MOST));
+        cameraSelectionPopup.setFocusable(true);
+        int[] location = new int[2];
+        anchorView.getLocationInWindow(location);
+        int popupWidth = popupLayout.getMeasuredWidth();
+        int popupHeight = popupLayout.getMeasuredHeight();
+
+        int y = location[1] - popupHeight - dp(2);
+        if (y < 0) {
+            y = location[1] + anchorView.getMeasuredHeight() + dp(2);
+        }
+        int x = location[0] + anchorView.getMeasuredWidth() - popupWidth + dp(8);
+
+        if (AndroidUtilities.displaySize.x > 0) {
+            x = Math.max(0, Math.min(x, AndroidUtilities.displaySize.x - popupWidth));
+        }
+        if (AndroidUtilities.displaySize.y > 0) {
+            y = Math.max(0, Math.min(y, AndroidUtilities.displaySize.y - popupHeight));
+        }
+        cameraSelectionPopup.showAtLocation(anchorView, Gravity.LEFT | Gravity.TOP, x, y);
+        cameraSelectionPopup.dimBehind();
+        if (!NekoConfig.disableVibration.Bool()) performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP);
     }
 }

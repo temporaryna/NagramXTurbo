@@ -56,6 +56,8 @@ import org.telegram.ui.Stories.recorder.HintView2;
 
 import java.util.ArrayList;
 
+import tw.nekomimi.nekogram.NekoConfig;
+
 public class LimitPreviewView extends LinearLayout implements Theme.Colorable {
 
     public interface DarkGradientProvider {
@@ -143,7 +145,7 @@ public class LimitPreviewView extends LinearLayout implements Theme.Colorable {
         setDefaultTextColor(false);
 
         defaultCount = new TextView(context);
-        defaultCount.setTypeface(AndroidUtilities.bold());
+        defaultCount.setTypeface(tw.nekomimi.nekogram.helpers.TypefaceHelper.resolveRegularOrBoldTypeface());
         defaultCount.setText(String.format("%d", premiumLimit));
         defaultCount.setGravity(Gravity.CENTER_VERTICAL);
         ThemeBind.textColor(defaultCount, Theme.key_windowBackgroundWhiteBlackText, resourcesProvider);
@@ -166,7 +168,7 @@ public class LimitPreviewView extends LinearLayout implements Theme.Colorable {
 
         premiumCount = new AnimatedTextView(context);
         premiumCount.setTextSize(dp(14));
-        premiumCount.setTypeface(AndroidUtilities.bold());
+        premiumCount.setTypeface(tw.nekomimi.nekogram.helpers.TypefaceHelper.resolveRegularOrBoldTypeface());
         premiumCount.setText(String.format("%d", premiumLimit));
         premiumCount.setGravity(Gravity.CENTER_VERTICAL | Gravity.RIGHT);
         setPremiumCountColor(true);
@@ -478,7 +480,7 @@ public class LimitPreviewView extends LinearLayout implements Theme.Colorable {
                     if (!wasHaptic) {
                         wasHaptic = true;
                         try {
-                            limitIcon.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP);
+                            if (!NekoConfig.disableVibration.Bool()) limitIcon.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP);
                         } catch (Exception ignored) {}
                     }
                     limitIcon.setRotation(limitIconRotation + (v - 1f) * 60);

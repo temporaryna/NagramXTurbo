@@ -41,6 +41,7 @@ import org.telegram.messenger.LocaleController;
 import org.telegram.messenger.MessagesController;
 import org.telegram.messenger.NotificationCenter;
 import org.telegram.messenger.R;
+import org.telegram.messenger.SharedConfig;
 import org.telegram.messenger.UserConfig;
 import org.telegram.messenger.XiaomiUtilities;
 import org.telegram.tgnet.TLRPC;
@@ -260,7 +261,7 @@ public class EditTextEmoji extends FrameLayout implements NotificationCenter.Not
     public EditTextEmoji(Context context, SizeNotifierFrameLayout parent, BaseFragment fragment, int style, boolean allowAnimatedEmoji) {
         this(context, parent, fragment, style, allowAnimatedEmoji, null);
     }
-    
+
     public EditTextEmoji(Context context, SizeNotifierFrameLayout parent, BaseFragment fragment, int style, boolean allowAnimatedEmoji, Theme.ResourcesProvider resourcesProvider) {
         super(context);
         this.allowAnimatedEmoji = allowAnimatedEmoji;
@@ -374,14 +375,25 @@ public class EditTextEmoji extends FrameLayout implements NotificationCenter.Not
                 return EditTextEmoji.this.emojiCacheType();
             }
         };
+        editText.setDelegate(new EditTextCaption.EditTextCaptionDelegate() {
+            @Override
+            public void onSpansChanged() {
+                editText.invalidateEffects();
+            }
+
+            @Override
+            public long getCurrentChat() {
+                return 0;
+            }
+        });
         editText.setImeOptions(EditorInfo.IME_FLAG_NO_EXTRACT_UI);
         editText.setInputType(editText.getInputType() | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
         editText.setFocusable(editText.isEnabled());
-        editText.setCursorSize(dp(20));
+        editText.setCursorSize(dp(SharedConfig.fontSize + 2));
         editText.setCursorWidth(1.5f);
         ThemeBind.cursorColor(editText, Theme.key_windowBackgroundWhiteBlackText, resourcesProvider);
         if (style == STYLE_FRAGMENT) {
-            editText.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 18);
+            editText.setTextSize(TypedValue.COMPLEX_UNIT_DIP, SharedConfig.fontSize);
             editText.setMaxLines(4);
             editText.setGravity(Gravity.CENTER_VERTICAL | (LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT));
             editText.setBackground(null);
@@ -392,7 +404,9 @@ public class EditTextEmoji extends FrameLayout implements NotificationCenter.Not
             editText.setPadding(LocaleController.isRTL ? dp(40) : 0, 0, LocaleController.isRTL ? 0 : dp(40), dp(11));
             addView(editText, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.LEFT | Gravity.CENTER_VERTICAL, LocaleController.isRTL ? 11 : 0, 1, LocaleController.isRTL ? 0 : 11, 0));
         } else if (style == STYLE_STORY || style == STYLE_PHOTOVIEWER) {
-            editText.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 16);
+            int storyFontSize = Math.max(12, SharedConfig.fontSize - 2);
+            editText.setTextSize(TypedValue.COMPLEX_UNIT_DIP, storyFontSize);
+            editText.setCursorSize(dp(storyFontSize + 2));
             editText.setMaxLines(8);
             editText.setGravity(Gravity.CENTER_VERTICAL | Gravity.LEFT);
             editText.setAllowTextEntitiesIntersection(true);
@@ -411,7 +425,7 @@ public class EditTextEmoji extends FrameLayout implements NotificationCenter.Not
             setClipToPadding(false);
             addView(editText, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT, Gravity.LEFT | Gravity.CENTER_VERTICAL, 40, 0, 24, 0));
         } else if (style == STYLE_GIFT) {
-            editText.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 18);
+            editText.setTextSize(TypedValue.COMPLEX_UNIT_DIP, SharedConfig.fontSize);
             editText.setMaxLines(4);
             editText.setGravity(Gravity.CENTER_VERTICAL | Gravity.LEFT);
             ThemeBind.hintTextColor(editText, Theme.key_dialogTextHint, resourcesProvider);
@@ -420,7 +434,9 @@ public class EditTextEmoji extends FrameLayout implements NotificationCenter.Not
             editText.setPadding(0, dp(11), 0, dp(12));
             addView(editText, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT, Gravity.LEFT | Gravity.CENTER_VERTICAL, 14, 0, 48, 0));
         } else {
-            editText.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 18);
+            int dialogTextSizeDp = ChatActivityEnterView.resolveInputBarTextSize();
+            editText.setTextSize(TypedValue.COMPLEX_UNIT_DIP, dialogTextSizeDp);
+            editText.setCursorSize(dp(dialogTextSizeDp + 2));
             editText.setMaxLines(4);
             editText.setGravity(Gravity.CENTER_VERTICAL | Gravity.LEFT);
             ThemeBind.hintTextColor(editText, Theme.key_dialogTextHint, resourcesProvider);
@@ -661,7 +677,7 @@ public class EditTextEmoji extends FrameLayout implements NotificationCenter.Not
             editText.setHintTextColor(getThemedColor(Theme.key_dialogTextHint));
             editText.setTextColor(getThemedColor(Theme.key_dialogTextBlack));
         }
-        emojiIconDrawable.setColorFilter(new PorterDuffColorFilter(getThemedColor(Theme.key_chat_messagePanelIcons), PorterDuff.Mode.MULTIPLY));
+        emojiIconDrawable.setColorFilter(new PorterDuffColorFilter(getThemedColor(Theme.key_chats_menuItemText), PorterDuff.Mode.MULTIPLY));
         if (emojiView != null) {
             emojiView.updateColors();
         }
@@ -669,6 +685,11 @@ public class EditTextEmoji extends FrameLayout implements NotificationCenter.Not
 
     public void setMaxLines(int value) {
         editText.setMaxLines(value);
+    }
+
+    public void requestFieldFocus() {
+        editText.requestFocus();
+        AndroidUtilities.showKeyboard(editText);
     }
 
     public int length() {
@@ -1123,7 +1144,7 @@ public class EditTextEmoji extends FrameLayout implements NotificationCenter.Not
             @Override
             public void onClearEmojiRecent() {
                 AlertDialog.Builder builder = new AlertDialog.Builder(getContext(), resourcesProvider);
-                builder.setTitle(LocaleController.getString(R.string.ClearRecentEmojiTitle));
+                builder.setTitle(LocaleController.getString(R.string.NagramX));
                 builder.setMessage(LocaleController.getString(R.string.ClearRecentEmojiText));
                 builder.setPositiveButton(LocaleController.getString(R.string.ClearButton), (dialogInterface, i) -> emojiView.clearRecentEmoji());
                 builder.setNegativeButton(LocaleController.getString(R.string.Cancel), null);
@@ -1167,10 +1188,10 @@ public class EditTextEmoji extends FrameLayout implements NotificationCenter.Not
         if (keyboardHost == null && height > dp(50) && (keyboardVisible || currentStyle == STYLE_STORY || currentStyle == STYLE_PHOTOVIEWER) && !AndroidUtilities.isInMultiwindow && !AndroidUtilities.isTablet()) {
             if (isWidthGreater) {
                 keyboardHeightLand = height;
-                MessagesController.getGlobalEmojiSettings().edit().putInt("kbd_height_land3", keyboardHeightLand).commit();
+                MessagesController.getGlobalEmojiSettings().edit().putInt("kbd_height_land3", keyboardHeightLand).apply();
             } else {
                 keyboardHeight = height;
-                MessagesController.getGlobalEmojiSettings().edit().putInt("kbd_height", keyboardHeight).commit();
+                MessagesController.getGlobalEmojiSettings().edit().putInt("kbd_height", keyboardHeight).apply();
             }
         }
 

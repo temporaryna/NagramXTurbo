@@ -170,6 +170,8 @@ import java.util.concurrent.atomic.AtomicReference;
 
 import me.vkryl.core.BitwiseUtils;
 
+import tw.nekomimi.nekogram.NekoConfig;
+
 public class ChatActionCell extends BaseCell implements DownloadController.FileDownloadProgressListener, NotificationCenter.NotificationCenterDelegate, IMessageCell {
     private final static boolean USE_PREMIUM_GIFT_LOCAL_STICKER = false;
     private final static boolean USE_PREMIUM_GIFT_MONTHS_AS_EMOJI_NUMBERS = false;
@@ -502,7 +504,7 @@ public class ChatActionCell extends BaseCell implements DownloadController.FileD
                         forceWasUnread = messageObject.wasUnread = false;
 
                         try {
-                            performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP, HapticFeedbackConstants.FLAG_IGNORE_GLOBAL_SETTING);
+                            if (!NekoConfig.disableVibration.Bool()) performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP, HapticFeedbackConstants.FLAG_IGNORE_GLOBAL_SETTING);
                         } catch (Exception ignored) {}
 
                         if (getContext() instanceof LaunchActivity) {
@@ -2318,6 +2320,17 @@ public class ChatActionCell extends BaseCell implements DownloadController.FileD
                     }
                 } else {
                     text = AnimatedEmojiSpan.cloneSpans(messageObject.messageText);
+                    if (currentMessageObject.messageOwner != null) {
+                        if (currentMessageObject.currentEvent != null || currentMessageObject.messageOwner.action != null) {
+                            boolean d = text.charAt(text.length() - 1) == ':';
+                            long date = currentMessageObject.messageOwner.date;
+                            SpannableStringBuilder ssb = new SpannableStringBuilder(text);
+                            if (d) ssb.delete(text.length() - 1, text.length());
+                            ssb.append(" ").append(LocaleController.formatString(R.string.TodayAtFormatted, LocaleController.getInstance().getFormatterDay().format(date * 1000)));
+                            if (d) ssb.append(":");
+                            text = ssb;
+                        }
+                    }
                 }
             }
         } else {

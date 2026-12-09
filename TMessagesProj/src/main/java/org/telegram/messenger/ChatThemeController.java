@@ -5,6 +5,7 @@ import android.content.SharedPreferences;
 import android.graphics.Bitmap;
 import android.text.TextUtils;
 import android.util.LongSparseArray;
+import android.util.SparseArray;
 
 import androidx.annotation.Nullable;
 
@@ -26,6 +27,8 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+
+import xyz.nextalone.nagram.NaConfig;
 
 public class ChatThemeController extends BaseController {
 
@@ -227,6 +230,7 @@ public class ChatThemeController extends BaseController {
                 }
                 callback.onComplete(null);
             }
+
             @Override
             public void onError(TLRPC.TL_error error) {
                 callback.onComplete(null);
@@ -235,16 +239,16 @@ public class ChatThemeController extends BaseController {
     }
 
 
-    private static final ChatThemeController[] instances = new ChatThemeController[UserConfig.MAX_ACCOUNT_COUNT];
+    private static final SparseArray<ChatThemeController> instances = new SparseArray<>();
 
     public static ChatThemeController getInstance(int accountNum) {
-        ChatThemeController local = instances[accountNum];
+        ChatThemeController local = instances.get(accountNum);
         if (local == null) {
             synchronized (ChatThemeController.class) {
-                local = instances[accountNum];
+                local = instances.get(accountNum);
                 if (local == null) {
                     local = new ChatThemeController(accountNum);
-                    instances[accountNum] = local;
+                    instances.put(accountNum, local);
                 }
             }
         }
@@ -365,6 +369,9 @@ public class ChatThemeController extends BaseController {
     }
 
     public TLRPC.WallPaper getDialogWallpaper(long dialogId) {
+        if (!NaConfig.INSTANCE.getPremiumItemCustomWallpaper().Bool()) {
+            return null;
+        }
         if (dialogId >= 0) {
             TLRPC.UserFull userFull = getMessagesController().getUserFull(dialogId);
             if (userFull != null) {

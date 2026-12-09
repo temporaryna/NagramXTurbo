@@ -8,9 +8,18 @@ TMessagesProj/.cxx/
 TMessagesProj/jniLibs/
 TMessagesProj/jniRes/
 **/.DS_Store
+
+# Firebase config — never commit (migrate to GOOGLE_SERVICES secret)
+TMessagesProj/google-services.json
+*.jks
+*.keystore
+keystore.properties
 TMessagesProj/afat/
 TMessagesProj_App/afat/
 TMessagesProj_AppHockeyApp/afat/
 TMessagesProj_AppStandalone/afat/
 TMessagesProj_AppHuawei/afat/
 TMessagesProj/jni/ffmpeg/build_android
+
+# Working docs stay local
+docs/spec/

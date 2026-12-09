@@ -1,6 +1,7 @@
 package org.telegram.messenger;
 
 import android.content.Context;
+import android.content.res.Resources;
 import android.graphics.Bitmap;
 import android.graphics.Point;
 import android.location.Location;
@@ -22,7 +23,7 @@ public interface IMapsProvider {
 
     void initializeMaps(Context context);
     IMapView onCreateMapView(Context context);
-    IMarkerOptions onCreateMarkerOptions();
+    IMarkerOptions onCreateMarkerOptions(IMapView imapView);
     ICircleOptions onCreateCircleOptions();
     ILatLngBoundsBuilder onCreateLatLngBoundsBuilder();
     ICameraUpdate newCameraUpdateLatLng(LatLng latLng);
@@ -85,14 +86,14 @@ public interface IMapsProvider {
         void setPosition(LatLng latLng);
         void setRotation(float rotation);
         void setIcon(Bitmap bitmap);
-        void setIcon(int resId);
+        void setIcon(Resources resources, int resId);
         void remove();
     }
 
     interface IMarkerOptions {
         IMarkerOptions position(LatLng latLng);
-        IMarkerOptions icon(Bitmap bitmap);
-        IMarkerOptions icon(int resId);
+        IMarkerOptions icon(Resources resources, Bitmap bitmap);
+        IMarkerOptions icon(Resources resources, int resId);
         IMarkerOptions anchor(float lat, float lng);
         IMarkerOptions title(String title);
         IMarkerOptions snippet(String snippet);

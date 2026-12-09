@@ -2,6 +2,7 @@ package org.telegram.messenger;
 
 import android.annotation.SuppressLint;
 import android.content.Context;
+import android.content.res.Resources;
 import android.graphics.Bitmap;
 import android.graphics.Point;
 import android.location.Location;
@@ -30,10 +31,13 @@ import com.google.android.gms.maps.model.MapStyleOptions;
 import com.google.android.gms.maps.model.Marker;
 import com.google.android.gms.maps.model.MarkerOptions;
 
+import tw.nekomimi.nekogram.location.NekoLocationSource;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+
+import tw.nekomimi.nekogram.NekoConfig;
 
 public class GoogleMapsProvider implements IMapsProvider {
 
@@ -83,7 +87,7 @@ public class GoogleMapsProvider implements IMapsProvider {
     }
 
     @Override
-    public IMarkerOptions onCreateMarkerOptions() {
+    public IMarkerOptions onCreateMarkerOptions(IMapView imapView) {
         return new GoogleMarkerOptions();
     }
 
@@ -306,7 +310,7 @@ public class GoogleMapsProvider implements IMapsProvider {
             }
 
             @Override
-            public void setIcon(int resId) {
+            public void setIcon(Resources resources, int resId) {
                 marker.setIcon(BitmapDescriptorFactory.fromResource(resId));
             }
 
@@ -459,13 +463,13 @@ public class GoogleMapsProvider implements IMapsProvider {
         }
 
         @Override
-        public IMarkerOptions icon(Bitmap bitmap) {
+        public IMarkerOptions icon(Resources resources, Bitmap bitmap) {
             markerOptions.icon(BitmapDescriptorFactory.fromBitmap(bitmap));
             return this;
         }
 
         @Override
-        public IMarkerOptions icon(int resId) {
+        public IMarkerOptions icon(Resources resources, int resId) {
             markerOptions.icon(BitmapDescriptorFactory.fromResource(resId));
             return this;
         }
@@ -588,6 +592,8 @@ public class GoogleMapsProvider implements IMapsProvider {
         @Override
         public void getMapAsync(Consumer<IMap> callback) {
             mapView.getMapAsync(googleMap -> {
+                if (NekoConfig.fixDriftingForGoogleMaps())
+                    googleMap.setLocationSource(new NekoLocationSource(mapView.getContext()));
                 callback.accept(new GoogleMapImpl(googleMap));
                 findGlSurfaceView(mapView);
             });

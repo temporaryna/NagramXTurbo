@@ -8,11 +8,14 @@
 
 package org.telegram.messenger;
 
+import static org.telegram.messenger.LocaleController.getString;
+
 import android.app.Activity;
 import android.app.ActivityManager;
 import android.app.Dialog;
 import android.content.Context;
 import android.content.SharedPreferences;
+import android.net.Uri;
 import android.content.pm.PackageInfo;
 import android.media.MediaCodecInfo;
 import android.media.MediaCodecList;
@@ -23,6 +26,7 @@ import android.text.TextUtils;
 import android.util.Base64;
 import android.webkit.WebView;
 
+import androidx.annotation.Nullable;
 import androidx.annotation.IntDef;
 import androidx.annotation.NonNull;
 import androidx.annotation.RequiresApi;
@@ -37,18 +41,32 @@ import org.telegram.tgnet.SerializedData;
 import org.telegram.tgnet.TLRPC;
 import org.telegram.ui.ActionBar.AlertDialog;
 import org.telegram.ui.ActionBar.BaseFragment;
+import org.telegram.ui.Components.AudioPlayerAlert;
 import org.telegram.ui.Components.SwipeGestureSettingsView;
+import org.telegram.tgnet.TLRPC;
 import org.telegram.ui.LaunchActivity;
 
 import java.io.File;
 import java.io.RandomAccessFile;
+import java.net.InetSocketAddress;
+import java.net.Proxy;
+import java.util.Arrays;
 import java.lang.annotation.Retention;
 import java.lang.annotation.RetentionPolicy;
+import java.io.UnsupportedEncodingException;
+import java.net.URLEncoder;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Iterator;
+import java.util.LinkedList;
+import java.util.concurrent.CopyOnWriteArraySet;
+import java.util.stream.Collectors;
+
+import tw.nekomimi.nekogram.NekoConfig;
+import xyz.nextalone.nagram.NaConfig;
+
 import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
@@ -427,9 +445,24 @@ public class SharedConfig {
             data.writeInt64(availableCheckTime);
             data.writeInt32(ProxySettings.typeToInt(settings.getType()));
         }
+
+        public static ProxyInfo fromUrl(String url) {
+            ProxySettings parsedSettings = ProxySettings.fromUri(Uri.parse(url));
+            if (parsedSettings == null) throw new IllegalArgumentException(url);
+            return new ProxyInfo(parsedSettings);
+        }
     }
 
     public static ArrayList<ProxyInfo> proxyList = new ArrayList<>();
+    public static LinkedList<ProxyInfo> getProxyList() {
+        while (true) {
+            try {
+                return new LinkedList<>(proxyList);
+            } catch (Exception ignored) {
+            }
+        }
+    }
+
     private static boolean proxyListLoaded;
     public static ProxyInfo currentProxy;
 
@@ -671,7 +704,7 @@ public class SharedConfig {
             dontAskManageStorage = preferences.getBoolean("dontAskManageStorage", false);
             hasEmailLogin = preferences.getBoolean("hasEmailLogin", false);
             isFloatingDebugActive = preferences.getBoolean("floatingDebugActive", false);
-            updateStickersOrderOnSend = preferences.getBoolean("updateStickersOrderOnSend", true);
+            updateStickersOrderOnSend = preferences.getBoolean("updateStickersOrderOnSend", false);
             dayNightWallpaperSwitchHint = preferences.getInt("dayNightWallpaperSwitchHint", 0);
             useSurfaceInStories = preferences.getBoolean("useSurfaceInStories", Build.VERSION.SDK_INT >= 30);
             payByInvoice = preferences.getBoolean("payByInvoice", false);
@@ -790,24 +823,24 @@ public class SharedConfig {
     }
 
     public static boolean setNewAppVersionAvailable(TLRPC.TL_help_appUpdate update) {
-        String updateVersionString = null;
+        //String updateVersionString = null;
         int versionCode = 0;
         try {
             PackageInfo packageInfo = ApplicationLoader.applicationContext.getPackageManager().getPackageInfo(ApplicationLoader.applicationContext.getPackageName(), 0);
             versionCode = packageInfo.versionCode;
-            updateVersionString = packageInfo.versionName;
+            //updateVersionString = packageInfo.versionName;
         } catch (Exception e) {
             FileLog.e(e);
         }
         if (versionCode == 0) {
             versionCode = buildVersion();
         }
-        if (updateVersionString == null) {
-            updateVersionString = BuildVars.BUILD_VERSION_STRING;
-        }
-        if (update.version == null || versionBiggerOrEqual(updateVersionString, update.version)) {
-            return false;
-        }
+        //if (updateVersionString == null) {
+        //    updateVersionString = BuildVars.BUILD_VERSION_STRING;
+        //}
+        //if (update.version == null || versionBiggerOrEqual(updateVersionString, update.version)) {
+        //    return false;
+        //}
         pendingAppUpdate = update;
         pendingAppUpdateBuildVersion = versionCode;
         saveConfig();
@@ -1180,7 +1213,7 @@ public class SharedConfig {
 
     public static void setRepeatMode(int mode) {
         repeatMode = mode;
-        if (repeatMode < 0 || repeatMode > 2) {
+        if (repeatMode < 0 || repeatMode > AudioPlayerAlert.PLAY_ONCE) {
             repeatMode = 0;
         }
         SharedPreferences preferences = MessagesController.getGlobalMainSettings();
@@ -1363,6 +1396,13 @@ public class SharedConfig {
         editor.apply();
     }
 
+    public static void setSmoothKeyboard(boolean smoothKeyboard) {
+        SharedPreferences preferences = MessagesController.getGlobalMainSettings();
+        SharedPreferences.Editor editor = preferences.edit();
+        editor.putBoolean("smoothKeyboard2", smoothKeyboard);
+        editor.commit();
+    }
+
     public static void togglePauseMusicOnRecord() {
         pauseMusicOnRecord = !pauseMusicOnRecord;
         SharedPreferences preferences = MessagesController.getGlobalMainSettings();
@@ -1377,6 +1417,7 @@ public class SharedConfig {
         SharedPreferences.Editor editor = preferences.edit();
         editor.putBoolean("pauseMusicOnMedia", pauseMusicOnMedia);
         editor.apply();
+        NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.pauseMusicOnMediaChanged);
     }
 
     /** Compact mode of a dialog: the app's setting, and agent bot chats are always compact. */
@@ -1415,6 +1456,38 @@ public class SharedConfig {
         editor.putInt("distanceSystemType", distanceSystemType);
         editor.apply();
         LocaleController.resetImperialSystemType();
+    }
+
+    public static void setProxyEnable(boolean enable) {
+        if (enable && currentProxy == null) {
+            enable = false;
+        }
+
+        SharedPreferences preferences = MessagesController.getGlobalMainSettings();
+        preferences.edit().putBoolean("proxy_enabled", enable).apply();
+
+        ProxyInfo finalInfo = currentProxy;
+        boolean finalEnable = enable;
+        Utilities.globalQueue.postRunnable(() -> {
+            if (finalEnable) {
+                ConnectionsManager.setProxySettings(true, finalInfo.settings);
+            } else {
+                ConnectionsManager.setProxySettings(false, null);
+            }
+            AndroidUtilities.runOnUIThread(() -> NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.proxySettingsChanged));
+
+        });
+
+    }
+
+    public static void setCurrentProxy(@Nullable ProxyInfo info) {
+        currentProxy = info;
+        MessagesController.getGlobalMainSettings().edit()
+                .putInt("current_proxy", info == null ? 0 : info.hashCode())
+                .apply();
+
+        setProxyEnable(info != null);
+
     }
 
     public static void loadProxyList() {
@@ -1511,6 +1584,7 @@ public class SharedConfig {
     }
 
     public static boolean isProxyEnabled() {
+        loadProxyList();
         return MessagesController.getGlobalMainSettings().getBoolean("proxy_enabled", false) && currentProxy != null;
     }
 
@@ -1536,10 +1610,24 @@ public class SharedConfig {
         saveProxyList();
     }
 
+    public static void deleteAllProxy() {
+
+        setCurrentProxy(null);
+
+        proxyListLoaded = false;
+
+        proxyList.clear();
+
+        saveProxyList();
+
+        loadProxyList();
+
+    }
+
     public static void checkSaveToGalleryFiles() {
         Utilities.globalQueue.postRunnable(() -> {
             try {
-                File telegramPath = new File(Environment.getExternalStorageDirectory(), "Telegram");
+                File telegramPath = SharedConfig.getTelegramPath();
                 File imagePath = new File(telegramPath, "Telegram Images");
                 imagePath.mkdir();
                 File videoPath = new File(telegramPath, "Telegram Video");
@@ -1564,6 +1652,28 @@ public class SharedConfig {
                 FileLog.e(e);
             }
         });
+    }
+
+    public static File getTelegramPath() {
+        File path = null;
+        if (!TextUtils.isEmpty(SharedConfig.storageCacheDir)) {
+            if (!Environment.getExternalStorageDirectory().getAbsolutePath().startsWith(SharedConfig.storageCacheDir)) {
+                File[] dirs = ApplicationLoader.applicationContext.getExternalFilesDirs(null);
+                for (File dir : dirs) {
+                    if (dir.getAbsolutePath().startsWith(SharedConfig.storageCacheDir)) {
+                        path = dir;
+                        break;
+                    }
+                }
+            }
+        }
+        if (path == null) {
+            path = ApplicationLoader.applicationContext.getExternalFilesDir(null);
+        }
+        File telegramPath = new File(path, "Telegram");
+        //noinspection ResultOfMethodCallIgnored
+        telegramPath.mkdirs();
+        return telegramPath;
     }
 
     public static int getChatSwipeAction(int currentAccount) {
@@ -1627,7 +1737,19 @@ public class SharedConfig {
             return overrideDevicePerformanceClass;
         }
         if (devicePerformanceClass == -1) {
-            devicePerformanceClass = measureDevicePerformanceClass();
+            switch (NaConfig.INSTANCE.getPerformanceClass().Int()) {
+                case 1:
+                    devicePerformanceClass = PERFORMANCE_CLASS_HIGH;
+                    break;
+                case 2:
+                    devicePerformanceClass = PERFORMANCE_CLASS_AVERAGE;
+                    break;
+                case 3:
+                    devicePerformanceClass = PERFORMANCE_CLASS_LOW;
+                    break;
+                default:
+                    devicePerformanceClass = measureDevicePerformanceClass();
+            }
         }
         return devicePerformanceClass;
     }
@@ -1637,12 +1759,19 @@ public class SharedConfig {
         int cpuCount = ConnectionsManager.CPU_COUNT;
         int memoryClass = ((ActivityManager) ApplicationLoader.applicationContext.getSystemService(Context.ACTIVITY_SERVICE)).getMemoryClass();
 
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && Build.SOC_MODEL != null) {
-            int hash = Build.SOC_MODEL.toUpperCase().hashCode();
-            for (int i = 0; i < LOW_SOC.length; ++i) {
-                if (LOW_SOC[i] == hash) {
-                    return PERFORMANCE_CLASS_LOW;
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            try {
+                String socModel = Build.SOC_MODEL;
+                if (socModel != null) {
+                    int hash = socModel.toUpperCase().hashCode();
+                    for (int i = 0; i < LOW_SOC.length; ++i) {
+                        if (LOW_SOC[i] == hash) {
+                            return PERFORMANCE_CLASS_LOW;
+                        }
+                    }
                 }
+            } catch (NoSuchFieldError ignored) {
+                // SOC_MODEL field may not exist on some devices
             }
         }
 
@@ -1703,6 +1832,15 @@ public class SharedConfig {
             case PERFORMANCE_CLASS_LOW: return "LOW";
             default: return "UNKNOWN";
         }
+    }
+
+    public static String getPerformanceClassName(int perfClass) {
+        return switch (perfClass) {
+            case PERFORMANCE_CLASS_HIGH -> getString(R.string.PerformanceClassHigh);
+            case PERFORMANCE_CLASS_AVERAGE -> getString(R.string.PerformanceClassAverage);
+            case PERFORMANCE_CLASS_LOW -> getString(R.string.PerformanceClassLow);
+            default -> getString(R.string.PerformanceClassUnknown);
+        };
     }
 
     public static void setMediaColumnsCount(int count) {

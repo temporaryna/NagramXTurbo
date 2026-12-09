@@ -58,6 +58,10 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.HashSet;
 
+import tw.nekomimi.nekogram.NekoConfig;
+import tw.nekomimi.nekogram.NekoXConfig;
+import tw.nekomimi.nekogram.translate.Translator;
+
 public class TranslateButton extends FrameLayout implements Theme.Colorable {
 
     private final int currentAccount;
@@ -116,7 +120,7 @@ public class TranslateButton extends FrameLayout implements Theme.Colorable {
         menuView.setImageResource(R.drawable.msg_mini_customize);
         menuView.setOnClickListener(e -> {
             final TLRPC.Chat chat = MessagesController.getInstance(currentAccount).getChat(-dialogId);
-            if (UserConfig.getInstance(currentAccount).isPremium() || chat != null && chat.autotranslation) {
+            if (true || UserConfig.getInstance(currentAccount).isPremium() || chat != null && chat.autotranslation) {
                 onMenuClick();
             } else {
                 onCloseClick();
@@ -277,9 +281,9 @@ public class TranslateButton extends FrameLayout implements Theme.Colorable {
 
             for (TranslateController.Language lng : allLanguages) {
                 final String code = lng.code;
-                if (TextUtils.equals(code, detectedLanguage)) {
+                /*if (TextUtils.equals(code, detectedLanguage)) {
                     continue;
-                }
+                }*/
                 final boolean checked = currentTranslateTo != null && currentTranslateTo.equals(code);
 
                 if (!checked && systemAllLanguages != null && !systemAllLanguages.contains(lng.code)) {
@@ -310,14 +314,14 @@ public class TranslateButton extends FrameLayout implements Theme.Colorable {
 //            popupLayout.addView(translateFromButton);
 //        }
 
-//        popupLayout.addView(new ActionBarPopupWindow.GapView(getContext(), resourcesProvider), LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 8));
+       popupLayout.addView(new ActionBarPopupWindow.GapView(getContext(), resourcesProvider), LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 8));
 
         translateToButton.setOnClickListener(e -> {
             addLanguages.run();
             popupLayout.getSwipeBack().openForeground(swipeBackIndex);
         });
 
-        if (UserConfig.getInstance(currentAccount).isPremium() && detectedLanguageNameAccusative != null) {
+        if (detectedLanguageNameAccusative != null) {
             final ActionBarMenuSubItem dontTranslateButton = new ActionBarMenuSubItem(getContext(), false, false, resourcesProvider);
             String text;
             if (accusative[0]) {
@@ -350,6 +354,26 @@ public class TranslateButton extends FrameLayout implements Theme.Colorable {
             popupLayout.addView(dontTranslateButton);
         }
 
+        final ActionBarMenuSubItem minimizeButton = new ActionBarMenuSubItem(getContext(), true, false, resourcesProvider);
+        minimizeButton.setTextAndIcon(getString(R.string.PipMinimize), R.drawable.msg_call_minimize);
+        minimizeButton.setOnClickListener(e -> {
+            translateController.setHideTranslateWithMinimize(dialogId, true);
+            TLRPC.Chat chat = MessagesController.getInstance(currentAccount).getChat(-dialogId);
+            final boolean isChannel = chat != null && ChatObject.isChannelAndNotMegaGroup(chat);
+            final CharSequence message = AndroidUtilities.replaceTags(
+                    isChannel ?
+                            getString(R.string.TranslatorMinimizedChannel) :
+                            chat != null ?
+                                    getString(R.string.TranslatorMinimizedGroup) :
+                                    getString(R.string.TranslatorMinimized)
+            );
+            BulletinFactory.of(fragment).createSimpleBulletin(R.raw.msg_translate, message, getString(R.string.Undo), () -> {
+                translateController.setHideTranslateWithMinimize(dialogId, false);
+            }).show();
+            popupWindow.dismiss();
+        });
+        popupLayout.addView(minimizeButton);
+
         final ActionBarMenuSubItem hideButton = new ActionBarMenuSubItem(getContext(), false, false, resourcesProvider);
         hideButton.setTextAndIcon(getString(R.string.Hide), R.drawable.msg_cancel);
         hideButton.setOnClickListener(e -> {
@@ -370,7 +394,10 @@ public class TranslateButton extends FrameLayout implements Theme.Colorable {
         });
         popupLayout.addView(hideButton);
 
-        popupLayout.addView(new ActionBarPopupWindow.GapView(getContext(), resourcesProvider), LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 8));
+        boolean providerTelegram = NekoConfig.translationProvider.Int() == Translator.providerTelegram;
+        if (providerTelegram) {
+            popupLayout.addView(new ActionBarPopupWindow.GapView(getContext(), resourcesProvider), LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 8));
+        }
 
         final LinkSpanDrawable.LinksTextView cocoonButton = new LinkSpanDrawable.LinksTextView(getContext());
         cocoonButton.setPadding(dp(13), dp(8.33f), dp(13), dp(8.33f));
@@ -394,7 +421,7 @@ public class TranslateButton extends FrameLayout implements Theme.Colorable {
             popupWindow.dismiss();
             showCocoonAlert(getContext(), resourcesProvider);
         });
-        popupLayout.addView(cocoonButton);
+        if (providerTelegram) popupLayout.addView(cocoonButton);
 
         popupWindow.setPauseNotifications(true);
         popupWindow.setDismissAnimationDuration(220);
@@ -424,7 +451,13 @@ public class TranslateButton extends FrameLayout implements Theme.Colorable {
                 lng = "en";
             }
             String text;
-            String lang = TranslateAlert2.languageName(lng, accusative);
+            String lang = NekoXConfig.formatLang(lng);
+            if (TextUtils.isEmpty(lang)) {
+                lang = TranslateAlert2.languageName(lng, accusative);
+                if (TextUtils.isEmpty(lang)) {
+                    lang = LocaleController.getInstance().currentLocale.getDisplayName();
+                }
+            }
             if (accusative[0]) {
                 text = LocaleController.formatString(R.string.TranslateToButton, lang);
             } else {
@@ -432,7 +465,7 @@ public class TranslateButton extends FrameLayout implements Theme.Colorable {
             }
             textView.setText(TextUtils.concat(translateIcon, " ", text));
         }
-        menuView.setImageResource(UserConfig.getInstance(currentAccount).isPremium() || chat != null && chat.autotranslation ? R.drawable.msg_mini_customize : R.drawable.msg_close);
+        menuView.setImageResource(true || UserConfig.getInstance(currentAccount).isPremium() || chat != null && chat.autotranslation ? R.drawable.msg_mini_customize : R.drawable.msg_close);
     }
 
     public static void showCocoonAlert(Context context, Theme.ResourcesProvider resourcesProvider) {

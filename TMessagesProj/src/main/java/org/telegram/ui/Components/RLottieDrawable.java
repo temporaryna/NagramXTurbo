@@ -57,6 +57,7 @@ import java.util.concurrent.Executor;
 import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicInteger;
 
+import tw.nekomimi.nekogram.NekoConfig;
 import me.vkryl.core.reference.ReferenceList;
 
 public class RLottieDrawable extends BitmapDrawable implements Animatable, BitmapsCache.Cacheable {
@@ -662,7 +663,7 @@ public class RLottieDrawable extends BitmapDrawable implements Animatable, Bitma
         } else {
             isSingleChannel = false;
 
-            if (BuildConfig.DEBUG_PRIVATE_VERSION) {
+            if (BuildConfig.DEBUG) {
                 throw new IllegalArgumentException("rawRes not found");
             }
 
@@ -1213,8 +1214,9 @@ public class RLottieDrawable extends BitmapDrawable implements Animatable, Bitma
                 try {
                     Activity activity = LaunchActivity.instance;
                     if (activity == null) activity = BubbleActivity.instance;
-                    activity.getWindow().getDecorView().performHapticFeedback(force == 1 ? HapticFeedbackConstants.LONG_PRESS : HapticFeedbackConstants.KEYBOARD_TAP, HapticFeedbackConstants.FLAG_IGNORE_GLOBAL_SETTING);
-                } catch (Exception ignored) {}
+                    if (!NekoConfig.disableVibration.Bool()) activity.getWindow().getDecorView().performHapticFeedback(force == 1 ? HapticFeedbackConstants.LONG_PRESS : HapticFeedbackConstants.KEYBOARD_TAP, HapticFeedbackConstants.FLAG_IGNORE_GLOBAL_SETTING);
+                        } catch (Exception ignored) {}
+
             }
         }
     }

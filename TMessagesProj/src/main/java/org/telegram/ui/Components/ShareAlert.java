@@ -9,6 +9,7 @@
 package org.telegram.ui.Components;
 
 import static org.telegram.messenger.AndroidUtilities.dp;
+import static org.telegram.messenger.LocaleController.getString;
 
 import android.animation.Animator;
 import android.animation.AnimatorListenerAdapter;
@@ -42,7 +43,10 @@ import android.view.HapticFeedbackConstants;
 import android.view.KeyEvent;
 import android.view.MotionEvent;
 import android.view.View;
+import android.view.ViewConfiguration;
+import android.view.VelocityTracker;
 import android.view.ViewGroup;
+import android.view.Window;
 import android.view.WindowManager;
 import android.view.accessibility.AccessibilityNodeInfo;
 import android.view.animation.DecelerateInterpolator;
@@ -94,6 +98,7 @@ import org.telegram.tgnet.TLObject;
 import org.telegram.tgnet.TLRPC;
 import org.telegram.tgnet.tl.TL_stories;
 import org.telegram.ui.ActionBar.ActionBar;
+import org.telegram.ui.Stories.recorder.HintView2;
 import org.telegram.ui.ActionBar.ActionBarMenuSubItem;
 import org.telegram.ui.ActionBar.ActionBarPopupWindow;
 import org.telegram.ui.ActionBar.AdjustPanLayoutHelper;
@@ -115,6 +120,9 @@ import org.telegram.ui.Components.Forum.ForumUtilities;
 import org.telegram.ui.Components.blur3.BlurredBackgroundDrawableViewFactory;
 import org.telegram.ui.Components.blur3.BlurredBackgroundWithFadeDrawable;
 import org.telegram.ui.Components.blur3.DownscaleScrollableNoiseSuppressor;
+import org.telegram.ui.Components.blur3.CompositeViewGroupPartRenderer;
+import org.telegram.ui.Components.blur3.RenderNodeWithHash;
+import org.telegram.ui.Components.blur3.ViewGroupPartRenderer;
 import org.telegram.ui.Components.blur3.capture.IBlur3Capture;
 import org.telegram.ui.Components.blur3.drawable.BlurredBackgroundDrawable;
 import org.telegram.ui.Components.blur3.drawable.color.impl.BlurredBackgroundProviderImpl;
@@ -126,6 +134,7 @@ import org.telegram.ui.LaunchActivity;
 import org.telegram.ui.MessageStatisticActivity;
 import org.telegram.ui.PhotoViewer;
 import org.telegram.ui.PremiumPreviewFragment;
+import org.telegram.ui.Components.Premium.PremiumFeatureBottomSheet;
 import org.telegram.ui.Stories.DarkThemeResourceProvider;
 import org.telegram.utils.glass.GlassEngine;
 import org.telegram.utils.glass.positions.GlassPositionsArray;
@@ -138,9 +147,24 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicReference;
 
+import tw.nekomimi.nekogram.NekoConfig;
+import tw.nekomimi.nekogram.helpers.HiddenChatsHelper;
+import tw.nekomimi.nekogram.helpers.MessageHelper;
+import xyz.nextalone.nagram.NaConfig;
+import org.telegram.messenger.BuildVars;
+import org.telegram.tgnet.tl.TL_iv;
+import org.telegram.ui.iv.RichEditor;
+import xyz.nextalone.nagram.helper.ProtectedForward;
+import xyz.nextalone.nagram.helper.CopySendQueue;
+import xyz.nextalone.nagram.helper.ForwardTextEdit;
+import xyz.nextalone.nagram.helper.RichCopySender;
+import org.telegram.ui.Components.FilterTabsView;
 import me.vkryl.core.BitwiseUtils;
-
 public class ShareAlert extends BottomSheet implements NotificationCenter.NotificationCenterDelegate {
+
+    private static final int FORWARD_ROW_BUTTON_SIZE_DP = 44;
+    private static final int FORWARD_EDIT_BUTTON_RIGHT_MARGIN_DP = 60;
+    private static final int FORWARD_TOGGLE_BUTTON_RIGHT_MARGIN_DP = 106;
 
     private FrameLayout frameLayout;
     private FrameLayout frameLayout2;
@@ -230,8 +254,475 @@ public class ShareAlert extends BottomSheet implements NotificationCenter.Notifi
     private LongSparseArray<DialogsSearchAdapter.RecentSearchObject> recentSearchObjectsById = new LongSparseArray<>();
     TL_stories.StoryItem storyItem;
 
+    private FilterTabsView filterTabsView;
+    private FrameLayout gridContainer;
+    private int currentFilterId = NaConfig.INSTANCE.getShareForwardLastFolder().Int();
+    private boolean isFolderReloadPending;
+    private RecyclerListView reserveGridView;
+    private GridLayoutManager reserveLayoutManager;
+    private ShareDialogsAdapter reserveListAdapter;
+    private boolean isAnimatingForward;
+    private boolean isFolderSlideInProgress;
+    private int slideStartScrollOffsetY;
+    private int folderSlideTargetScrollOffsetY;
+    private boolean isFolderDragTracking;
+    private boolean isFolderDragPending;
+    private int folderDragStartX;
+    private int folderDragStartY;
+    private int folderDragStartPointerId;
+    private VelocityTracker folderDragVelocityTracker;
+    private ValueAnimator folderDragSettleAnimator;
+    private int targetFilterId;
+    private int folderDragPreviousFilterId;
+
+    private static final int FOLDER_DRAG_SETTLE_FLING_VELOCITY = 3500;
+    private static final int FOLDER_DRAG_SETTLE_DURATION_MIN_MS = 150;
+    private static final int FOLDER_DRAG_SETTLE_DURATION_MAX_MS = 600;
+    private int maxDialogsCount = 0;
+
+    private LinearLayout toggleContainer;
+    private RLottieImageView toggleAuthorButton;
+    private RLottieImageView toggleCaptionButton;
+    private RLottieImageView toggleNotifyButton;
+    private RLottieImageView toggleForwardCommentPositionButton;
+    private AnimatorSet forwardCommentPositionToggleAnimatorSet;
+    private boolean isForwardCommentPositionButtonShown;
+    private HintView2 currentToggleHint;
+    private ImageView forwardTextEditButton;
+    private TextView forwardTextCopyNotice;
+    private boolean isForwardTextEditMode;
+    private CharSequence savedForwardComment;
+    private MessageObject forwardTextEditableMessage;
+    private MessageObject forwardRichEditableMessage;
+    private TL_iv.RichMessage stashedEditedRichMessage;
+
     public void setStoryToShare(TL_stories.StoryItem storyItem) {
         this.storyItem = storyItem;
+    }
+
+    private boolean isForwardNotifyEffective() {
+        if (NaConfig.INSTANCE.getSilentMessageByDefault().Bool()) {
+            return false; // Ghost mode overrides to silent
+        }
+        return NaConfig.INSTANCE.getForwardNotify().Bool();
+    }
+
+    private String getToggleDescription(int index) {
+        if (index == 0) {
+            return LocaleController.getString(R.string.AccDescrForwardAuthor);
+        } else if (index == 1) {
+            return LocaleController.getString(R.string.AccDescrForwardCaption);
+        } else {
+            return LocaleController.getString(R.string.AccDescrForwardSound);
+        }
+    }
+
+    private RLottieImageView createToggleButton(int rawRes, int index) {
+        RLottieImageView button = new RLottieImageView(getContext());
+        RLottieDrawable icon = new RLottieDrawable(rawRes, dp(24), dp(24), true, null);
+        icon.setAllowDecodeSingleFrame(true);
+        icon.setPlayInDirectionOfCustomEndFrame(true);
+        icon.start();
+        button.setAnimation(icon);
+        button.setScaleType(ImageView.ScaleType.CENTER);
+        button.setPadding(dp(2), dp(2), dp(2), dp(2));
+        button.setBackground(Theme.createSelectorDrawable(getThemedColor(Theme.key_listSelector), 1));
+        button.setOnClickListener(v -> toggleOption(index));
+        return button;
+    }
+
+    private void toggleOption(int index) {
+        RLottieImageView toggleButtonView;
+        boolean isActive;
+        if (index == 0) { // Author (quote)
+            boolean newValue = !NaConfig.INSTANCE.getForwardHideSenderName().Bool();
+            NaConfig.INSTANCE.getForwardHideSenderName().setConfigBool(newValue);
+            isActive = !newValue;
+            toggleButtonView = toggleAuthorButton;
+            updateToggleIcon(toggleButtonView, 0, isActive);
+            // When enabling quote (show author), enable caption too
+            if (!newValue && NaConfig.INSTANCE.getForwardHideCaption().Bool()) {
+                NaConfig.INSTANCE.getForwardHideCaption().setConfigBool(false);
+                updateToggleIcon(toggleCaptionButton, 1, true);
+            }
+        } else if (index == 1) { // Caption
+            boolean newValue = !NaConfig.INSTANCE.getForwardHideCaption().Bool();
+            NaConfig.INSTANCE.getForwardHideCaption().setConfigBool(newValue);
+            isActive = !newValue;
+            toggleButtonView = toggleCaptionButton;
+            updateToggleIcon(toggleButtonView, 1, isActive);
+            // When disabling caption, disable quote (hide author) too
+            if (newValue && !NaConfig.INSTANCE.getForwardHideSenderName().Bool()) {
+                NaConfig.INSTANCE.getForwardHideSenderName().setConfigBool(true);
+                updateToggleIcon(toggleAuthorButton, 0, false);
+            }
+        } else { // Sound
+            if (NaConfig.INSTANCE.getSilentMessageByDefault().Bool()) {
+                Toast.makeText(getContext(), LocaleController.getString(R.string.GhostModeSoundOverride), Toast.LENGTH_SHORT).show();
+                return;
+            }
+            boolean newValue = !NaConfig.INSTANCE.getForwardNotify().Bool();
+            NaConfig.INSTANCE.getForwardNotify().setConfigBool(newValue);
+            isActive = newValue;
+            toggleButtonView = toggleNotifyButton;
+            updateToggleIcon(toggleButtonView, 2, isActive);
+        }
+        showToggleHint(toggleButtonView, index, isActive);
+    }
+
+    private void updateToggleIcon(RLottieImageView toggleButtonView, int index, boolean isActive) {
+        toggleButtonView.setContentDescription(getToggleDescription(index));
+
+        if (index == 0) {
+            RLottieDrawable icon = new RLottieDrawable(isActive ? R.raw.name_hide : R.raw.name_show, dp(24), dp(24), true, null);
+            icon.setAllowDecodeSingleFrame(true);
+            toggleButtonView.setAnimation(icon);
+            icon.start();
+        } else if (index == 1) {
+            RLottieDrawable icon = new RLottieDrawable(isActive ? R.raw.caption_hide : R.raw.caption_show, dp(24), dp(24), true, null);
+            icon.setAllowDecodeSingleFrame(true);
+            toggleButtonView.setAnimation(icon);
+            icon.start();
+        } else {
+            RLottieDrawable icon = toggleButtonView.getAnimatedDrawable();
+            if (isActive) {
+                if (icon.getCurrentFrame() >= 40) icon.setCurrentFrame(0);
+                icon.setCustomEndFrame(40);
+            } else {
+                if (icon.getCurrentFrame() < 40) icon.setCurrentFrame(40);
+                icon.setCustomEndFrame(80);
+            }
+            icon.start();
+        }
+
+        int activeColor = getThemedColor(Theme.key_dialogTextBlue);
+        int inactiveColor = getThemedColor(Theme.key_dialogTextGray2);
+        int color = isActive ? activeColor : inactiveColor;
+        toggleButtonView.setColorFilter(new PorterDuffColorFilter(color, PorterDuff.Mode.SRC_IN));
+    }
+
+    private void updateAllToggleIcons() {
+        if (toggleAuthorButton != null) {
+            updateToggleIcon(toggleAuthorButton, 0, !NaConfig.INSTANCE.getForwardHideSenderName().Bool());
+        }
+        if (toggleCaptionButton != null) {
+            updateToggleIcon(toggleCaptionButton, 1, !NaConfig.INSTANCE.getForwardHideCaption().Bool());
+        }
+        if (toggleNotifyButton != null) {
+            updateToggleIcon(toggleNotifyButton, 2, isForwardNotifyEffective());
+        }
+    }
+
+    private void showToggleHint(View toggleButtonView, int index, boolean isActive) {
+        if (currentToggleHint != null) {
+            currentToggleHint.hide();
+            AndroidUtilities.removeFromParent(currentToggleHint);
+            currentToggleHint = null;
+        }
+
+        String text;
+        if (index == 0) text = getString(isActive ? R.string.ForwardAuthorShown : R.string.ForwardAuthorHidden);
+        else if (index == 1) text = getString(isActive ? R.string.ForwardCaptionShown : R.string.ForwardCaptionHidden);
+        else if (index == 3) text = getString(isActive ? R.string.ForwardCommentAfter : R.string.ForwardCommentBefore);
+        else text = getString(isActive ? R.string.ForwardNotifyOn : R.string.ForwardNotifyOff);
+
+        int[] buttonLoc = new int[2];
+        toggleButtonView.getLocationOnScreen(buttonLoc);
+
+        boolean shouldShowBelow = buttonLoc[1] < dp(80);
+        int direction = shouldShowBelow ? HintView2.DIRECTION_TOP : HintView2.DIRECTION_BOTTOM;
+
+        HintView2 hint = new HintView2(getContext(), direction);
+        hint.setRoundingWithCornerEffect(false);
+        hint.setPadding(dp(8), 0, dp(8), 0);
+        hint.setRounding(20);
+        hint.setShadow(dp(12), 0, dp(4), Theme.multAlpha(0xFF000000, .25f));
+        hint.setText(text);
+        hint.setDuration(2000L);
+        hint.setOnHiddenListener(() -> AndroidUtilities.removeFromParent(hint));
+
+        container.setClipToPadding(false);
+        container.setClipChildren(false);
+        containerView.setClipToPadding(false);
+        containerView.setClipChildren(false);
+        frameLayout.setClipToPadding(false);
+        frameLayout.setClipChildren(false);
+
+        int[] parentLoc = new int[2];
+        if (shouldShowBelow) {
+            container.getLocationOnScreen(parentLoc);
+            int buttonCenterX = buttonLoc[0] - parentLoc[0] + toggleButtonView.getWidth() / 2;
+            int buttonScreenBottomY = buttonLoc[1] + toggleButtonView.getHeight();
+            int topMarginPx = buttonScreenBottomY - parentLoc[1] + dp(4);
+            hint.setJointPx(1f, -(container.getWidth() - buttonCenterX - dp(8)));
+            container.addView(hint, LayoutHelper.createFrameMarginPx(LayoutHelper.MATCH_PARENT, 200, Gravity.TOP, 0, topMarginPx, 0, 0));
+        } else {
+            frameLayout.getLocationOnScreen(parentLoc);
+            int buttonCenterX = buttonLoc[0] - parentLoc[0] + toggleButtonView.getWidth() / 2;
+            int buttonTopY = buttonLoc[1] - parentLoc[1];
+            int topMargin = -200 + buttonTopY - dp(16);
+            hint.setJointPx(1f, -(frameLayout.getWidth() - buttonCenterX - dp(8)));
+            frameLayout.addView(hint, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 200, Gravity.TOP, 0, topMargin, 0, 0));
+        }
+        hint.show();
+        currentToggleHint = hint;
+    }
+
+    private void toggleForwardCommentPosition() {
+        boolean sendCommentAfterForward = !NekoConfig.sendCommentAfterForward.Bool();
+        NekoConfig.sendCommentAfterForward.setConfigBool(sendCommentAfterForward);
+        updateForwardCommentPositionButtonIcon(sendCommentAfterForward);
+        if (toggleForwardCommentPositionButton != null) {
+            showToggleHint(toggleForwardCommentPositionButton, 3, sendCommentAfterForward);
+        }
+    }
+
+    private void updateForwardCommentPositionButtonIcon(boolean isActive) {
+        if (toggleForwardCommentPositionButton == null) return;
+        toggleForwardCommentPositionButton.setContentDescription(LocaleController.getString(R.string.AccDescrForwardCommentPosition));
+        RLottieDrawable icon = toggleForwardCommentPositionButton.getAnimatedDrawable();
+        if (isActive) {
+            if (icon.getCurrentFrame() >= 16) icon.setCurrentFrame(0);
+            icon.setCustomEndFrame(16);
+        } else {
+            if (icon.getCurrentFrame() < 16) icon.setCurrentFrame(16);
+            icon.setCustomEndFrame(32);
+        }
+        icon.start();
+        toggleForwardCommentPositionButton.setColorFilter(new PorterDuffColorFilter(
+                getThemedColor(Theme.key_dialogTextBlue), PorterDuff.Mode.SRC_IN));
+    }
+
+
+
+    private int resolveCommentTextViewRightPaddingPx() {
+        int padding = Math.max(dp(84), writeButton.width());
+        if (forwardTextEditButton != null && forwardTextEditableMessage != null) {
+            padding = Math.max(padding, dp(FORWARD_EDIT_BUTTON_RIGHT_MARGIN_DP + FORWARD_ROW_BUTTON_SIZE_DP) + dp(2));
+        }
+        if (toggleForwardCommentPositionButton != null && commentTextView.length() > 0 && frameLayout2.getTag() != null && !isForwardTextEditMode) {
+            padding = Math.max(padding, dp(FORWARD_TOGGLE_BUTTON_RIGHT_MARGIN_DP + FORWARD_ROW_BUTTON_SIZE_DP) + dp(2));
+        }
+        return padding;
+    }
+
+
+
+    private void swapForwardTextEditIcon(int newIconRes) {
+        if (forwardTextEditButton == null) return;
+        forwardTextEditButton.animate().alpha(0.0f).setDuration(90).withEndAction(() -> {
+            forwardTextEditButton.setImageResource(newIconRes);
+            forwardTextEditButton.animate().alpha(1.0f).setDuration(90).start();
+        }).start();
+    }
+
+    private void toggleForwardTextEditMode() {
+        if (isForwardTextEditMode) {
+            exitForwardTextEditMode();
+        } else if (forwardRichEditableMessage != null) {
+            openForwardRichEditor();
+        } else {
+            enterForwardTextEditMode();
+        }
+    }
+
+    private void dispatchStashedRichCopies(boolean asRich, boolean withSound, int scheduleDate, int scheduleRepeatPeriod) {
+        CharSequence comment = frameLayout2.getTag() != null ? commentTextView.getText() : null;
+        ArrayList<TLRPC.MessageEntity> commentEntities = comment != null && comment.length() > 0 ? MediaDataController.getInstance(currentAccount).getEntities(new CharSequence[]{comment}, true) : null;
+        for (int a = 0; a < selectedDialogs.size(); a++) {
+            long key = selectedDialogs.keyAt(a);
+            boolean isMonoForum = MessagesController.getInstance(currentAccount).isMonoForum(key);
+            TLRPC.TL_forumTopic topic = selectedDialogTopics.get(selectedDialogs.get(key));
+            long monoForumPeerId = topic != null && isMonoForum ? DialogObject.getPeerDialogId(topic.from_id) : 0;
+            MessageObject replyTopMsg = null;
+            if (topic != null && !isMonoForum) {
+                replyTopMsg = new MessageObject(currentAccount, topic.topicStartMessage, false, false);
+                replyTopMsg.isTopicMainMessage = true;
+            }
+            if (asRich) {
+                RichCopySender.sendRichCopy(currentAccount, stashedEditedRichMessage, forwardRichEditableMessage, key, replyTopMsg, withSound, scheduleDate, monoForumPeerId);
+            } else {
+                RichCopySender.sendRichAsText(currentAccount, stashedEditedRichMessage, forwardRichEditableMessage, key, withSound, scheduleDate, monoForumPeerId);
+            }
+            if (comment != null && comment.length() > 0) {
+                SendMessagesHelper.SendMessageParams params = SendMessagesHelper.SendMessageParams.of(comment.toString(), key, null, replyTopMsg, null, true, commentEntities, null, null, withSound, scheduleDate, scheduleRepeatPeriod, null, false);
+                params.monoForumPeer = monoForumPeerId;
+                SendMessagesHelper.getInstance(currentAccount).sendMessage(params);
+            }
+        }
+        stashedEditedRichMessage = null;
+        dismiss();
+    }
+
+    private void openForwardRichEditor() {
+        if (parentFragment == null || forwardRichEditableMessage.messageOwner == null || forwardRichEditableMessage.messageOwner.rich_message == null) {
+            return;
+        }
+        TL_iv.RichMessage source = stashedEditedRichMessage != null ? stashedEditedRichMessage : forwardRichEditableMessage.messageOwner.rich_message;
+        hideSheetWindow();
+        boolean presented = parentFragment.presentFragment(new RichEditor(source)
+                .setChatActivity(parentFragment)
+                .setOnForwardCopyReady(edited -> {
+                    stashedEditedRichMessage = edited;
+                    restoreSheetWindow();
+                })
+                .setOnEditorClosed(this::restoreSheetWindow));
+        if (!presented) {
+            restoreSheetWindow();
+        }
+    }
+
+    private void hideSheetWindow() {
+        Window window = getWindow();
+        if (window == null) {
+            return;
+        }
+        window.getDecorView().setVisibility(View.INVISIBLE);
+        window.setFlags(WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE, WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE);
+    }
+
+    private void restoreSheetWindow() {
+        Window window = getWindow();
+        if (window == null) {
+            return;
+        }
+        window.getDecorView().setVisibility(View.VISIBLE);
+        window.clearFlags(WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE);
+    }
+
+    private void enterForwardTextEditMode() {
+        if (isForwardTextEditMode || forwardTextEditableMessage == null || commentTextView == null) {
+            return;
+        }
+        isForwardTextEditMode = true;
+        savedForwardComment = commentTextView.getText();
+        commentTextView.setHint(LocaleController.getString(R.string.ForwardTextPlaceholder));
+        CharSequence text = ForwardTextEdit.getForwardText(forwardTextEditableMessage);
+        commentTextView.setText(text != null ? text : "");
+        forwardTextEditButton.setContentDescription(LocaleController.getString(R.string.Cancel));
+        swapForwardTextEditIcon(R.drawable.baseline_close_24);
+        if (toggleForwardCommentPositionButton != null) {
+            toggleForwardCommentPositionButton.setVisibility(View.GONE);
+        }
+        commentTextView.setPadding(0, 0, resolveCommentTextViewRightPaddingPx(), 0);
+        updateForwardTextCopyNotice();
+        commentTextView.requestFieldFocus();
+        commentTextView.post(() -> commentTextView.setSelection(commentTextView.getText().length(), commentTextView.getText().length()));
+    }
+
+    private void exitForwardTextEditMode() {
+        if (!isForwardTextEditMode) {
+            return;
+        }
+        isForwardTextEditMode = false;
+        commentTextView.setHint(LocaleController.getString(R.string.ShareComment));
+        commentTextView.setText(savedForwardComment != null ? savedForwardComment : "");
+        forwardTextEditButton.setContentDescription(LocaleController.getString(R.string.AccDescrForwardTextEdit));
+        swapForwardTextEditIcon(R.drawable.msg_edit);
+        if (toggleForwardCommentPositionButton != null && isForwardCommentPositionButtonShown) {
+            toggleForwardCommentPositionButton.setVisibility(View.VISIBLE);
+        }
+        commentTextView.setPadding(0, 0, resolveCommentTextViewRightPaddingPx(), 0);
+        updateForwardTextCopyNotice();
+    }
+
+    private void alignForwardTextCopyNoticeToField() {
+        if (forwardTextCopyNotice == null || containerView == null) return;
+        FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) forwardTextCopyNotice.getLayoutParams();
+        int bottomMargin = containerView.getHeight() - frameLayout2.getTop() + dp(4);
+        if (lp.bottomMargin != bottomMargin) {
+            lp.bottomMargin = bottomMargin;
+            forwardTextCopyNotice.requestLayout();
+        }
+    }
+
+    private void updateForwardTextCopyNotice() {
+        if (forwardTextCopyNotice == null) return;
+        boolean textEmpty = isForwardTextEditMode && forwardTextEditableMessage != null && commentTextView != null
+                && ForwardTextEdit.isTextOnlyMessage(forwardTextEditableMessage) && commentTextView.getText().toString().trim().isEmpty();
+        boolean textChanged = isForwardTextEditMode && forwardTextEditableMessage != null && commentTextView != null
+                && ForwardTextEdit.hasForwardTextChanged(commentTextView.getText().toString(), forwardTextEditableMessage);
+        if (textEmpty) {
+            forwardTextCopyNotice.setText(LocaleController.getString(R.string.ForwardTextEmptyNotice));
+            forwardTextCopyNotice.setVisibility(View.VISIBLE);
+        } else if (textChanged) {
+            forwardTextCopyNotice.setText(LocaleController.getString(R.string.ForwardTextCopyNotice));
+            forwardTextCopyNotice.setVisibility(View.VISIBLE);
+        } else {
+            forwardTextCopyNotice.setVisibility(View.GONE);
+            return;
+        }
+        alignForwardTextCopyNoticeToField();
+        forwardTextCopyNotice.bringToFront();
+    }
+
+    private void alignForwardRowButtonsToField() {
+        if (frameLayout2 == null || frameLayout2.getHeight() == 0 || containerView == null) return;
+        int fieldCenterY = (frameLayout2.getTop() + frameLayout2.getBottom()) / 2;
+        View[] buttons = new View[]{forwardTextEditButton, toggleForwardCommentPositionButton};
+        for (View button : buttons) {
+            if (button == null || button.getHeight() == 0) continue;
+            FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) button.getLayoutParams();
+            int buttonCenterY = (button.getTop() + button.getBottom()) / 2;
+            int targetBottomMargin = lp.bottomMargin + buttonCenterY - fieldCenterY;
+            if (lp.bottomMargin != targetBottomMargin) {
+                lp.bottomMargin = targetBottomMargin;
+                button.requestLayout();
+            }
+        }
+    }
+
+    private void animateForwardRowButtonVisibility(View button, boolean show) {
+        if (button == null) return;
+        if (show && button.getVisibility() == View.VISIBLE && button.getAlpha() == 1.0f) return;
+        if (!show && button.getVisibility() == View.GONE) return;
+        button.animate().cancel();
+        if (show) {
+            button.setVisibility(View.VISIBLE);
+            button.post(this::alignForwardRowButtonsToField);
+            button.animate().alpha(1.0f).scaleX(1.0f).scaleY(1.0f).setDuration(180).setInterpolator(new DecelerateInterpolator()).start();
+        } else {
+            button.animate().alpha(0.0f).scaleX(0.6f).scaleY(0.6f).setDuration(180).setInterpolator(new DecelerateInterpolator()).withEndAction(() -> button.setVisibility(View.GONE)).start();
+        }
+    }
+
+    private void updateForwardCommentPositionButtonVisibility(boolean hasCommentText) {
+        if (toggleForwardCommentPositionButton == null) return;
+        boolean show = hasCommentText && frameLayout2.getTag() != null && !isForwardTextEditMode;
+        boolean isShown = isForwardCommentPositionButtonShown;
+        if (show == isShown) return;
+        isForwardCommentPositionButtonShown = show;
+        if (forwardCommentPositionToggleAnimatorSet != null) {
+            forwardCommentPositionToggleAnimatorSet.cancel();
+        }
+        boolean toggleAlreadyHidden = !show && toggleForwardCommentPositionButton.getVisibility() == View.GONE;
+        if (!toggleAlreadyHidden) {
+            toggleForwardCommentPositionButton.setVisibility(View.VISIBLE);
+            toggleForwardCommentPositionButton.post(this::alignForwardRowButtonsToField);
+        }
+        ValueAnimator paddingAnimator = ValueAnimator.ofInt(commentTextView.getPaddingRight(), resolveCommentTextViewRightPaddingPx());
+        paddingAnimator.addUpdateListener(animation -> commentTextView.setPadding(0, 0, (Integer) animation.getAnimatedValue(), 0));
+        ArrayList<Animator> animators = new ArrayList<>();
+        animators.add(paddingAnimator);
+        if (!toggleAlreadyHidden) {
+            animators.add(ObjectAnimator.ofFloat(toggleForwardCommentPositionButton, View.ALPHA, show ? 1.0f : 0.0f));
+            animators.add(ObjectAnimator.ofFloat(toggleForwardCommentPositionButton, View.SCALE_X, show ? 1.0f : 0.6f));
+            animators.add(ObjectAnimator.ofFloat(toggleForwardCommentPositionButton, View.SCALE_Y, show ? 1.0f : 0.6f));
+        }
+
+        forwardCommentPositionToggleAnimatorSet = new AnimatorSet();
+        forwardCommentPositionToggleAnimatorSet.playTogether(animators);
+        forwardCommentPositionToggleAnimatorSet.setInterpolator(new DecelerateInterpolator());
+        forwardCommentPositionToggleAnimatorSet.setDuration(180);
+        forwardCommentPositionToggleAnimatorSet.addListener(new AnimatorListenerAdapter() {
+            @Override
+            public void onAnimationEnd(Animator animation) {
+                if (!show && forwardCommentPositionToggleAnimatorSet != null && animation.equals(forwardCommentPositionToggleAnimatorSet)) {
+                    toggleForwardCommentPositionButton.setVisibility(View.GONE);
+                }
+            }
+        });
+        forwardCommentPositionToggleAnimatorSet.start();
     }
 
     public interface ShareAlertDelegate {
@@ -534,6 +1025,7 @@ public class ShareAlert extends BottomSheet implements NotificationCenter.Notifi
                     @Override
                     protected void onTransitionStart(boolean keyboardVisible, int contentHeight) {
                         super.onTransitionStart(keyboardVisible, contentHeight);
+                        containerView.post(ShareAlert.this::alignForwardRowButtonsToField);
                         if (previousScrollOffsetY != scrollOffsetY) {
                             fromScrollY = previousScrollOffsetY;
                             toScrollY = scrollOffsetY;
@@ -560,6 +1052,9 @@ public class ShareAlert extends BottomSheet implements NotificationCenter.Notifi
                         gridView.setTopGlowOffset((int) (currentPanTranslationY + scrollOffsetY));
                         frameLayout.setTranslationY(currentPanTranslationY + scrollOffsetY);
                         searchEmptyView.setTranslationY(currentPanTranslationY + scrollOffsetY);
+                        if (filterTabsView != null) {
+                            filterTabsView.setTranslationY(currentPanTranslationY + scrollOffsetY);
+                        }
                         invalidate();
                     }
 
@@ -567,12 +1062,16 @@ public class ShareAlert extends BottomSheet implements NotificationCenter.Notifi
                     protected void onTransitionEnd() {
                         super.onTransitionEnd();
                         keyboardT = commentTextView != null && commentTextView.isPopupVisible() || keyboardSize2 > dp(20) ? 1.0f : 0.0f;
+                        containerView.post(ShareAlert.this::alignForwardRowButtonsToField);
                         panTranslationMoveLayout = false;
                         previousScrollOffsetY = scrollOffsetY;
                         gridView.setTopGlowOffset(scrollOffsetY);
                         frameLayout.setTranslationY(scrollOffsetY);
                         searchEmptyView.setTranslationY(scrollOffsetY);
-                        gridView.setTranslationY(0);
+                        if (filterTabsView != null) {
+                            filterTabsView.setTranslationY(scrollOffsetY);
+                        }
+                        setGridViewsTranslationY(0);
                         searchGridView.setTranslationY(0);
                         updateBottomOverlay();
                     }
@@ -583,16 +1082,17 @@ public class ShareAlert extends BottomSheet implements NotificationCenter.Notifi
                         super.onPanTranslationUpdate(y, progress, keyboardVisible);
                         for (int i = 0; i < containerView.getChildCount(); i++) {
                             final View child = containerView.getChildAt(i);
-                            if (child != pickerBottom && child != bulletinContainer && child != shadow[1] && child != sharesCountLayout && child != frameLayout2 && child != timestampFrameLayout && child != writeButtonContainer) {
+                            if (child != pickerBottom && child != bulletinContainer && child != shadow[1] && child != sharesCountLayout && child != frameLayout2 && child != timestampFrameLayout && child != writeButtonContainer && child != gridContainer && child != forwardTextCopyNotice && child != forwardTextEditButton && child != toggleForwardCommentPositionButton) {
                                 child.setTranslationY(y);
                             }
                         }
                         currentPanTranslationY = y;
+                        setGridViewsTranslationY(y);
                         if (fromScrollY != -1) {
                             float p = keyboardVisible ? progress : (1f - progress);
                             scrollOffsetY = (int) (fromScrollY * (1f - p) + toScrollY * p);
                             float translationY = currentPanTranslationY + (fromScrollY - toScrollY) * (1f - p);
-                            gridView.setTranslationY(translationY);
+                            setGridViewsTranslationY(translationY);
                             if (keyboardVisible) {
                                 searchGridView.setTranslationY(translationY);
                             } else {
@@ -602,14 +1102,17 @@ public class ShareAlert extends BottomSheet implements NotificationCenter.Notifi
                             scrollOffsetY = (int) (fromOffsetTop * (1f - progress) + toOffsetTop * progress);
                             float p = keyboardVisible ? (1f - progress) : progress;
                             if (keyboardVisible) {
-                                gridView.setTranslationY(currentPanTranslationY - (fromOffsetTop - toOffsetTop) * progress);
+                                setGridViewsTranslationY(currentPanTranslationY - (fromOffsetTop - toOffsetTop) * progress);
                             } else {
-                                gridView.setTranslationY(currentPanTranslationY + (toOffsetTop - fromOffsetTop) * p);
+                                setGridViewsTranslationY(currentPanTranslationY + (toOffsetTop - fromOffsetTop) * p);
                             }
                         }
                         gridView.setTopGlowOffset((int) (scrollOffsetY + currentPanTranslationY));
                         frameLayout.setTranslationY(scrollOffsetY + currentPanTranslationY);
                         searchEmptyView.setTranslationY(scrollOffsetY + currentPanTranslationY);
+                        if (filterTabsView != null) {
+                            filterTabsView.setTranslationY(scrollOffsetY + currentPanTranslationY);
+                        }
                         frameLayout2.invalidate();
                         setCurrentPanTranslationY(currentPanTranslationY);
                         updateBottomOverlay();
@@ -650,6 +1153,9 @@ public class ShareAlert extends BottomSheet implements NotificationCenter.Notifi
 
                 layoutManager.setNeedFixGap(getLayoutParams().height <= 0);
                 searchLayoutManager.setNeedFixGap(getLayoutParams().height <= 0);
+                if (reserveLayoutManager != null) {
+                    reserveLayoutManager.setNeedFixGap(getLayoutParams().height <= 0);
+                }
                 if (!isFullscreen) {
                     ignoreLayout = true;
                     setPadding(backgroundPaddingLeft, systemInsets.top, backgroundPaddingLeft, 0);
@@ -657,8 +1163,9 @@ public class ShareAlert extends BottomSheet implements NotificationCenter.Notifi
                 }
                 int availableHeight = totalHeight - getPaddingTop();
 
-                int size = Math.max(searchAdapter.getItemCount(), listAdapter.getItemCount() - 1);
-                int contentSize = dp(103) + dp(48) + Math.max(2, (int) Math.ceil(size / 4.0f)) * dp(103) + backgroundPaddingTop;
+                int size = Math.max(searchAdapter.getItemCount(), maxDialogsCount > 0 ? maxDialogsCount : listAdapter.getItemCount() - 1);
+                int filterTabsHeight = (filterTabsView != null && filterTabsView.getVisibility() == View.VISIBLE) ? dp(44) : 0;
+                int contentSize = dp(103) + dp(48) + filterTabsHeight + Math.max(2, (int) Math.ceil(size / 4.0f)) * dp(103) + backgroundPaddingTop;
                 if (topicsGridView.getVisibility() != View.GONE) {
                     int topicsSize = dp(103) + dp(48) + Math.max(2, (int) Math.ceil((shareTopicsAdapter.getItemCount() - 1) / 4.0f)) * dp(103) + backgroundPaddingTop;
                     if (topicsSize > contentSize) {
@@ -671,6 +1178,9 @@ public class ShareAlert extends BottomSheet implements NotificationCenter.Notifi
                     ignoreLayout = true;
                     gridView.setPadding(0, padding, 0, bottomPadding);
                     topicsGridView.setPadding(0, padding, 0, bottomPadding);
+                    if (reserveGridView != null) {
+                        reserveGridView.setPadding(0, padding, 0, bottomPadding);
+                    }
                     ignoreLayout = false;
                 }
 
@@ -1058,7 +1568,122 @@ public class ShareAlert extends BottomSheet implements NotificationCenter.Notifi
             AndroidUtilities.showKeyboard(searchView.editText);
         });
 
-        frameLayout.addView(searchView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 40, Gravity.BOTTOM | Gravity.LEFT, 11, 7, 11, 11));
+        // Toggle buttons beside search bar
+        toggleContainer = new LinearLayout(context);
+        toggleContainer.setOrientation(LinearLayout.HORIZONTAL);
+        toggleContainer.setGravity(Gravity.CENTER_VERTICAL);
+        toggleContainer.setPadding(dp(2), 0, dp(2), 0);
+
+        int toggleSize = AndroidUtilities.dp(28);
+
+        if (sendingMessageObjects != null && !sendingMessageObjects.isEmpty()) {
+            toggleAuthorButton = createToggleButton(R.raw.name_hide, 0);
+            toggleContainer.addView(toggleAuthorButton, new LinearLayout.LayoutParams(toggleSize, toggleSize));
+
+            toggleCaptionButton = createToggleButton(R.raw.caption_hide, 1);
+            toggleContainer.addView(toggleCaptionButton, new LinearLayout.LayoutParams(toggleSize, toggleSize));
+        }
+
+        toggleNotifyButton = createToggleButton(R.raw.notify_toggle, 2);
+        toggleContainer.addView(toggleNotifyButton, new LinearLayout.LayoutParams(toggleSize, toggleSize));
+
+        LinearLayout searchRow = new LinearLayout(context);
+        searchRow.setOrientation(LinearLayout.HORIZONTAL);
+        searchRow.setGravity(Gravity.CENTER_VERTICAL);
+        searchRow.addView(searchView, new LinearLayout.LayoutParams(0, LayoutHelper.WRAP_CONTENT, 1f));
+        searchRow.addView(toggleContainer, new LinearLayout.LayoutParams(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT));
+
+        frameLayout.addView(searchRow, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 40, Gravity.BOTTOM | Gravity.LEFT, 11, 7, 11, 11));
+        updateAllToggleIcons();
+
+        ArrayList<MessagesController.DialogFilter> filters = MessagesController.getInstance(currentAccount).getDialogFilters();
+        if (!filters.isEmpty()) {
+            filterTabsView = new FilterTabsView(context, resourcesProvider);
+            filterTabsView.setVisibility(filters.size() > 1 ? View.VISIBLE : View.GONE);
+
+            filterTabsView.setDelegate(new FilterTabsView.FilterTabsViewDelegate() {
+                @Override
+                public void onPageSelected(FilterTabsView.Tab tab, boolean forward) {
+                    if (reserveGridView != null && gridView.getAdapter() == listAdapter && gridView.isShown()) {
+                        prepareReservePage(forward, tab.id);
+                    } else {
+                        currentFilterId = tab.id;
+                        NaConfig.INSTANCE.getShareForwardLastFolder().setConfigInt(tab.id);
+                        isFolderReloadPending = true;
+                    }
+                }
+
+                @Override
+                public void onPageScrolled(float progress) {
+                    if (isFolderSlideInProgress) {
+                        applyFolderSlideProgress(progress);
+                        if (progress >= 1.0f) {
+                            swapGridPages();
+                        }
+                    } else if (progress >= 1.0f && isFolderReloadPending) {
+                        isFolderReloadPending = false;
+                        if (listAdapter != null) {
+                            listAdapter.fetchDialogs();
+                            listAdapter.notifyDataSetChanged();
+                            gridView.scrollToPosition(0);
+                        }
+                    }
+                }
+
+                @Override
+                public void onSamePageSelected() {
+                }
+
+                @Override
+                public int getTabCounter(int tabId) {
+                    return 0;
+                }
+
+                @Override
+                public boolean didSelectTab(FilterTabsView.TabView tabView, boolean selected) {
+                    return true;
+                }
+
+                @Override
+                public boolean isTabMenuVisible() {
+                    return false;
+                }
+
+                @Override
+                public void onDeletePressed(int id) {
+                }
+
+                @Override
+                public void onPageReorder(int fromId, int toId) {
+                }
+
+                @Override
+                public boolean canPerformActions() {
+                    return folderDragSettleAnimator == null && !isFolderSlideInProgress;
+                }
+            });
+
+            filterTabsView.removeTabs();
+            for (int a = 0, N = filters.size(); a < N; a++) {
+                MessagesController.DialogFilter filter = filters.get(a);
+                if (filter.isDefault()) {
+                    if (filterTabsView.showAllChatsTab) {
+                        filterTabsView.addTab(0, 0, LocaleController.getString(R.string.FilterAllChats), filter.emoticon, null, false, true, filter.locked);
+                    }
+                } else {
+                    filterTabsView.addTab(filter.localId, filter.localId, filter.name, filter.emoticon, filter.entities, filter.title_noanimate, false, filter.locked);
+                }
+            }
+            if (currentFilterId != 0) {
+                if (!filterTabsView.selectTabWithStableId(currentFilterId)) {
+                    currentFilterId = 0;
+                    NaConfig.INSTANCE.getShareForwardLastFolder().setConfigInt(0);
+                } else {
+                    filterTabsView.scrollToCurrentTab();
+                }
+            }
+        }
+
         topicsBackActionBar = new ActionBar(context);
         topicsBackActionBar.setOccupyStatusBar(false);
         topicsBackActionBar.setBackButtonImage(R.drawable.ic_ab_back);
@@ -1135,17 +1760,21 @@ public class ShareAlert extends BottomSheet implements NotificationCenter.Notifi
 
             @Override
             protected boolean allowSelectChildAtPosition(float x, float y) {
-                return y >= dp(darkTheme && linkToCopy[1] != null ? 111 : 58) + systemInsets.top;
+                int filterTabsHeight = (filterTabsView != null && filterTabsView.getVisibility() == View.VISIBLE) ? dp(44) : 0;
+                return y >= dp(darkTheme && linkToCopy[1] != null ? 111 : 58) + filterTabsHeight + systemInsets.top;
             }
 
             @Override
             public void draw(Canvas canvas) {
-                if (topicsGridView.getVisibility() != View.GONE) {
+                int filterTabsHeight = (filterTabsView != null && filterTabsView.getVisibility() == View.VISIBLE) ? dp(44) : 0;
+                boolean shouldClip = topicsGridView.getVisibility() != View.GONE || filterTabsHeight > 0;
+                if (shouldClip) {
                     canvas.save();
-                    canvas.clipRect(0, scrollOffsetY + dp(darkTheme && linkToCopy[1] != null ? 111 : 58), getWidth(), getHeight());
+                    int clipScrollOffset = isFolderSlideInProgress ? (this == gridView ? slideStartScrollOffsetY : folderSlideTargetScrollOffsetY) : scrollOffsetY;
+                    canvas.clipRect(0, clipScrollOffset + dp(darkTheme && linkToCopy[1] != null ? 111 : 58) + filterTabsHeight, getWidth(), getHeight() - frameLayout2.getHeight() - dp(12));
                 }
                 super.draw(canvas);
-                if (topicsGridView.getVisibility() != View.GONE) {
+                if (shouldClip) {
                     canvas.restore();
                 }
             }
@@ -1162,6 +1791,9 @@ public class ShareAlert extends BottomSheet implements NotificationCenter.Notifi
             @Override
             public int getSpanSize(int position) {
                 if (position == 0) {
+                    return layoutManager.getSpanCount();
+                }
+                if (position == 1 && filterTabsView != null && filterTabsView.getVisibility() == View.VISIBLE) {
                     return layoutManager.getSpanCount();
                 }
                 return 1;
@@ -1184,14 +1816,71 @@ public class ShareAlert extends BottomSheet implements NotificationCenter.Notifi
                 }
             }
         });
-        containerView.addView(gridView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT, Gravity.TOP | Gravity.LEFT, 0, 0, 0, 0));
+        gridContainer = new FrameLayout(context) {
+            @Override
+            public boolean onInterceptTouchEvent(MotionEvent ev) {
+                int action = ev.getActionMasked();
+                if (action == MotionEvent.ACTION_DOWN) {
+                    if (folderDragVelocityTracker == null) {
+                        folderDragVelocityTracker = VelocityTracker.obtain();
+                    }
+                    folderDragVelocityTracker.clear();
+                    folderDragVelocityTracker.addMovement(ev);
+                    boolean onFilterTabs = filterTabsView != null && filterTabsView.getVisibility() == View.VISIBLE
+                            && ev.getY() >= filterTabsView.getTop() + filterTabsView.getTranslationY()
+                            && ev.getY() <= filterTabsView.getBottom() + filterTabsView.getTranslationY();
+                    if (isFolderDragAllowed() && !onFilterTabs) {
+                        isFolderDragPending = true;
+                        isFolderDragTracking = false;
+                        folderDragStartX = (int) ev.getX();
+                        folderDragStartY = (int) ev.getY();
+                        folderDragStartPointerId = ev.getPointerId(0);
+                    } else {
+                        isFolderDragPending = false;
+                    }
+                } else if (isFolderDragPending && !isFolderDragTracking) {
+                    folderDragVelocityTracker.addMovement(ev);
+                    if (action == MotionEvent.ACTION_MOVE && ev.getPointerCount() == 1
+                            && ev.getPointerId(0) == folderDragStartPointerId) {
+                        tryClaimFolderDrag(ev);
+                    } else if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) {
+                        isFolderDragPending = false;
+                    }
+                }
+                return isFolderDragTracking;
+            }
+
+            @Override
+            public boolean onTouchEvent(MotionEvent ev) {
+                if (!isFolderDragTracking) {
+                    return super.onTouchEvent(ev);
+                }
+                folderDragVelocityTracker.addMovement(ev);
+                int action = ev.getActionMasked();
+                if (action == MotionEvent.ACTION_MOVE) {
+                    driveFolderDrag(ev);
+                } else if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) {
+                    settleFolderDrag();
+                    isFolderDragTracking = false;
+                    isFolderDragPending = false;
+                }
+                return true;
+            }
+        };
+        gridContainer.setClipChildren(false);
+        containerView.addView(gridContainer, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT, Gravity.TOP | Gravity.LEFT, 0, 0, 0, 0));
+        gridContainer.addView(gridView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT, Gravity.TOP | Gravity.LEFT, 0, 0, 0, 0));
+        if (filterTabsView != null) {
+            gridContainer.addView(filterTabsView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 44, Gravity.TOP | Gravity.LEFT, 0, darkTheme && linkToCopy[1] != null ? 109 : 56, 0, 0));
+        }
         gridView.setAdapter(listAdapter = new ShareDialogsAdapter(context));
+        prewarmMaxDialogsCount();
         ThemeBind.listGlowColor(gridView, Theme.key_dialogScrollGlow, resourcesProvider);
         gridView.setOnItemClickListener((view, position) -> {
-            if (position < 0) {
+            if (isFolderSlideInProgress || position < 0) {
                 return;
             }
-            TLRPC.Dialog dialog = listAdapter.getItem(position);
+            TLRPC.Dialog dialog = ((ShareDialogsAdapter) ((RecyclerListView) view.getParent()).getAdapter()).getItem(position);
             if (dialog == null) {
                 return;
             }
@@ -1210,6 +1899,94 @@ public class ShareAlert extends BottomSheet implements NotificationCenter.Notifi
             }
         });
         glassEngine.addScrolledView(gridView);
+
+        reserveGridView = new RecyclerListView(context, resourcesProvider) {
+
+            @Override
+            protected boolean allowSelectChildAtPosition(float x, float y) {
+                int filterTabsHeight = (filterTabsView != null && filterTabsView.getVisibility() == View.VISIBLE) ? dp(44) : 0;
+                return y >= dp(darkTheme && linkToCopy[1] != null ? 111 : 58) + filterTabsHeight + systemInsets.top;
+            }
+
+            @Override
+            public void draw(Canvas canvas) {
+                int filterTabsHeight = (filterTabsView != null && filterTabsView.getVisibility() == View.VISIBLE) ? dp(44) : 0;
+                boolean shouldClip = topicsGridView.getVisibility() != View.GONE || filterTabsHeight > 0;
+                if (shouldClip) {
+                    canvas.save();
+                    int clipScrollOffset = isFolderSlideInProgress ? (this == gridView ? slideStartScrollOffsetY : folderSlideTargetScrollOffsetY) : scrollOffsetY;
+                    canvas.clipRect(0, clipScrollOffset + dp(darkTheme && linkToCopy[1] != null ? 111 : 58) + filterTabsHeight, getWidth(), getHeight() - frameLayout2.getHeight() - dp(12));
+                }
+                super.draw(canvas);
+                if (shouldClip) {
+                    canvas.restore();
+                }
+            }
+        };
+        reserveGridView.setSelectorDrawableColor(0);
+        reserveGridView.setItemSelectorColorProvider(i -> 0);
+        reserveGridView.setPadding(0, 0, 0, dp(48));
+        reserveGridView.setClipToPadding(false);
+        reserveGridView.setLayoutManager(reserveLayoutManager = new GridLayoutManager(getContext(), 4));
+        reserveLayoutManager.setSpanSizeLookup(new GridLayoutManager.SpanSizeLookup() {
+            @Override
+            public int getSpanSize(int position) {
+                if (position == 0) {
+                    return reserveLayoutManager.getSpanCount();
+                }
+                if (position == 1 && filterTabsView != null && filterTabsView.getVisibility() == View.VISIBLE) {
+                    return reserveLayoutManager.getSpanCount();
+                }
+                return 1;
+            }
+        });
+        reserveGridView.setHorizontalScrollBarEnabled(false);
+        reserveGridView.setVerticalScrollBarEnabled(false);
+        reserveGridView.setOverScrollMode(View.OVER_SCROLL_NEVER);
+        reserveGridView.addItemDecoration(new RecyclerView.ItemDecoration() {
+            @Override
+            public void getItemOffsets(android.graphics.Rect outRect, View view, RecyclerView parent, RecyclerView.State state) {
+                RecyclerListView.Holder holder = (RecyclerListView.Holder) parent.getChildViewHolder(view);
+                if (holder != null) {
+                    int pos = holder.getAdapterPosition();
+                    outRect.left = pos % 4 == 0 ? 0 : dp(4);
+                    outRect.right = pos % 4 == 3 ? 0 : dp(4);
+                } else {
+                    outRect.left = dp(4);
+                    outRect.right = dp(4);
+                }
+            }
+        });
+        gridContainer.addView(reserveGridView, 1, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT, Gravity.TOP | Gravity.LEFT, 0, 0, 0, 0));
+        reserveGridView.setAdapter(reserveListAdapter = new ShareDialogsAdapter(context));
+        reserveGridView.setGlowColor(getThemedColor(Theme.key_dialogScrollGlow));
+        reserveGridView.setOnItemClickListener((view, position) -> {
+            if (isFolderSlideInProgress || position < 0) {
+                return;
+            }
+            TLRPC.Dialog dialog = ((ShareDialogsAdapter) ((RecyclerListView) view.getParent()).getAdapter()).getItem(position);
+            if (dialog == null) {
+                return;
+            }
+            selectDialog(view, dialog);
+        });
+        reserveGridView.setOnScrollListener(new RecyclerView.OnScrollListener() {
+            @Override
+            public void onScrolled(@NonNull RecyclerView recyclerView, int dx, int dy) {
+                if (dy != 0) {
+                    updateLayout();
+                    previousScrollOffsetY = scrollOffsetY;
+                }
+                if (Bulletin.getVisibleBulletin() != null && Bulletin.getVisibleBulletin().getLayout() != null && Bulletin.getVisibleBulletin().getLayout().getParent() instanceof View && ((View) Bulletin.getVisibleBulletin().getLayout().getParent()).getParent() == bulletinContainer2) {
+                    Bulletin.hideVisible();
+                }
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && scrollableViewNoiseSuppressor != null) {
+                    scrollableViewNoiseSuppressor.onScrolled(dx, dy);
+                    blur3_InvalidateBlur();
+                }
+            }
+        });
+        reserveGridView.setVisibility(View.GONE);
 
         searchGridView = new RecyclerListView(context, resourcesProvider) {
 
@@ -1560,6 +2337,11 @@ public class ShareAlert extends BottomSheet implements NotificationCenter.Notifi
         commentTextView = new EditTextEmoji(context, sizeNotifierFrameLayout, null, EditTextEmoji.STYLE_DIALOG, true, resourcesProvider) {
 
             @Override
+            protected boolean allowEntities() {
+                return true;
+            }
+
+            @Override
             protected void bottomPanelTranslationY(float translation) {
                 super.bottomPanelTranslationY(translation);
                 updateBottomOverlay();
@@ -1647,6 +2429,15 @@ public class ShareAlert extends BottomSheet implements NotificationCenter.Notifi
                 if (writeButtonContainer != null) {
                     writeButtonContainer.bringToFront();
                 }
+                if (forwardTextEditButton != null) {
+                    forwardTextEditButton.bringToFront();
+                }
+                if (toggleForwardCommentPositionButton != null) {
+                    toggleForwardCommentPositionButton.bringToFront();
+                }
+                if (forwardTextCopyNotice != null) {
+                    forwardTextCopyNotice.bringToFront();
+                }
             }
         };
         commentTextView.includeNavigationBar = true;
@@ -1658,6 +2449,7 @@ public class ShareAlert extends BottomSheet implements NotificationCenter.Notifi
         commentTextView.setHint(LocaleController.getString(R.string.ShareComment));
         commentTextView.onResume();
         commentTextView.setPadding(0, 0, dp(84), 0);
+        commentTextView.getEditText().setWindowView(containerView);
         frameLayout2.addView(commentTextView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.TOP | Gravity.LEFT));
         frameLayout2.setClipChildren(false);
         frameLayout2.setClipToPadding(false);
@@ -1670,13 +2462,14 @@ public class ShareAlert extends BottomSheet implements NotificationCenter.Notifi
 
             @Override
             public void onTextChanged(CharSequence s, int start, int before, int count) {
-
+                updateForwardTextCopyNotice();
             }
 
             @Override
             public void afterTextChanged(Editable s) {
                 AndroidUtilities.runOnUIThread(() -> {
                     updateSelectedCount(1);
+                    updateForwardCommentPositionButtonVisibility(commentTextView.length() > 0);
                 });
             }
         });
@@ -1729,10 +2522,69 @@ public class ShareAlert extends BottomSheet implements NotificationCenter.Notifi
         writeButton.setCirclePadding(dp(1), dp(6));
         writeButton.newCounterPos = true;
         writeButtonContainer.addView(writeButton, LayoutHelper.createFrameMatchParent());
-        writeButton.setOnClickListener(v -> sendInternal(true));
-        writeButton.setOnLongClickListener(v -> {
-            return onSendLongClick(writeButton);
+        writeButton.setOnClickListener(v -> {
+            showSendersName = !NaConfig.INSTANCE.getForwardHideSenderName().Bool();
+            sendInternal(isForwardNotifyEffective());
         });
+        writeButton.setOnLongClickListener(v -> onSendLongClick(writeButton));
+
+        if (sendingMessageObjects != null && !sendingMessageObjects.isEmpty()) {
+            RLottieDrawable forwardCommentToggleIcon = new RLottieDrawable(R.raw.forward_comment_toggle, dp(28), dp(28), true, null);
+            forwardCommentToggleIcon.setAllowDecodeSingleFrame(true);
+            forwardCommentToggleIcon.setPlayInDirectionOfCustomEndFrame(true);
+            forwardCommentToggleIcon.start();
+            toggleForwardCommentPositionButton = new RLottieImageView(context);
+            toggleForwardCommentPositionButton.setAnimation(forwardCommentToggleIcon);
+            toggleForwardCommentPositionButton.setScaleType(ImageView.ScaleType.CENTER);
+            toggleForwardCommentPositionButton.setBackground(Theme.createSelectorDrawable(getThemedColor(Theme.key_listSelector), Theme.RIPPLE_MASK_CIRCLE_TO_BOUND_EDGE));
+            toggleForwardCommentPositionButton.setOnClickListener(v -> toggleForwardCommentPosition());
+            toggleForwardCommentPositionButton.setVisibility(View.GONE);
+            toggleForwardCommentPositionButton.setAlpha(0.0f);
+            toggleForwardCommentPositionButton.setScaleX(0.6f);
+            toggleForwardCommentPositionButton.setScaleY(0.6f);
+            containerView.addView(toggleForwardCommentPositionButton, LayoutHelper.createFrame(FORWARD_ROW_BUTTON_SIZE_DP, FORWARD_ROW_BUTTON_SIZE_DP, Gravity.RIGHT | Gravity.BOTTOM, 0, 0, FORWARD_TOGGLE_BUTTON_RIGHT_MARGIN_DP, 0));
+            updateForwardCommentPositionButtonIcon(NekoConfig.sendCommentAfterForward.Bool());
+
+            forwardTextEditableMessage = ForwardTextEdit.getEditableMessage(sendingMessageObjects);
+            if (!BuildVars.TURBO_BASE && sendingMessageObjects != null && sendingMessageObjects.size() == 1 && ForwardTextEdit.isRichMessage(sendingMessageObjects.get(0)) && parentFragment != null) {
+                forwardRichEditableMessage = sendingMessageObjects.get(0);
+            }
+            forwardTextEditButton = new ImageView(context);
+            forwardTextEditButton.setScaleType(ImageView.ScaleType.CENTER);
+            forwardTextEditButton.setImageResource(R.drawable.msg_edit);
+            forwardTextEditButton.setColorFilter(new PorterDuffColorFilter(getThemedColor(Theme.key_windowBackgroundWhiteGrayIcon), PorterDuff.Mode.SRC_IN));
+            forwardTextEditButton.setBackground(Theme.createSelectorDrawable(getThemedColor(Theme.key_listSelector), Theme.RIPPLE_MASK_CIRCLE_TO_BOUND_EDGE));
+            forwardTextEditButton.setContentDescription(LocaleController.getString(R.string.AccDescrForwardTextEdit));
+            forwardTextEditButton.setOnClickListener(v -> toggleForwardTextEditMode());
+            forwardTextEditButton.setVisibility(View.GONE);
+            forwardTextEditButton.setAlpha(0.0f);
+            forwardTextEditButton.setScaleX(0.6f);
+            forwardTextEditButton.setScaleY(0.6f);
+            containerView.addView(forwardTextEditButton, LayoutHelper.createFrame(FORWARD_ROW_BUTTON_SIZE_DP, FORWARD_ROW_BUTTON_SIZE_DP, Gravity.RIGHT | Gravity.BOTTOM, 0, 0, FORWARD_EDIT_BUTTON_RIGHT_MARGIN_DP, 0));
+            for (View forwardRowButton : new View[]{forwardTextEditButton, toggleForwardCommentPositionButton}) {
+                forwardRowButton.addOnLayoutChangeListener((v, left, top, right, bottom, oldLeft, oldTop, oldRight, oldBottom) -> {
+                    if (top != oldTop || bottom != oldBottom) {
+                        v.post(this::alignForwardRowButtonsToField);
+                    }
+                });
+            }
+
+            forwardTextCopyNotice = new TextView(context);
+            forwardTextCopyNotice.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 13);
+            forwardTextCopyNotice.setTextColor(getThemedColor(Theme.key_undo_infoColor));
+            forwardTextCopyNotice.setBackground(Theme.createRoundRectDrawable(dp(10), getThemedColor(Theme.key_undo_background)));
+            forwardTextCopyNotice.setPadding(dp(10), dp(6), dp(10), dp(6));
+            forwardTextCopyNotice.setText(LocaleController.getString(R.string.ForwardTextCopyNotice));
+            forwardTextCopyNotice.setVisibility(View.GONE);
+            containerView.addView(forwardTextCopyNotice, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL, 12, 0, 12, 0));
+            frameLayout2.addOnLayoutChangeListener((v, left, top, right, bottom, oldLeft, oldTop, oldRight, oldBottom) -> {
+                if (top != oldTop || bottom != oldBottom) {
+                    alignForwardTextCopyNoticeToField();
+                    alignForwardRowButtonsToField();
+                }
+            });
+            alignForwardTextCopyNoticeToField();
+        }
 
         textPaint.setTextSize(dp(12));
         textPaint.setTypeface(AndroidUtilities.bold());
@@ -1853,7 +2705,7 @@ public class ShareAlert extends BottomSheet implements NotificationCenter.Notifi
         glassEngine.setRoot(containerView);
         glassEngine.setGlassInvalidationListener(this::invalidateBlurCaptures);
 
-        AndroidUtilities.updateViewVisibilityAnimated(gridView, true, 1f, false);
+        AndroidUtilities.updateViewVisibilityAnimated(gridContainer, true, 1f, false);
         AndroidUtilities.updateViewVisibilityAnimated(searchGridView, false, 1f, false);
 
         ViewCompat.setOnApplyWindowInsetsListener(getContainer(), this::onApplyWindowInsets);
@@ -2033,9 +2885,12 @@ public class ShareAlert extends BottomSheet implements NotificationCenter.Notifi
                                     invalidateTopicsAnimation(cell, loc, value);
                                 });
                                 topicsAnimation.addEndListener((animation, canceled, value, velocity) -> {
-                                    gridView.setVisibility(View.GONE);
+                                    AndroidUtilities.updateViewVisibilityAnimated(gridContainer, false, 0.98f, true, false);
                                     searchGridView.setVisibility(View.GONE);
                                     searchView.setVisibility(View.GONE);
+                                    if (toggleContainer != null) {
+                                        toggleContainer.setVisibility(View.INVISIBLE);
+                                    }
 
                                     topicsAnimation = null;
                                 });
@@ -2104,6 +2959,18 @@ public class ShareAlert extends BottomSheet implements NotificationCenter.Notifi
             || !MessagesController.getInstance(currentAccount).getTopicsController().endIsReached(-user.id);
     }
 
+    private void resetTopicsAnimation() {
+        if (filterTabsView != null) {
+            filterTabsView.setAlpha(1f);
+        }
+        if (searchGridView != null) {
+            searchGridView.setAlpha(1f);
+        }
+        if (toggleContainer != null) {
+            toggleContainer.setAlpha(1f);
+        }
+    }
+
     @SuppressLint("NotifyDataSetChanged")
     private void collapseTopics() {
         if (selectedTopicDialog == null) {
@@ -2131,6 +2998,9 @@ public class ShareAlert extends BottomSheet implements NotificationCenter.Notifi
 
         getMainGridView().setVisibility(View.VISIBLE);
         searchView.setVisibility(View.VISIBLE);
+        if (toggleContainer != null) {
+            toggleContainer.setVisibility(View.VISIBLE);
+        }
 
         if (searchIsVisible || searchWasVisibleBeforeTopics) {
             sizeNotifierFrameLayout.adjustPanLayoutHelper.ignoreOnce();
@@ -2158,6 +3028,7 @@ public class ShareAlert extends BottomSheet implements NotificationCenter.Notifi
 
             topicsAnimation = null;
             searchWasVisibleBeforeTopics = false;
+            resetTopicsAnimation();
         });
         topicsAnimation.start();
     }
@@ -2181,6 +3052,16 @@ public class ShareAlert extends BottomSheet implements NotificationCenter.Notifi
         searchView.setScaleX(0.9f + (1f - value) * 0.1f);
         searchView.setScaleY(0.9f + (1f - value) * 0.1f);
         searchView.setAlpha(1f - value);
+
+        if (filterTabsView != null) {
+            filterTabsView.setAlpha(1f - value);
+        }
+        if (searchGridView != null && searchGridView.getVisibility() == View.VISIBLE) {
+            searchGridView.setAlpha(1f - value);
+        }
+        if (toggleContainer != null && toggleContainer.getVisibility() == View.VISIBLE) {
+            toggleContainer.setAlpha(1f - value);
+        }
 
         topicsBackActionBar.getBackButton().setTranslationX(-dp(16) * (1f - value));
         topicsBackActionBar.getTitleTextView().setTranslationY(dp(16) * (1f - value));
@@ -2261,7 +3142,7 @@ public class ShareAlert extends BottomSheet implements NotificationCenter.Notifi
             }
             sendPopupLayout1.addView(showSendersNameView, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 48));
             showSendersNameView.setTextAndIcon(false ? LocaleController.getString(R.string.ShowSenderNames) : LocaleController.getString(R.string.ShowSendersName), 0);
-            showSendersNameView.setChecked(showSendersName = true);
+            showSendersNameView.setChecked(showSendersName = !NaConfig.INSTANCE.getForwardHideSenderName().Bool());
 
             ActionBarMenuSubItem hideSendersNameView = new ActionBarMenuSubItem(getContext(), true, false, true, resourcesProvider);
             if (darkTheme) {
@@ -2311,21 +3192,74 @@ public class ShareAlert extends BottomSheet implements NotificationCenter.Notifi
         });
         sendPopupLayout2.setShownFromBottom(false);
 
-        ActionBarMenuSubItem sendWithoutSound = new ActionBarMenuSubItem(getContext(), true, true, resourcesProvider);
+        boolean sendWithoutSoundNax = !isForwardNotifyEffective();
+
+        // 1. Schedule Message
+        ActionBarMenuSubItem scheduleMessageButton = new ActionBarMenuSubItem(getContext(), true, false, resourcesProvider);
+        if (darkTheme) {
+            scheduleMessageButton.setTextColor(getThemedColor(Theme.key_voipgroup_nameText));
+            scheduleMessageButton.setIconColor(getThemedColor(Theme.key_windowBackgroundWhiteHintText));
+        }
+        long scheduleDialogId = selectedDialogs.size() > 0 ? selectedDialogs.keyAt(0) : 0;
+        boolean isSelfChat = selectedDialogs.size() == 1 && scheduleDialogId == UserConfig.getInstance(currentAccount).clientUserId;
+        scheduleMessageButton.setTextAndIcon(LocaleController.getString(isSelfChat ? R.string.SetReminder : R.string.ScheduleMessage), R.drawable.msg_calendar2);
+        scheduleMessageButton.setMinimumWidth(dp(196));
+        sendPopupLayout2.addView(scheduleMessageButton, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 48));
+        scheduleMessageButton.setOnClickListener(v -> {
+            if (sendPopupWindow != null && sendPopupWindow.isShowing()) {
+                sendPopupWindow.dismiss();
+            }
+            AlertsCreator.createScheduleDatePickerDialog(parentActivity, scheduleDialogId, isForwardNotifyEffective(), (notify, scheduleDate, scheduleRepeatPeriod) -> {
+                sendInternal(notify, scheduleDate, scheduleRepeatPeriod);
+            }, resourcesProvider);
+        });
+
+        // 2. Send When Online (only for single user, not self, not bot, with meaningful status)
+        boolean showSendWhenOnline = selectedDialogs.size() == 1 && scheduleDialogId > 0 && !isSelfChat;
+        if (showSendWhenOnline) {
+            TLRPC.User user = MessagesController.getInstance(currentAccount).getUser(scheduleDialogId);
+            showSendWhenOnline = user != null && !user.bot &&
+                    !(user.status instanceof TLRPC.TL_userStatusEmpty) &&
+                    !(user.status instanceof TLRPC.TL_userStatusOnline) &&
+                    !(user.status instanceof TLRPC.TL_userStatusRecently) &&
+                    !(user.status instanceof TLRPC.TL_userStatusLastMonth) &&
+                    !(user.status instanceof TLRPC.TL_userStatusLastWeek);
+        }
+        if (showSendWhenOnline) {
+            ActionBarMenuSubItem sendWhenOnlineButton = new ActionBarMenuSubItem(getContext(), false, false, resourcesProvider);
+            if (darkTheme) {
+                sendWhenOnlineButton.setTextColor(getThemedColor(Theme.key_voipgroup_nameText));
+                sendWhenOnlineButton.setIconColor(getThemedColor(Theme.key_windowBackgroundWhiteHintText));
+            }
+            sendWhenOnlineButton.setTextAndIcon(LocaleController.getString(R.string.SendWhenOnline), R.drawable.msg_online);
+            sendWhenOnlineButton.setMinimumWidth(dp(196));
+            sendPopupLayout2.addView(sendWhenOnlineButton, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 48));
+            sendWhenOnlineButton.setOnClickListener(v -> {
+                if (sendPopupWindow != null && sendPopupWindow.isShowing()) {
+                    sendPopupWindow.dismiss();
+                }
+                sendInternal(true, 0x7FFFFFFE, 0);
+            });
+        }
+
+        // 3. Send Without Sound
+        ActionBarMenuSubItem sendWithoutSound = new ActionBarMenuSubItem(getContext(), false, false, resourcesProvider);
         if (darkTheme) {
             sendWithoutSound.setTextColor(getThemedColor(Theme.key_voipgroup_nameText));
             sendWithoutSound.setIconColor(getThemedColor(Theme.key_windowBackgroundWhiteHintText));
         }
-        sendWithoutSound.setTextAndIcon(LocaleController.getString(R.string.SendWithoutSound), R.drawable.input_notify_off);
+        sendWithoutSound.setTextAndIcon(sendWithoutSoundNax ? getString(R.string.SendWithSound) : getString(R.string.SendWithoutSound), sendWithoutSoundNax ? R.drawable.input_notify_on : R.drawable.input_notify_off);
         sendWithoutSound.setMinimumWidth(dp(196));
         sendPopupLayout2.addView(sendWithoutSound, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 48));
         sendWithoutSound.setOnClickListener(v -> {
             if (sendPopupWindow != null && sendPopupWindow.isShowing()) {
                 sendPopupWindow.dismiss();
             }
-            sendInternal(false);
+            sendInternal(sendWithoutSoundNax);
         });
-        ActionBarMenuSubItem sendMessage = new ActionBarMenuSubItem(getContext(), true, true, resourcesProvider);
+
+        // 4. Send Message
+        ActionBarMenuSubItem sendMessage = new ActionBarMenuSubItem(getContext(), false, true, resourcesProvider);
         if (darkTheme) {
             sendMessage.setTextColor(getThemedColor(Theme.key_voipgroup_nameText));
             sendMessage.setIconColor(getThemedColor(Theme.key_windowBackgroundWhiteHintText));
@@ -2337,7 +3271,7 @@ public class ShareAlert extends BottomSheet implements NotificationCenter.Notifi
             if (sendPopupWindow != null && sendPopupWindow.isShowing()) {
                 sendPopupWindow.dismiss();
             }
-            sendInternal(true);
+            sendInternal(isForwardNotifyEffective());
         });
         setupThemedRadialSelectors(sendPopupLayout2, Theme.key_dialogButtonSelector, resourcesProvider);
 
@@ -2366,18 +3300,105 @@ public class ShareAlert extends BottomSheet implements NotificationCenter.Notifi
         sendPopupWindow.showAtLocation(view, Gravity.LEFT | Gravity.TOP, location[0] + view.getMeasuredWidth() - layout.getMeasuredWidth() + dp(8), y);
         sendPopupWindow.dimBehind();
         try {
-            view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP, HapticFeedbackConstants.FLAG_IGNORE_GLOBAL_SETTING);
+            if (!NekoConfig.disableVibration.Bool()) view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP, HapticFeedbackConstants.FLAG_IGNORE_GLOBAL_SETTING);
         } catch (Exception ignored) {}
 
         return true;
     }
 
     protected void sendInternal(boolean withSound) {
+        sendInternal(withSound, 0, 0);
+    }
+
+    protected void sendProtectedAsCopy(boolean withSound, int scheduleDate, int scheduleRepeatPeriod) {
+        CharSequence comment = commentTextView.getText();
+        boolean hasComment = comment != null && comment.length() > 0;
+        ArrayList<TLRPC.MessageEntity> commentEntities = hasComment ? MediaDataController.getInstance(currentAccount).getEntities(new CharSequence[]{comment}, true) : null;
+        ArrayList<CopySendQueue.CopySendQueueTarget> copySendTargets = buildCopySendTargets();
+        int enqueueResult = CopySendQueue.getInstance(currentAccount).enqueue(AndroidUtilities.findActivity(getContext()), sendingMessageObjects, copySendTargets, hasComment ? comment : null, commentEntities, null, null, null, withSound, scheduleDate, scheduleRepeatPeriod);
+        dismiss();
+        if (enqueueResult == CopySendQueue.RESULT_FAILED_NOW) {
+            AlertDialog.Builder builder = new AlertDialog.Builder(getContext(), resourcesProvider);
+            builder.setMessage(LocaleController.getString(R.string.PleaseDownload));
+            builder.setPositiveButton(LocaleController.getString(R.string.OK), null);
+            builder.show();
+        }
+    }
+
+    private ArrayList<CopySendQueue.CopySendQueueTarget> buildCopySendTargets() {
+        ArrayList<CopySendQueue.CopySendQueueTarget> copySendTargets = new ArrayList<>();
+        for (int a = 0; a < selectedDialogs.size(); a++) {
+            long key = selectedDialogs.keyAt(a);
+            boolean isMonoForum = MessagesController.getInstance(currentAccount).isMonoForum(key);
+            TLRPC.TL_forumTopic topic = selectedDialogTopics.get(selectedDialogs.get(key));
+            long monoForumPeerId = topic != null && isMonoForum ? DialogObject.getPeerDialogId(topic.from_id) : 0;
+            MessageObject replyTopMsg = null;
+            if (topic != null && !isMonoForum) {
+                replyTopMsg = new MessageObject(currentAccount, topic.topicStartMessage, false, false);
+                replyTopMsg.isTopicMainMessage = true;
+            }
+            copySendTargets.add(new CopySendQueue.CopySendQueueTarget(key, replyTopMsg, monoForumPeerId));
+        }
+        return copySendTargets;
+    }
+
+    protected void sendForwardEditedAsCopy(boolean withSound, int scheduleDate, int scheduleRepeatPeriod) {
+        String editedText = commentTextView.getText().toString();
+        ArrayList<TLRPC.MessageEntity> editedEntities = MediaDataController.getInstance(currentAccount).getEntities(new CharSequence[]{commentTextView.getText()}, true);
+        CharSequence comment = savedForwardComment;
+        boolean hasComment = comment != null && comment.length() > 0;
+        ArrayList<TLRPC.MessageEntity> commentEntities = hasComment ? MediaDataController.getInstance(currentAccount).getEntities(new CharSequence[]{comment}, true) : null;
+        ArrayList<CopySendQueue.CopySendQueueTarget> copySendTargets = buildCopySendTargets();
+        int enqueueResult = CopySendQueue.getInstance(currentAccount).enqueue(AndroidUtilities.findActivity(getContext()), sendingMessageObjects, copySendTargets, hasComment ? comment : null, commentEntities, forwardTextEditableMessage, editedText, editedEntities, withSound, scheduleDate, scheduleRepeatPeriod);
+        dismiss();
+        if (enqueueResult == CopySendQueue.RESULT_FAILED_NOW) {
+            AlertDialog.Builder builder = new AlertDialog.Builder(getContext(), resourcesProvider);
+            builder.setMessage(LocaleController.getString(R.string.PleaseDownload));
+            builder.setPositiveButton(LocaleController.getString(R.string.OK), null);
+            builder.show();
+        }
+    }
+
+    protected void sendInternal(boolean withSound, int scheduleDate, int scheduleRepeatPeriod) {
         for (int a = 0; a < selectedDialogs.size(); a++) {
             long key = selectedDialogs.keyAt(a);
             if (AlertsCreator.checkSlowMode(getContext(), currentAccount, key, frameLayout2.getTag() != null && commentTextView.length() > 0)) {
                 return;
             }
+        }
+
+        if (!BuildVars.TURBO_BASE && stashedEditedRichMessage != null && forwardRichEditableMessage != null) {
+            if (!MessagesController.getInstance(currentAccount).richEditorAllowed()) {
+                Context activity = parentFragment != null && parentFragment.getParentActivity() != null ? parentFragment.getParentActivity() : getContext();
+                RichEditor.openConversionSheet(activity, () -> dispatchStashedRichCopies(false, withSound, scheduleDate, scheduleRepeatPeriod), () -> new PremiumFeatureBottomSheet(activity, PremiumPreviewFragment.PREMIUM_FEATURE_RICH_EDITOR, true, null).show(), resourcesProvider);
+                return;
+            }
+            dispatchStashedRichCopies(true, withSound, scheduleDate, scheduleRepeatPeriod);
+            return;
+        }
+
+        if (isForwardTextEditMode && forwardTextEditableMessage != null && commentTextView != null) {
+            String editedText = commentTextView.getText().toString();
+            if (ForwardTextEdit.hasForwardTextChanged(editedText, forwardTextEditableMessage)) {
+                if (ForwardTextEdit.isTextOnlyMessage(forwardTextEditableMessage) && editedText.trim().isEmpty()) {
+                    updateForwardTextCopyNotice();
+                    return;
+                }
+                if (sendingMessageObjects != null && !BuildVars.TURBO_BASE && ProtectedForward.containsProtected(sendingMessageObjects)
+                        && MessageHelper.getInstance(currentAccount).canSendMessagesAsCopy(sendingMessageObjects)) {
+                    ProtectedForward.handleProtectedForward(getContext(), resourcesProvider, sendingMessageObjects.size(), () -> sendForwardEditedAsCopy(withSound, scheduleDate, scheduleRepeatPeriod));
+                } else {
+                    sendForwardEditedAsCopy(withSound, scheduleDate, scheduleRepeatPeriod);
+                }
+                return;
+            }
+            exitForwardTextEditMode();
+        }
+
+        if (sendingMessageObjects != null && !BuildVars.TURBO_BASE && ProtectedForward.containsProtected(sendingMessageObjects)
+                && MessageHelper.getInstance(currentAccount).canSendMessagesAsCopy(sendingMessageObjects)) {
+            ProtectedForward.handleProtectedForward(getContext(), resourcesProvider, sendingMessageObjects.size(), () -> sendProtectedAsCopy(withSound, scheduleDate, scheduleRepeatPeriod));
+            return;
         }
 
         CharSequence[] text = new CharSequence[] { commentTextView.getText() };
@@ -2471,14 +3492,25 @@ public class ShareAlert extends BottomSheet implements NotificationCenter.Notifi
                     if (replyTopMsg != null) {
                         replyTopMsg.isTopicMainMessage = true;
                     }
-                    int result;
+                    int result = 0;
+                    boolean forwardHideSender = !showSendersName;
+                    boolean forwardHideCaption = NaConfig.INSTANCE.getForwardHideCaption().Bool();
+                    boolean forwardNotify = withSound;
+                    if (NekoConfig.sendCommentAfterForward.Bool()) {
+                        // send fwd message before comment.
+                        result = SendMessagesHelper.getInstance(currentAccount).sendMessage(sendingMessageObjects, key, forwardHideSender, forwardHideCaption, forwardNotify, scheduleDate, scheduleRepeatPeriod, replyTopMsg, video_timestamp, price == null ? 0 : price, monoForumPeerId, null);
+                    }
+                    // send comment message
                     if (frameLayout2.getTag() != null && commentTextView.length() > 0) {
-                        SendMessagesHelper.SendMessageParams params = SendMessagesHelper.SendMessageParams.of(text[0] == null ? null : text[0].toString(), key, replyTopMsg, replyTopMsg, null, true, entities, null, null, withSound, 0, 0, null, false);
+                        SendMessagesHelper.SendMessageParams params = SendMessagesHelper.SendMessageParams.of(text[0] == null ? null : text[0].toString(), key, replyTopMsg, replyTopMsg, null, true, entities, null, null, forwardNotify, scheduleDate, scheduleRepeatPeriod, null, false);
                         params.payStars = price == null ? 0 : price;
                         params.monoForumPeer = monoForumPeerId;
                         SendMessagesHelper.getInstance(currentAccount).sendMessage(params);
                     }
-                    result = SendMessagesHelper.getInstance(currentAccount).sendMessage(sendingMessageObjects, key, !showSendersName,false, withSound, 0, 0, replyTopMsg, video_timestamp, price == null ? 0 : price, monoForumPeerId, null);
+                    if (!NekoConfig.sendCommentAfterForward.Bool()) {
+                        // send fwd message after comment.
+                        result = SendMessagesHelper.getInstance(currentAccount).sendMessage(sendingMessageObjects, key, forwardHideSender, forwardHideCaption, forwardNotify, scheduleDate, scheduleRepeatPeriod, replyTopMsg, video_timestamp, price == null ? 0 : price, monoForumPeerId, null);
+                    }
                     if (result != 0) {
                         removeKeys.add(key);
                     }
@@ -2520,15 +3552,15 @@ public class ShareAlert extends BottomSheet implements NotificationCenter.Notifi
                         SendMessagesHelper.SendMessageParams params;
                         if (storyItem == null) {
                             if (frameLayout2.getTag() != null && commentTextView.length() > 0) {
-                                params = SendMessagesHelper.SendMessageParams.of(text[0] == null ? null : text[0].toString(), key, replyTopMsg, replyTopMsg, null, true, entities, null, null, withSound, 0, 0, null, false);
+                                params = SendMessagesHelper.SendMessageParams.of(text[0] == null ? null : text[0].toString(), key, replyTopMsg, replyTopMsg, null, true, entities, null, null, withSound, scheduleDate, scheduleRepeatPeriod, null, false);
                             } else {
-                                params = SendMessagesHelper.SendMessageParams.of(sendingText[num], key, replyTopMsg, replyTopMsg, null, true, null, null, null, withSound, 0, 0, null, false);
+                                params = SendMessagesHelper.SendMessageParams.of(sendingText[num], key, replyTopMsg, replyTopMsg, null, true, null, null, null, withSound, scheduleDate, scheduleRepeatPeriod, null, false);
                             }
                         } else {
                             if (frameLayout2.getTag() != null && commentTextView.length() > 0 && text[0] != null) {
-                                SendMessagesHelper.getInstance(currentAccount).sendMessage(SendMessagesHelper.SendMessageParams.of(text[0].toString(), key, null, replyTopMsg, null, true, null, null, null, withSound, 0, 0, null, false));
+                                SendMessagesHelper.getInstance(currentAccount).sendMessage(SendMessagesHelper.SendMessageParams.of(text[0].toString(), key, null, replyTopMsg, null, true, null, null, null, withSound, scheduleDate, scheduleRepeatPeriod, null, false));
                             }
-                            params = SendMessagesHelper.SendMessageParams.of(null, key, replyTopMsg, replyTopMsg, null, true, null, null, null, withSound, 0, 0, null, false);
+                            params = SendMessagesHelper.SendMessageParams.of(null, key, replyTopMsg, replyTopMsg, null, true, null, null, null, withSound, scheduleDate, scheduleRepeatPeriod, null, false);
                             params.sendingStory = storyItem;
                         }
                         params.payStars = price == null ? 0 : price;
@@ -2544,17 +3576,25 @@ public class ShareAlert extends BottomSheet implements NotificationCenter.Notifi
                         TLRPC.TL_forumTopic topic = selectedDialogTopics.get(selectedDialogs.get(key));
                         long monoForumPeerId = topic != null && isMonoForum ? DialogObject.getPeerDialogId(topic.from_id) : 0;
                         MessageObject replyTopMsg = topic != null && !isMonoForum ? new MessageObject(currentAccount, topic.topicStartMessage, false, false) : null;
-
+                        // send fwd message before comment.
+                        if (NekoConfig.sendCommentAfterForward.Bool()) {
+                            SendMessagesHelper.SendMessageParams params2 = SendMessagesHelper.SendMessageParams.of(sendingText[num], key, replyTopMsg, replyTopMsg, null, true, null, null, null, withSound, scheduleDate, scheduleRepeatPeriod, null, false);
+                            params2.payStars = price == null ? 0 : price;
+                            SendMessagesHelper.getInstance(currentAccount).sendMessage(params2);
+                        }
+                        // send comment message
                         if (frameLayout2.getTag() != null && commentTextView.length() > 0) {
-                            SendMessagesHelper.SendMessageParams params = SendMessagesHelper.SendMessageParams.of(text[0] == null ? null : text[0].toString(), key, replyTopMsg, replyTopMsg, null, true, entities, null, null, withSound, 0, 0, null, false);
+                            SendMessagesHelper.SendMessageParams params = SendMessagesHelper.SendMessageParams.of(text[0] == null ? null : text[0].toString(), key, replyTopMsg, replyTopMsg, null, true, entities, null, null, withSound, scheduleDate, scheduleRepeatPeriod, null, false);
                             params.payStars = price == null ? 0 : price;
                             params.monoForumPeer = monoForumPeerId;
                             SendMessagesHelper.getInstance(currentAccount).sendMessage(params);
                         }
-                        SendMessagesHelper.SendMessageParams params2 = SendMessagesHelper.SendMessageParams.of(sendingText[num], key, replyTopMsg, replyTopMsg, null, true, null, null, null, withSound, 0, 0, null, false);
-                        params2.payStars = price == null ? 0 : price;
-                        params2.monoForumPeer = monoForumPeerId;
-                        SendMessagesHelper.getInstance(currentAccount).sendMessage(params2);
+                        // send fwd message after comment.
+                        if (!NekoConfig.sendCommentAfterForward.Bool()) {
+                            SendMessagesHelper.SendMessageParams params2 = SendMessagesHelper.SendMessageParams.of(sendingText[num], key, replyTopMsg, replyTopMsg, null, true, null, null, null, withSound, scheduleDate, scheduleRepeatPeriod, null, false);
+                            params2.payStars = price == null ? 0 : price;
+                            params2.monoForumPeer = monoForumPeerId;SendMessagesHelper.getInstance(currentAccount).sendMessage(params2);
+                        }
                     }
                 }
 
@@ -2597,6 +3637,7 @@ public class ShareAlert extends BottomSheet implements NotificationCenter.Notifi
     @Override
     public void dismissInternal() {
         super.dismissInternal();
+        stashedEditedRichMessage = null;
         if (commentTextView != null) {
             commentTextView.onDestroy();
         }
@@ -2633,6 +3674,25 @@ public class ShareAlert extends BottomSheet implements NotificationCenter.Notifi
     int lastOffset = Integer.MAX_VALUE;
 
     @SuppressLint("NewApi")
+    private void applyScrollOffsetY() {
+        gridView.setTopGlowOffset(scrollOffsetY);
+        searchGridView.setTopGlowOffset(scrollOffsetY);
+        topicsGridView.setTopGlowOffset(scrollOffsetY);
+        frameLayout.setTranslationY(scrollOffsetY + currentPanTranslationY);
+        searchEmptyView.setTranslationY(scrollOffsetY + currentPanTranslationY);
+        if (filterTabsView != null) {
+            filterTabsView.setTranslationY(scrollOffsetY + currentPanTranslationY);
+        }
+        containerView.invalidate();
+    }
+
+    private void setGridViewsTranslationY(float translationY) {
+        gridView.setTranslationY(translationY);
+        if (isFolderSlideInProgress && reserveGridView != null) {
+            reserveGridView.setTranslationY(translationY);
+        }
+    }
+
     private void updateLayout() {
         if (panTranslationMoveLayout) {
             return;
@@ -2692,12 +3752,8 @@ public class ShareAlert extends BottomSheet implements NotificationCenter.Notifi
 
         if (scrollOffsetY != newOffset) {
             previousScrollOffsetY = scrollOffsetY;
-            gridView.setTopGlowOffset(scrollOffsetY = (int) (newOffset + currentPanTranslationY));
-            searchGridView.setTopGlowOffset(scrollOffsetY = (int) (newOffset + currentPanTranslationY));
-            topicsGridView.setTopGlowOffset(scrollOffsetY = (int) (newOffset + currentPanTranslationY));
-            frameLayout.setTranslationY(scrollOffsetY + currentPanTranslationY);
-            searchEmptyView.setTranslationY(scrollOffsetY + currentPanTranslationY);
-            containerView.invalidate();
+            scrollOffsetY = (int) (newOffset + currentPanTranslationY);
+            applyScrollOffsetY();
         }
     }
 
@@ -2771,10 +3827,19 @@ public class ShareAlert extends BottomSheet implements NotificationCenter.Notifi
                 timestampFrameLayout.setVisibility(View.VISIBLE);
             }
             writeButtonContainer.setVisibility(View.VISIBLE);
+            if (forwardTextEditButton != null && (forwardTextEditableMessage != null || forwardRichEditableMessage != null) && !isForwardTextEditMode) {
+                animateForwardRowButtonVisibility(forwardTextEditButton, true);
+            }
+            updateForwardCommentPositionButtonVisibility(commentTextView.length() > 0);
         } else {
             if (pickerBottom != null) {
                 pickerBottom.setVisibility(View.VISIBLE);
             }
+            exitForwardTextEditMode();
+            if (forwardTextEditButton != null) {
+                animateForwardRowButtonVisibility(forwardTextEditButton, false);
+            }
+            updateForwardCommentPositionButtonVisibility(false);
         }
         if (pickerBottom != null) {
             ViewCompat.setImportantForAccessibility(pickerBottom, show ? ViewCompat.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS : ViewCompat.IMPORTANT_FOR_ACCESSIBILITY_YES);
@@ -2852,7 +3917,9 @@ public class ShareAlert extends BottomSheet implements NotificationCenter.Notifi
             writeButton.setStarsPrice(price, messagesCount, animated != 0);
             showCommentTextView(true);
 
-            commentTextView.setPadding(0, 0, Math.max(dp(84), writeButton.width()), 0);
+            if (forwardCommentPositionToggleAnimatorSet == null || !forwardCommentPositionToggleAnimatorSet.isRunning()) {
+                commentTextView.setPadding(0, 0, resolveCommentTextViewRightPaddingPx(), 0);
+            }
         }
     }
 
@@ -2896,6 +3963,19 @@ public class ShareAlert extends BottomSheet implements NotificationCenter.Notifi
                 dialogs.add(dialog);
                 dialogsMap.put(dialog.id, dialog);
             }
+
+            // Get filter by currentFilterId
+            MessagesController.DialogFilter currentFilter = null;
+            if (currentFilterId > 0) {
+                ArrayList<MessagesController.DialogFilter> filters = MessagesController.getInstance(currentAccount).getDialogFilters();
+                for (MessagesController.DialogFilter filter : filters) {
+                    if (filter.localId == currentFilterId) {
+                        currentFilter = filter;
+                        break;
+                    }
+                }
+            }
+
             ArrayList<TLRPC.Dialog> archivedDialogs = new ArrayList<>();
             ArrayList<TLRPC.Dialog> allDialogs = MessagesController.getInstance(currentAccount).getAllDialogs();
             for (int a = 0; a < allDialogs.size(); a++) {
@@ -2903,10 +3983,17 @@ public class ShareAlert extends BottomSheet implements NotificationCenter.Notifi
                 if (!(dialog instanceof TLRPC.TL_dialog)) {
                     continue;
                 }
+                if (HiddenChatsHelper.isInvisibleDialog(currentAccount, dialog.id)) {
+                    continue;
+                }
                 if (dialog.id == selfUserId) {
                     continue;
                 }
                 if (!DialogObject.isEncryptedDialog(dialog.id)) {
+                    // Filter by folder
+                    if (currentFilter != null && !currentFilter.includesDialog(AccountInstance.getInstance(currentAccount), dialog.id)) {
+                        continue;
+                    }
                     if (DialogObject.isUserDialog(dialog.id)) {
                         if (dialog.folder_id == 1) {
                             archivedDialogs.add(dialog);
@@ -2942,20 +4029,26 @@ public class ShareAlert extends BottomSheet implements NotificationCenter.Notifi
                         break;
                 }
             }
+            maxDialogsCount = Math.max(maxDialogsCount, dialogs.size());
             notifyDataSetChanged();
         }
 
         @Override
         public int getItemCount() {
             int count = dialogs.size();
-            if (count != 0) {
-                count++;
+            count++; // placeholder
+            if (filterTabsView != null && filterTabsView.getVisibility() == View.VISIBLE) {
+                count++; // filterTabs
             }
             return count;
         }
 
         public TLRPC.Dialog getItem(int position) {
-            position--;
+            int offset = 1; // placeholder
+            if (filterTabsView != null && filterTabsView.getVisibility() == View.VISIBLE) {
+                offset = 2; // placeholder + filterTabs
+            }
+            position -= offset;
             if (position < 0 || position >= dialogs.size()) {
                 return null;
             }
@@ -2964,7 +4057,7 @@ public class ShareAlert extends BottomSheet implements NotificationCenter.Notifi
 
         @Override
         public boolean isEnabled(RecyclerView.ViewHolder holder) {
-            if (holder.getItemViewType() == 1) {
+            if (holder.getItemViewType() == 1 || holder.getItemViewType() == 2) {
                 return false;
             }
             return true;
@@ -2987,10 +4080,17 @@ public class ShareAlert extends BottomSheet implements NotificationCenter.Notifi
                     view.setLayoutParams(new RecyclerView.LayoutParams(RecyclerView.LayoutParams.MATCH_PARENT, dp(100)));
                     break;
                 }
+                case 2: {
+                    view = new View(context);
+                    view.setLayoutParams(new RecyclerView.LayoutParams(RecyclerView.LayoutParams.MATCH_PARENT, dp(44)));
+                    break;
+                }
                 case 1:
                 default: {
                     view = new View(context);
-                    view.setLayoutParams(new RecyclerView.LayoutParams(RecyclerView.LayoutParams.MATCH_PARENT, dp(darkTheme && linkToCopy[1] != null ? 109 : 56)));
+                    // Placeholder for space above chats
+                    int baseHeight = darkTheme && linkToCopy[1] != null ? 109 : 56;
+                    view.setLayoutParams(new RecyclerView.LayoutParams(RecyclerView.LayoutParams.MATCH_PARENT, dp(baseHeight)));
                     break;
                 }
             }
@@ -3012,9 +4112,12 @@ public class ShareAlert extends BottomSheet implements NotificationCenter.Notifi
         @Override
         public int getItemViewType(int position) {
             if (position == 0) {
-                return 1;
+                return 1; // placeholder
             }
-            return 0;
+            if (position == 1 && filterTabsView != null && filterTabsView.getVisibility() == View.VISIBLE) {
+                return 2; // filterTabs
+            }
+            return 0; // chat cell
         }
     }
 
@@ -3770,12 +4873,12 @@ public class ShareAlert extends BottomSheet implements NotificationCenter.Notifi
             searchVisibleLocal = true;
             updateSearchAdapter = true;
             if (selectedTopicDialog == null) {
-                AndroidUtilities.updateViewVisibilityAnimated(gridView, false, 0.98f, true);
+                AndroidUtilities.updateViewVisibilityAnimated(gridContainer, false, 0.98f, true);
                 AndroidUtilities.updateViewVisibilityAnimated(searchGridView, true);
             }
         } else {
             if (selectedTopicDialog == null) {
-                AndroidUtilities.updateViewVisibilityAnimated(gridView, true, 0.98f, true);
+                AndroidUtilities.updateViewVisibilityAnimated(gridContainer, true, 0.98f, true);
                 AndroidUtilities.updateViewVisibilityAnimated(searchGridView, false);
             }
         }
@@ -3953,6 +5056,94 @@ public class ShareAlert extends BottomSheet implements NotificationCenter.Notifi
     private BlurredBackgroundWithFadeDrawable fadeDrawable;
     private BlurredBackgroundDrawable captionContainerBg;
 
+    private final ArrayList<RectF> iBlur3Positions = new ArrayList<>();
+    private final RectF iBlur3PositionMainTabs = new RectF(); {
+        iBlur3Positions.add(iBlur3PositionMainTabs);
+    }
+
+    private void prewarmMaxDialogsCount() {
+        int savedFilterId = currentFilterId;
+        currentFilterId = 0;
+        listAdapter.fetchDialogs();
+        currentFilterId = savedFilterId;
+        listAdapter.fetchDialogs();
+    }
+
+    private void prepareReservePage(boolean forward, int newFilterId) {
+        if (reserveGridView == null || reserveListAdapter == null) {
+            return;
+        }
+        if (folderDragSettleAnimator != null) {
+            ValueAnimator animator = folderDragSettleAnimator;
+            folderDragSettleAnimator = null;
+            animator.cancel();
+        }
+        if (isFolderSlideInProgress) {
+            currentFilterId = targetFilterId;
+            if (filterTabsView != null) {
+                filterTabsView.selectTabWithId(targetFilterId, 1.0f);
+            }
+            swapGridPages();
+        }
+        targetFilterId = newFilterId;
+        folderDragPreviousFilterId = currentFilterId;
+        currentFilterId = newFilterId;
+        isAnimatingForward = forward;
+        isFolderSlideInProgress = true;
+        slideStartScrollOffsetY = scrollOffsetY;
+        folderSlideTargetScrollOffsetY = slideStartScrollOffsetY;
+        reserveListAdapter.fetchDialogs();
+        reserveListAdapter.notifyDataSetChanged();
+        reserveGridView.scrollToPosition(0);
+        reserveGridView.setTranslationY(gridView.getTranslationY());
+        int pageWidth = gridView.getWidth();
+        if (pageWidth <= 0) {
+            pageWidth = containerView.getMeasuredWidth();
+        }
+        reserveGridView.setTranslationX(forward ? pageWidth : -pageWidth);
+        reserveGridView.setVisibility(View.VISIBLE);
+        reserveGridView.setAlpha(1f);
+        iBlur3Capture = new CompositeViewGroupPartRenderer(
+                new ViewGroupPartRenderer(gridView, containerView, gridView::drawChild),
+                new ViewGroupPartRenderer(reserveGridView, containerView, reserveGridView::drawChild));
+    }
+
+    private void swapGridPages() {
+        isFolderSlideInProgress = false;
+        RecyclerListView previousGridView = gridView;
+        gridView = reserveGridView;
+        reserveGridView = previousGridView;
+
+        GridLayoutManager previousLayoutManager = layoutManager;
+        layoutManager = reserveLayoutManager;
+        reserveLayoutManager = previousLayoutManager;
+
+        ShareDialogsAdapter previousListAdapter = listAdapter;
+        listAdapter = reserveListAdapter;
+        reserveListAdapter = previousListAdapter;
+
+        reserveGridView.setTranslationX(0);
+        reserveGridView.setTranslationY(currentPanTranslationY);
+        reserveGridView.setVisibility(View.GONE);
+        gridView.setTranslationX(0);
+        gridView.setTranslationY(currentPanTranslationY);
+        NaConfig.INSTANCE.getShareForwardLastFolder().setConfigInt(currentFilterId);
+        iBlur3Capture = new ViewGroupPartRenderer(gridView, containerView, gridView::drawChild);
+        blur3_InvalidateBlur();
+    }
+
+    private void blur3_InvalidateBlur() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S || scrollableViewNoiseSuppressor == null) {
+            return;
+        }
+
+        iBlur3PositionMainTabs.set(0, 0, containerView.getMeasuredWidth(), containerView.getMeasuredHeight());
+        iBlur3PositionMainTabs.inset(0, LiteMode.isEnabled(LiteMode.FLAG_LIQUID_GLASS) ? 0 : -dp(48));
+
+        scrollableViewNoiseSuppressor.setupRenderNodes(iBlur3Positions, 1);
+        scrollableViewNoiseSuppressor.invalidateResultRenderNodes(iBlur3Capture, containerView.getMeasuredWidth(), containerView.getMeasuredHeight());
+    }
+
     private void invalidateBlurCaptures(int flags) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S || scrollableViewNoiseSuppressor == null) {
             return;
@@ -3995,5 +5186,148 @@ public class ShareAlert extends BottomSheet implements NotificationCenter.Notifi
             final View child = layout.getItemAt(a);
             ThemeBind.selectorBackground(child, Theme.createRadSelectorDrawable(color, a == 0 ? 6 : 0, a == count - 1 ? 6 : 0), null, ThemeBind.of(key), resourcesProvider);
         }
+    }
+
+    private boolean isFolderDragAllowed() {
+        return filterTabsView != null
+                && filterTabsView.getVisibility() == View.VISIBLE
+                && gridContainer != null
+                && gridContainer.getAlpha() > 0.01f
+                && !isDismissed()
+                && fullyShown
+                && folderDragSettleAnimator == null
+                && !filterTabsView.isAnimatingIndicator();
+    }
+
+    private void tryClaimFolderDrag(MotionEvent ev) {
+        float touchSlop = AndroidUtilities.getPixelsInCM(0.3f, true);
+        float dx = ev.getX() - folderDragStartX;
+        float dy = ev.getY() - folderDragStartY;
+        if (Math.abs(dx) >= touchSlop && Math.abs(dx) > Math.abs(dy)) {
+            boolean forward = dx < 0;
+            int nextId = filterTabsView.getNextPageId(forward);
+            if (nextId >= 0 && gridView.getWidth() > 0) {
+                prepareReservePage(forward, nextId);
+                gridContainer.requestDisallowInterceptTouchEvent(true);
+                isFolderDragTracking = true;
+            } else {
+                isFolderDragPending = false;
+            }
+        }
+    }
+
+    private void driveFolderDrag(MotionEvent ev) {
+        int pageWidth = gridView.getWidth();
+        if (pageWidth <= 0) {
+            return;
+        }
+        int dx = (int) ev.getX() - folderDragStartX;
+        float progress = Math.min(Math.abs(dx) / (float) pageWidth, 1f);
+        applyFolderSlideProgress(progress);
+        if (filterTabsView != null) {
+            filterTabsView.selectTabWithId(targetFilterId, progress);
+        }
+    }
+
+    private void applyFolderSlideProgress(float progress) {
+        int pageWidth = gridView.getWidth();
+        if (isAnimatingForward) {
+            gridView.setTranslationX(-progress * pageWidth);
+            reserveGridView.setTranslationX(pageWidth - progress * pageWidth);
+        } else {
+            gridView.setTranslationX(progress * pageWidth);
+            reserveGridView.setTranslationX(progress * pageWidth - pageWidth);
+        }
+        int targetScrollOffsetY = gridView.getPaddingTop() - AndroidUtilities.dp(8) + (int) currentPanTranslationY;
+        folderSlideTargetScrollOffsetY = targetScrollOffsetY;
+        scrollOffsetY = (int) (slideStartScrollOffsetY + (targetScrollOffsetY - slideStartScrollOffsetY) * progress);
+        applyScrollOffsetY();
+        gridView.setTranslationY(currentPanTranslationY + scrollOffsetY - slideStartScrollOffsetY);
+        if (reserveGridView != null) {
+            float slideDelta = targetScrollOffsetY - slideStartScrollOffsetY;
+            reserveGridView.setTranslationY(currentPanTranslationY - slideDelta * (1f - progress));
+        }
+    }
+
+    private void cancelFolderDrag() {
+        isFolderSlideInProgress = false;
+        currentFilterId = folderDragPreviousFilterId;
+        if (reserveGridView != null) {
+            reserveGridView.setVisibility(View.GONE);
+            reserveGridView.setTranslationX(0);
+            reserveGridView.setTranslationY(currentPanTranslationY);
+        }
+        gridView.setTranslationX(0);
+        gridView.setTranslationY(currentPanTranslationY);
+        if (filterTabsView != null) {
+            filterTabsView.selectTabWithId(currentFilterId, 0f);
+        }
+        iBlur3Capture = new ViewGroupPartRenderer(gridView, containerView, gridView::drawChild);
+        blur3_InvalidateBlur();
+    }
+
+    private void settleFolderDrag() {
+        int pageWidth = gridView.getWidth();
+        if (pageWidth <= 0) {
+            cancelFolderDrag();
+            return;
+        }
+        float velocityX = 0;
+        float velocityY = 0;
+        if (folderDragVelocityTracker != null) {
+            folderDragVelocityTracker.computeCurrentVelocity(1000, ViewConfiguration.getMaximumFlingVelocity());
+            velocityX = folderDragVelocityTracker.getXVelocity();
+            velocityY = folderDragVelocityTracker.getYVelocity();
+        }
+        float progress = Math.min(Math.abs(gridView.getTranslationX()) / pageWidth, 1f);
+        boolean backAnimation = progress < 0.5f && (Math.abs(velocityX) < FOLDER_DRAG_SETTLE_FLING_VELOCITY || Math.abs(velocityX) < Math.abs(velocityY));
+        if (folderDragSettleAnimator != null) {
+            ValueAnimator previousAnimator = folderDragSettleAnimator;
+            folderDragSettleAnimator = null;
+            previousAnimator.cancel();
+        }
+        float targetProgress = backAnimation ? 0f : 1f;
+        ValueAnimator animator = ValueAnimator.ofFloat(progress, targetProgress);
+        folderDragSettleAnimator = animator;
+        float distance = Math.abs(targetProgress - progress);
+        int duration;
+        if (Math.abs(velocityX) > 100) {
+            duration = (int) (4 * Math.round(1000 * distance * pageWidth / Math.abs(velocityX)));
+        } else {
+            duration = (int) ((distance + 0.1f) * FOLDER_DRAG_SETTLE_DURATION_MAX_MS);
+        }
+        animator.setDuration(Math.max(FOLDER_DRAG_SETTLE_DURATION_MIN_MS, Math.min(FOLDER_DRAG_SETTLE_DURATION_MAX_MS, duration)));
+        animator.setInterpolator(new DecelerateInterpolator());
+        animator.addUpdateListener(animation -> {
+            float value = (float) animation.getAnimatedValue();
+            applyFolderSlideProgress(value);
+            if (filterTabsView != null) {
+                filterTabsView.selectTabWithId(targetFilterId, value);
+            }
+        });
+        animator.addListener(new AnimatorListenerAdapter() {
+            @Override
+            public void onAnimationEnd(Animator animation) {
+                boolean wasCurrent = folderDragSettleAnimator == animator;
+                folderDragSettleAnimator = null;
+                if (isDismissed()) {
+                    isFolderSlideInProgress = false;
+                    return;
+                }
+                if (!wasCurrent) {
+                    return;
+                }
+                if (backAnimation) {
+                    cancelFolderDrag();
+                } else {
+                    NaConfig.INSTANCE.getShareForwardLastFolder().setConfigInt(targetFilterId);
+                    if (filterTabsView != null) {
+                        filterTabsView.selectTabWithId(targetFilterId, 1.0f);
+                    }
+                    swapGridPages();
+                }
+            }
+        });
+        animator.start();
     }
 }

@@ -69,6 +69,10 @@ import org.telegram.ui.LaunchActivity;
 import java.io.File;
 import java.util.Collections;
 
+import tw.nekomimi.nekogram.NekoConfig;
+import xyz.nextalone.nagram.NaConfig;
+import xyz.nextalone.nagram.helper.AvatarCornerHelper;
+
 public class StoriesUtilities {
 
     private final static int ANIMATION_SEGMENT_COUNT = 16;
@@ -98,7 +102,7 @@ public class StoriesUtilities {
 
     public static void drawAvatarWithStory(long dialogId, Canvas canvas, ImageReceiver avatarImage, AvatarStoryParams params) {
         StoriesController storiesController = MessagesController.getInstance(UserConfig.selectedAccount).getStoriesController();
-        boolean hasStories = storiesController.hasStories(dialogId);
+        boolean hasStories = !params.isDrawingMiniUserProfile && storiesController.hasStories(dialogId); // ShowUserAvatarsInChatList
         drawAvatarWithStory(dialogId, canvas, avatarImage, UserConfig.getInstance(UserConfig.selectedAccount).getClientUserId() != dialogId && hasStories, params);
     }
 
@@ -160,6 +164,15 @@ public class StoriesUtilities {
             unreadState = state = getPredictiveUnreadState(storiesController, dialogId);
         }
 
+        // --- ShowUserAvatarsInChatList ---
+        if (params.isDrawingMiniUserProfile) {
+            unreadState = StoriesController.STATE_READ;
+            state = STATE_EMPTY;
+            animated = false;
+            // force disable stories circle when using mini user profile pictures
+        }
+        // --- ShowUserAvatarsInChatList ---
+
         if (params.forceState != 0) {
             unreadState = state = params.forceState;
         }
@@ -191,7 +204,7 @@ public class StoriesUtilities {
             params.inc = false;
         }
         params.showProgress = showProgress;
-        if (params.currentState == STATE_EMPTY && params.progressToSate == 1f) {
+        if (NaConfig.INSTANCE.getDisableStories().Bool() || params.currentState == STATE_EMPTY && params.progressToSate == 1f) {
             avatarImage.setImageCoords(params.originalAvatarRect);
             canvas.save();
             canvas.scale(scale, scale, params.originalAvatarRect.centerX(), params.originalAvatarRect.centerY());
@@ -664,10 +677,11 @@ public class StoriesUtilities {
     private static final RectF forumRect = new RectF();
 
     private static void drawCircleInternal(Canvas canvas, View view, AvatarStoryParams params, Paint paint, boolean isForum) {
-        if (isForum) {
+        if (isForum || AvatarCornerHelper.hasCustomRadius()) {
             forumRect.set(rectTmp);
             forumRect.inset(dp(0.5f), dp(0.5f));
-            canvas.drawRoundRect(forumRect, dp(18), dp(18), paint);
+            float r = isForum ? dp(18) : AvatarCornerHelper.getRadius(rectTmp.width());
+            canvas.drawRoundRect(forumRect, r, r, paint);
             return;
         }
         if (params.progressToArc == 0) {
@@ -683,8 +697,9 @@ public class StoriesUtilities {
     private static final Path forumSegmentPath = new Path();
 
     private static void drawSegment(Canvas canvas, RectF rectTmp, Paint paint, float startAngle, float endAngle, AvatarStoryParams params, boolean isForum) {
-        if (isForum) {
-            float r = rectTmp.height() * 0.32f;
+        final boolean customCorners = !isForum && AvatarCornerHelper.hasCustomRadius();
+        if (isForum || customCorners) {
+            float r = isForum ? rectTmp.height() * 0.32f : AvatarCornerHelper.getRadius(rectTmp.width());
             float rotateAngle = (((int)(startAngle)) / 90) * 90 + 90;
             float pathAngleStart = -199 + rotateAngle;
             float percentFrom = (startAngle - pathAngleStart) / 360;
@@ -1247,6 +1262,8 @@ public class StoriesUtilities {
 
         public Theme.ResourcesProvider resourcesProvider;
 
+        public boolean isDrawingMiniUserProfile = false;
+
         public AvatarStoryParams(boolean isStoryCell) {
             this(isStoryCell, null);
         }
@@ -1332,7 +1349,7 @@ public class StoriesUtilities {
                         }
                         AndroidUtilities.runOnUIThread(longPressRunnable = () -> {
                             try {
-                                view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
+                                if (!NekoConfig.disableVibration.Bool()) view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
                             } catch (Exception ignored) {}
                             if (buttonBounce != null) {
                                 buttonBounce.setPressed(false);

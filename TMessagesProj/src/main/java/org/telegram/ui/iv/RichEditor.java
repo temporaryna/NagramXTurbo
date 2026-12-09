@@ -14,6 +14,7 @@ import android.app.Activity;
 import android.content.Context;
 import android.content.Intent;
 import android.graphics.Canvas;
+import android.graphics.Color;
 import android.graphics.ColorFilter;
 import android.graphics.Outline;
 import android.graphics.Paint;
@@ -62,6 +63,7 @@ import org.telegram.messenger.R;
 import org.telegram.messenger.SendMessageChatArguments;
 import org.telegram.messenger.SendMessagesHelper;
 import org.telegram.messenger.SharedConfig;
+import xyz.nextalone.nagram.NaConfig;
 import org.telegram.messenger.UserConfig;
 import org.telegram.messenger.UserObject;
 import org.telegram.tgnet.TLObject;
@@ -97,6 +99,7 @@ import org.telegram.ui.Components.RLottieDrawable;
 import org.telegram.ui.Components.RLottieImageView;
 import org.telegram.ui.Components.ScaleStateListAnimator;
 import org.telegram.ui.Components.SizeNotifierFrameLayout;
+import org.telegram.ui.Components.ActionButtonStyle;
 import org.telegram.ui.Components.blur3.drawable.BlurredBackgroundDrawable;
 import org.telegram.ui.Components.chat.ChatInputViewsContainer;
 import org.telegram.ui.Stories.recorder.ButtonWithCounterView;
@@ -225,7 +228,7 @@ public class RichEditor extends BaseFragment implements NotificationCenter.Notif
 //                    bottomGradient.setVisibility(View.VISIBLE);
                     animateInputBackground.setRadius(dp(ChatInputViewsContainer.INPUT_BUBBLE_RADIUS));
                     animateInputBackground.setAlpha(0xFF);
-                    animateInputView.drawInputBackground = true;
+                    animateInputView.drawInputBackground = !animateEnterView.isIosInputAppearance();
                     animateInputView.invalidate();
                     callback.run();
                 }
@@ -283,6 +286,8 @@ public class RichEditor extends BaseFragment implements NotificationCenter.Notif
 
     private ChatActivity chatActivity;
     private Runnable onSentCallback;
+    private Runnable onEditorClosed;
+    private org.telegram.messenger.Utilities.Callback<TL_iv.RichMessage> onForwardCopyReady;
     private Runnable onClearedCallback;
     private boolean sent;
 
@@ -300,6 +305,16 @@ public class RichEditor extends BaseFragment implements NotificationCenter.Notif
 
     public RichEditor setOnSent(Runnable onSentCallback) {
         this.onSentCallback = onSentCallback;
+        return this;
+    }
+
+    public RichEditor setOnForwardCopyReady(org.telegram.messenger.Utilities.Callback<TL_iv.RichMessage> callback) {
+        onForwardCopyReady = callback;
+        return this;
+    }
+
+    public RichEditor setOnEditorClosed(Runnable listener) {
+        onEditorClosed = listener;
         return this;
     }
 
@@ -986,7 +1001,7 @@ public class RichEditor extends BaseFragment implements NotificationCenter.Notif
         aiStyleButton.setOnClickListener(v -> onAiStyleSelection());
         formattingLayout1.addView(aiStyleButton, LayoutHelper.createLinear(38, 38, Gravity.CENTER_VERTICAL));
 
-        final int sendIcon = editingMessageObject != null ? R.drawable.input_done : (isInScheduleMode() ? R.drawable.input_schedule : R.drawable.send_plane_24);
+        final int sendIcon = editingMessageObject != null || onForwardCopyReady != null ? R.drawable.input_done : (isInScheduleMode() ? R.drawable.input_schedule : R.drawable.send_plane_24);
         sendButton = new ChatActivityEnterView.SendButton(context, sendIcon, getResourceProvider(), true) {
             @Override
             public boolean isOpen() {
@@ -996,13 +1011,26 @@ public class RichEditor extends BaseFragment implements NotificationCenter.Notif
             public boolean isInScheduleMode() {
                 return RichEditor.this.isInScheduleMode();
             }
+            @Override
+            public boolean shouldDrawInternalCircle() {
+                return false;
+            }
         };
-        sendButton.setBackground(withShadow(Theme.createRoundRectDrawable(dp(22), getThemedColor(Theme.key_chat_messagePanelSend))));
+        GradientDrawable sendButtonBackground = new GradientDrawable();
+        sendButtonBackground.setShape(GradientDrawable.RECTANGLE);
+        sendButtonBackground.setCornerRadius(AndroidUtilities.dp(22));
+        sendButtonBackground.setColor(ActionButtonStyle.resolveBackgroundColor(getResourceProvider()));
+        if (ActionButtonStyle.getCurrentStyle() != ActionButtonStyle.ACCENT) {
+            sendButtonBackground.setStroke(AndroidUtilities.dp(1), ActionButtonStyle.resolveStrokeColor(getResourceProvider()));
+        }
+        sendButton.setBackground(withShadow(sendButtonBackground));
         ScaleStateListAnimator.apply(sendButton);
         bottomPanel.addView(sendButton, LayoutHelper.createLinear(44, 44, 0, Gravity.RIGHT, 8, 0, 0, 0));
-        sendButton.setContentDescription(getString(R.string.Send));
+        sendButton.setContentDescription(getString(onForwardCopyReady != null ? R.string.Done : R.string.Send));
         sendButton.setOnClickListener(v -> sendMessage());
-        sendButton.setOnLongClickListener(this::onSendLongClick);
+        if (onForwardCopyReady == null) {
+            sendButton.setOnLongClickListener(this::onSendLongClick);
+        }
         updateSendButtonLock();
 
         container.setPadding(0, AndroidUtilities.statusBarHeight, 0, 0);
@@ -1987,6 +2015,22 @@ public class RichEditor extends BaseFragment implements NotificationCenter.Notif
     }
 
     private void sendMessage(boolean notify, int scheduleDate, int scheduleRepeatPeriod) {
+        if (onForwardCopyReady != null) {
+            if (listView.hasPendingUploads()) return;
+            ArrayList<TL_iv.PageBlock> copyBlocks = listView.flattenRowsToBlocks();
+            if (copyBlocks.isEmpty()) return;
+            TL_iv.RichMessage result = new TL_iv.RichMessage();
+            result.blocks = copyBlocks;
+            result.photos = listView.collectPhotos();
+            result.documents = listView.collectDocuments();
+            sent = true;
+            if (onSentCallback != null) {
+                onSentCallback.run();
+            }
+            onForwardCopyReady.run(result);
+            finishFragment();
+            return;
+        }
         if (isSendLocked()) {
             showConversionSheet();
             return;
@@ -2198,6 +2242,7 @@ public class RichEditor extends BaseFragment implements NotificationCenter.Notif
     }
 
     private boolean persistDraft() {
+        if (onForwardCopyReady != null) return false;
         if (chatActivity == null) return false;
         if (editingMessageObject != null) return false;
         if (!listView.canUndo()) return false;
@@ -2562,8 +2607,11 @@ public class RichEditor extends BaseFragment implements NotificationCenter.Notif
 
     @Override
     public void onFragmentDestroy() {
+        if (onEditorClosed != null) {
+            onEditorClosed.run();
+        }
         NotificationCenter.getInstance(currentAccount).removeObserver(this, NotificationCenter.currentUserPremiumStatusChanged);
-        if (!persistedDraftOnEnd) {
+        if (!persistedDraftOnEnd && onForwardCopyReady == null) {
             persistDraft();
             persistedDraftOnEnd = true;
         }

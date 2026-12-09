@@ -243,6 +243,10 @@ import java.util.zip.GZIPOutputStream;
 
 import me.vkryl.core.BitwiseUtils;
 
+import tw.nekomimi.nekogram.NekoConfig;
+import tw.nekomimi.nekogram.helpers.TypefaceHelper;
+import xyz.nextalone.nagram.NaConfig;
+
 public class AndroidUtilities {
     public final static int REPLACING_TAG_TYPE_LINK = 0;
     public final static int REPLACING_TAG_TYPE_BOLD = 1;
@@ -255,6 +259,9 @@ public class AndroidUtilities {
     public final static String TYPEFACE_ROBOTO_MEDIUM_ITALIC = "fonts/rmediumitalic.ttf";
     public final static String TYPEFACE_ROBOTO_MONO = "fonts/rmono.ttf";
     public final static String TYPEFACE_MERRIWEATHER_BOLD = "fonts/mw_bold.ttf";
+    public final static String TYPEFACE_MERRIWEATHER_BOLD_ITALIC = "fonts/mw_bolditalic.ttf";
+    public static final String TYPEFACE_RITALIC = "fonts/ritalic.ttf";
+    public static final String TYPEFACE_RCONDENSED_BOLD = "fonts/rcondensedbold.ttf";
 
     public static Typeface mediumTypeface;
     public static ThreadLocal<byte[]> readBufferLocal = new ThreadLocal<>();
@@ -262,13 +269,20 @@ public class AndroidUtilities {
 
     public static Typeface bold() {
         if (mediumTypeface == null) {
-            if (SharedConfig.useSystemBoldFont && Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            Typeface customBold = tw.nekomimi.nekogram.helpers.TypefaceHelper.getCustomFontForCategory(tw.nekomimi.nekogram.helpers.TypefaceHelper.FONT_CATEGORY_BOLD);
+            if (customBold != null) {
+                mediumTypeface = customBold;
+            } else if (SharedConfig.useSystemBoldFont && Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
                 mediumTypeface = Typeface.create(null, 500, false);
             } else {
                 mediumTypeface = getTypeface(TYPEFACE_ROBOTO_MEDIUM);
             }
         }
         return mediumTypeface;
+    }
+
+    public static void applyCustomRegularFont(android.widget.TextView textView) {
+        tw.nekomimi.nekogram.helpers.TypefaceHelper.applyCustomRegularFont(textView);
     }
 
     private static final Hashtable<String, Typeface> typefaceCache = new Hashtable<>();
@@ -538,7 +552,7 @@ public class AndroidUtilities {
         int i = s.indexOf(query);
         while (i >= 0) {
             try {
-                spannableStringBuilder.setSpan(new ForegroundColorSpanThemable(Theme.key_windowBackgroundWhiteBlueText4, resourcesProvider), i, Math.min(i + query.length(), str.length()), 0);
+                spannableStringBuilder.setSpan(new ForegroundColorSpanThemable(Theme.getActiveTheme().isMonetLight() ? Theme.key_chats_actionBackground : Theme.key_windowBackgroundWhiteBlueText4, resourcesProvider), i, Math.min(i + query.length(), str.length()), 0);
             } catch (Exception e) {
                 FileLog.e(e);
             }
@@ -1028,7 +1042,6 @@ public class AndroidUtilities {
         } catch (Exception e) {
 
         }
-        ApplicationLoader.appCenterLog(new RuntimeException("can't create logs directory"));
         return null;
     }
 
@@ -1882,7 +1895,8 @@ public class AndroidUtilities {
     }
 
     public static boolean isMapsInstalled(BaseFragment fragment) {
-        String pkg = ApplicationLoader.getMapsProvider().getMapsAppPackageName();
+        return true;
+        /*String pkg = ApplicationLoader.getMapsProvider().getMapsAppPackageName();
         try {
             ApplicationLoader.applicationContext.getPackageManager().getApplicationInfo(pkg, 0);
             return true;
@@ -1903,7 +1917,7 @@ public class AndroidUtilities {
             builder.setNegativeButton(getString(R.string.Cancel), null);
             fragment.showDialog(builder.create());
             return false;
-        }
+        }*/
     }
 
     public static int[] toIntArray(List<Integer> integers) {
@@ -2519,35 +2533,27 @@ public class AndroidUtilities {
     }
 
     public static Typeface getTypeface(String assetPath) {
-        synchronized (typefaceCache) {
-            if (!typefaceCache.containsKey(assetPath)) {
-                try {
-                    Typeface t;
-                    if (Build.VERSION.SDK_INT >= 26) {
-                        Typeface.Builder builder = new Typeface.Builder(ApplicationLoader.applicationContext.getAssets(), assetPath);
-                        if (assetPath.contains("rextrabold")) {
-                            builder.setWeight(800);
-                        }
-                        if (assetPath.contains("medium") || assetPath.contains("rbold")) {
-                            builder.setWeight(700);
-                        }
-                        if (assetPath.contains("italic")) {
-                            builder.setItalic(true);
-                        }
-                        t = builder.build();
-                    } else {
-                        t = Typeface.createFromAsset(ApplicationLoader.applicationContext.getAssets(), assetPath);
-                    }
-                    typefaceCache.put(assetPath, t);
-                } catch (Exception e) {
-                    if (BuildVars.LOGS_ENABLED) {
-                        FileLog.e("Could not get typeface '" + assetPath + "' because " + e.getMessage());
-                    }
-                    return null;
+        return typefaceCache.computeIfAbsent(assetPath, path -> {
+            try {
+                String category = tw.nekomimi.nekogram.helpers.TypefaceHelper.getAssetPathCategory(path);
+                if (category != null) {
+                    Typeface customFont = tw.nekomimi.nekogram.helpers.TypefaceHelper.getCustomFontForCategory(category);
+                    if (customFont != null) return customFont;
                 }
+                if (NekoConfig.typeface.Bool()) {
+                    return TypefaceHelper.createTypeface(path);
+                }
+                return TypefaceHelper.createTypefaceFromAsset(path);
+            } catch (Exception e) {
+                FileLog.e("Could not get typeface '" + assetPath + "' because " + e.getMessage());
+                return null;
             }
-            return typefaceCache.get(assetPath);
-        }
+        });
+    }
+
+    public static void clearTypefaceCache() {
+        typefaceCache.clear();
+        mediumTypeface = null;
     }
 
     public static boolean isWaitingForSms() {
@@ -2559,7 +2565,7 @@ public class AndroidUtilities {
     }
 
     public static void setWaitingForSms(boolean value) {
-        synchronized (smsLock) {
+        /*synchronized (smsLock) {
             waitingForSms = value;
             try {
                 if (waitingForSms) {
@@ -2574,10 +2580,13 @@ public class AndroidUtilities {
             } catch (Throwable e) {
                 FileLog.e(e);
             }
-        }
+        }*/
     }
 
     public static int getShadowHeight() {
+        if (NaConfig.INSTANCE.getHideDividers().Bool()) {
+            return 0;
+        }
         if (density >= 4.0f) {
             return 3;
         } else if (density >= 2.0f) {
@@ -2978,10 +2987,17 @@ public class AndroidUtilities {
         return ((long) (value * 1000000)) / 1000000.0;
     }
 
-    public static String formapMapUrl(int account, double lat, double lon, int width, int height, boolean marker, int zoom, int provider) {
+    public static String formapMapUrl(boolean isSecretChat, double lat, double lon, int width, int height, boolean marker, int zoom) {
         int scale = Math.min(2, (int) Math.ceil(AndroidUtilities.density));
-        if (provider == -1) {
-            provider = MessagesController.getInstance(account).mapProvider;
+        int provider = 2;
+        if (isSecretChat) {
+            if (SharedConfig.mapPreviewType == 1) {
+                provider = 1;
+            }
+        } else {
+            if (NekoConfig.mapPreviewProvider.Int() == 1) {
+                provider = 1;
+            }
         }
         if (provider == 1 || provider == 3) {
             String lang = null;
@@ -3001,7 +3017,7 @@ public class AndroidUtilities {
                 return String.format(Locale.US, "https://static-maps.yandex.ru/1.x/?ll=%.6f,%.6f&z=%d&size=%d,%d&l=map&scale=%d&lang=%s", lon, lat, zoom, width * scale, height * scale, scale, lang);
             }
         } else {
-            String k = MessagesController.getInstance(account).mapKey;
+            String k = "";
             if (!TextUtils.isEmpty(k)) {
                 if (marker) {
                     return String.format(Locale.US, "https://maps.googleapis.com/maps/api/staticmap?center=%.6f,%.6f&zoom=%d&size=%dx%d&maptype=roadmap&scale=%d&markers=color:red%%7Csize:mid%%7C%.6f,%.6f&sensor=false&key=%s", lat, lon, zoom, width, height, scale, lat, lon, k);
@@ -3084,11 +3100,17 @@ public class AndroidUtilities {
     }
 
     public static boolean isTabletForce() {
+        if (NekoConfig.tabletMode.Int() != NekoConfig.TABLET_AUTO) {
+            return NekoConfig.tabletMode.Int() == NekoConfig.TABLET_ENABLE;
+        }
         return ApplicationLoader.applicationContext != null && ApplicationLoader.applicationContext.getResources().getBoolean(R.bool.isTablet);
     }
 
     public static boolean isTabletInternal() {
         if (isTablet == null) {
+            if (ApplicationLoader.applicationContext == null) {
+                return false;
+            }
             isTablet = isTabletForce();
         }
         return isTablet;
@@ -3111,7 +3133,7 @@ public class AndroidUtilities {
     }
 
     public static boolean isTablet() {
-        return isTabletInternal() && !SharedConfig.forceDisableTabletMode;
+        return isTabletInternal()/* && !SharedConfig.forceDisableTabletMode*/;
     }
 
     public static boolean isFold() {
@@ -3584,7 +3606,7 @@ public class AndroidUtilities {
             FileLog.d("wasInBackground = " + wasInBackground + " appLocked = " + SharedConfig.appLocked + " autoLockIn = " + SharedConfig.autoLockIn + " lastPauseTime = " + SharedConfig.lastPauseTime + " uptime = " + uptime);
         }
         return SharedConfig.passcodeHash.length() > 0 && wasInBackground &&
-                (SharedConfig.appLocked ||
+                (SharedConfig.appLocked || SharedConfig.autoLockIn == 1 ||
                         SharedConfig.autoLockIn != 0 && SharedConfig.lastPauseTime != 0 && !SharedConfig.appLocked && (SharedConfig.lastPauseTime + SharedConfig.autoLockIn) <= uptime ||
                         uptime + 5 < SharedConfig.lastPauseTime);
     }
@@ -3709,7 +3731,11 @@ public class AndroidUtilities {
     }
 
     public static boolean shouldShowClipboardToast() {
-        return (Build.VERSION.SDK_INT < Build.VERSION_CODES.S || !OneUIUtilities.hasBuiltInClipboardToasts()) && Build.VERSION.SDK_INT < 32;
+        boolean origin = (Build.VERSION.SDK_INT < Build.VERSION_CODES.S || !OneUIUtilities.hasBuiltInClipboardToasts()) && Build.VERSION.SDK_INT < 32;
+        if (origin) return true;
+        boolean isMIUI = XiaomiUtilities.isMIUI();
+        boolean isColorOS = !TextUtils.isEmpty(AndroidUtilities.getSystemProperty("ro.build.version.oplusrom"));
+        return isMIUI || isColorOS;
     }
 
     public static boolean addToClipboard(CharSequence plain, String html) {
@@ -3782,7 +3808,7 @@ public class AndroidUtilities {
         }
         File storageDir = null;
         if (Environment.MEDIA_MOUNTED.equals(Environment.getExternalStorageState())) {
-            storageDir = new File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_PICTURES), "Telegram");
+            storageDir = new File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_PICTURES), "Nagram");
             if (!storageDir.mkdirs()) {
                 if (!storageDir.exists()) {
                     if (BuildVars.LOGS_ENABLED) {
@@ -4340,18 +4366,18 @@ public class AndroidUtilities {
                         }
                     }
                     if (Build.VERSION.SDK_INT >= 24) {
-                        intent.setDataAndType(FileProvider.getUriForFile(activity, ApplicationLoader.getApplicationId() + ".provider", f), realMimeType != null ? realMimeType : "text/plain");
+                        intent.setDataAndType(FileProvider.getUriForFile(activity, ApplicationLoader.getApplicationId() + ".provider", f), realMimeType != null ? realMimeType : "*/*");
                     } else {
-                        intent.setDataAndType(Uri.fromFile(f), realMimeType != null ? realMimeType : "text/plain");
+                        intent.setDataAndType(Uri.fromFile(f), realMimeType != null ? realMimeType : "*/*");
                     }
                     if (realMimeType != null) {
                         try {
                             activity.startActivityForResult(intent, 500);
                         } catch (Exception e) {
                             if (Build.VERSION.SDK_INT >= 24) {
-                                intent.setDataAndType(FileProvider.getUriForFile(activity, ApplicationLoader.getApplicationId() + ".provider", f), "text/plain");
+                                intent.setDataAndType(FileProvider.getUriForFile(activity, ApplicationLoader.getApplicationId() + ".provider", f), "*/*");
                             } else {
-                                intent.setDataAndType(Uri.fromFile(f), "text/plain");
+                                intent.setDataAndType(Uri.fromFile(f), "*/*");
                             }
                             activity.startActivityForResult(intent, 500);
                         }
@@ -5616,6 +5642,9 @@ public class AndroidUtilities {
     }
 
     public static boolean shouldShowUrlInAlert(String url) {
+        if (NekoConfig.skipOpenLinkConfirm.Bool()) {
+            return false;
+        }
         try {
             Uri uri = Uri.parse(url);
             url = uri.getHost();
@@ -6575,20 +6604,22 @@ public class AndroidUtilities {
     }
 
     public static void vibrateCursor(View view) {
+        if (NekoConfig.disableVibration.Bool()) return;
         try {
             if (view == null || view.getContext() == null) return;
             if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return;
             if (!((Vibrator) view.getContext().getSystemService(Context.VIBRATOR_SERVICE)).hasAmplitudeControl()) return;
-            view.performHapticFeedback(HapticFeedbackConstants.TEXT_HANDLE_MOVE, HapticFeedbackConstants.FLAG_IGNORE_VIEW_SETTING);
+            if (!NekoConfig.disableVibration.Bool()) view.performHapticFeedback(HapticFeedbackConstants.TEXT_HANDLE_MOVE, HapticFeedbackConstants.FLAG_IGNORE_VIEW_SETTING);
         } catch (Exception ignore) {}
     }
 
     public static void vibrate(View view) {
+        if (NekoConfig.disableVibration.Bool()) return;
         try {
             if (view == null || view.getContext() == null) return;
             if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return;
             if (!((Vibrator) view.getContext().getSystemService(Context.VIBRATOR_SERVICE)).hasAmplitudeControl()) return;
-            view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP, HapticFeedbackConstants.FLAG_IGNORE_VIEW_SETTING);
+            if (!NekoConfig.disableVibration.Bool()) view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP, HapticFeedbackConstants.FLAG_IGNORE_VIEW_SETTING);
         } catch (Exception ignore) {}
     }
 
@@ -6761,7 +6792,7 @@ public class AndroidUtilities {
     }
 
     public static void printStackTrace(String tag) {
-        if (!BuildConfig.DEBUG_PRIVATE_VERSION) {
+        if (!BuildConfig.DEBUG) {
             return;
         }
 
@@ -6816,7 +6847,7 @@ public class AndroidUtilities {
     }
 
     public static void logFlagSecure() {
-        if (!BuildConfig.DEBUG_VERSION) {
+        if (!BuildConfig.DEBUG) {
             return;
         }
 
@@ -7101,7 +7132,7 @@ public class AndroidUtilities {
     }
 
     public static void dumpCanvas(View v) {
-        if (!BuildConfig.DEBUG_PRIVATE_VERSION) {
+        if (!BuildConfig.DEBUG) {
             return;
         }
 

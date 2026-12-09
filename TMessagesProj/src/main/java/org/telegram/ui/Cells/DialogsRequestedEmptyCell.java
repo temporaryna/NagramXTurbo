@@ -134,6 +134,7 @@ public class DialogsRequestedEmptyCell extends LinearLayout implements Notificat
     protected void onAttachedToWindow() {
         super.onAttachedToWindow();
         NotificationCenter.getInstance(currentAccount).addWeakObserver(this, NotificationCenter.diceStickersDidLoad);
+        updateSticker();
     }
 
     @Override

@@ -255,6 +255,9 @@ public class NotificationsSettingsActivity extends BaseFragment implements Notif
             Map<String, ?> values = preferences.getAll();
             for (Map.Entry<String, ?> entry : values.entrySet()) {
                 String key = entry.getKey();
+                if (key == null) {
+                    continue;
+                }
                 if (key.startsWith("notify2_")) {
                     key = key.replace("notify2_", "");
                     if (key.contains("_")) {
@@ -321,6 +324,9 @@ public class NotificationsSettingsActivity extends BaseFragment implements Notif
             final HashSet<Long> customStories = new HashSet<>();
             for (Map.Entry<String, ?> entry : values.entrySet()) {
                 String key = entry.getKey();
+                if (key == null) {
+                    continue;
+                }
                 if (key.startsWith("stories_")) {
                     key = key.substring(8);
                     try {
@@ -665,7 +671,7 @@ public class NotificationsSettingsActivity extends BaseFragment implements Notif
             } else if (position == inchatSoundRow) {
                 SharedPreferences preferences = MessagesController.getNotificationsSettings(currentAccount);
                 SharedPreferences.Editor editor = preferences.edit();
-                enabled = preferences.getBoolean("EnableInChatSound", true);
+                enabled = preferences.getBoolean("EnableInChatSound", false);
                 editor.putBoolean("EnableInChatSound", !enabled);
                 editor.commit();
                 getNotificationsController().setInChatSoundEnabled(!enabled);
@@ -1039,7 +1045,7 @@ public class NotificationsSettingsActivity extends BaseFragment implements Notif
                     } else if (position == badgeNumberMessagesRow) {
                         checkCell.setTextAndCheck(getString("BadgeNumberUnread", R.string.BadgeNumberUnread), getNotificationsController().showBadgeMessages, false);
                     } else if (position == inchatSoundRow) {
-                        checkCell.setTextAndCheck(getString("InChatSound", R.string.InChatSound), preferences.getBoolean("EnableInChatSound", true), true);
+                        checkCell.setTextAndCheck(getString("InChatSound", R.string.InChatSound), preferences.getBoolean("EnableInChatSound", false), true);
                     } else if (position == callsVibrateRow) {
                         checkCell.setTextAndCheck(getString("Vibrate", R.string.Vibrate), preferences.getBoolean("EnableCallVibrate", true), true);
                     } else if (position == accountsAllRow) {

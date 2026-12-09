@@ -66,6 +66,7 @@ public class PremiumGiftTierCell extends ViewGroup {
         addView(checkBox);
 
         titleView = new TextView(context);
+        AndroidUtilities.applyCustomRegularFont(titleView);
         titleView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 16);
         ThemeBind.textColor(titleView, Theme.key_windowBackgroundWhiteBlackText);
         addView(titleView, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, (LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT) | Gravity.TOP, 0, 8, 0, 0));
@@ -78,11 +79,13 @@ public class PremiumGiftTierCell extends ViewGroup {
         addView(discountView, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, (LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT) | Gravity.BOTTOM, 0, 0, 0, 8));
 
         pricePerMonthView = new TextView(context);
+        AndroidUtilities.applyCustomRegularFont(pricePerMonthView);
         pricePerMonthView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
         ThemeBind.textColor(pricePerMonthView, Theme.key_windowBackgroundWhiteGrayText);
         addView(pricePerMonthView, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, (LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT) | Gravity.BOTTOM, 0, 0, 0, 8));
 
         priceTotalView = new TextView(context);
+        AndroidUtilities.applyCustomRegularFont(priceTotalView);
         priceTotalView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 16);
         ThemeBind.textColor(priceTotalView, Theme.key_windowBackgroundWhiteGrayText);
         addView(priceTotalView, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.END));

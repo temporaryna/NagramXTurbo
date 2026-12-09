@@ -80,6 +80,8 @@ import java.io.File;
 import java.util.ArrayList;
 import java.util.HashSet;
 
+import xyz.nextalone.nagram.NaConfig;
+
 public class ContactAddActivity extends BaseFragment implements NotificationCenter.NotificationCenterDelegate, ImageUpdater.ImageUpdaterDelegate {
 
     private SimpleActionBarDoneButton doneButton;
@@ -546,6 +548,7 @@ public class ContactAddActivity extends BaseFragment implements NotificationCent
         }
 
         if (addContact && needAddException) {
+            checkShare = false;
             items.add(UItem.asCheck(2, getString(R.string.AddContactShareNumber)).setChecked(checkShare));
             items.add(UItem.asShadow(formatString(R.string.AddContactShareNumberInfo, UserObject.getFirstName(user))));
         }

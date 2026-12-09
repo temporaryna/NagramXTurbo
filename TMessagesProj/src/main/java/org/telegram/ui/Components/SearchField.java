@@ -3,6 +3,7 @@ package org.telegram.ui.Components;
 import org.telegram.messenger.FileLog;
 import android.content.Context;
 import android.graphics.PorterDuff;
+import android.graphics.Typeface;
 import android.graphics.PorterDuffColorFilter;
 import android.text.Editable;
 import android.text.TextWatcher;
@@ -16,6 +17,7 @@ import android.widget.FrameLayout;
 import android.widget.ImageView;
 
 import org.telegram.messenger.AndroidUtilities;
+import org.telegram.messenger.NotificationCenter;
 import org.telegram.messenger.R;
 import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.ActionBar.ThemeBind;
@@ -25,7 +27,7 @@ import java.util.List;
 import java.util.HashSet;
 
 @SuppressWarnings("FieldCanBeLocal")
-public class SearchField extends FrameLayout implements Theme.Colorable {
+public class SearchField extends FrameLayout implements NotificationCenter.NotificationCenterDelegate, Theme.Colorable {
 
     private View searchBackground;
     private ImageView searchIconImageView;
@@ -104,7 +106,12 @@ public class SearchField extends FrameLayout implements Theme.Colorable {
                 return super.onTouchEvent(event);
             }
         };
-        searchEditText.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 16);
+        int searchFontSize = ChatActivityEnterView.resolveInputBarTextSize();
+        searchEditText.setTextSize(TypedValue.COMPLEX_UNIT_DIP, searchFontSize);
+        Typeface customRegular = tw.nekomimi.nekogram.helpers.TypefaceHelper.getCustomFontForCategory(tw.nekomimi.nekogram.helpers.TypefaceHelper.FONT_CATEGORY_REGULAR);
+        if (customRegular != null) {
+            searchEditText.setTypeface(customRegular);
+        }
         ThemeBind.hintTextColor(searchEditText, Theme.key_dialogSearchHint, resourcesProvider);
         ThemeBind.textColor(searchEditText, Theme.key_dialogSearchText, resourcesProvider);
         searchEditText.setBackgroundDrawable(null);
@@ -115,7 +122,7 @@ public class SearchField extends FrameLayout implements Theme.Colorable {
         searchEditText.setGravity((supportRtl ? LayoutHelper.getAbsoluteGravityStart() : Gravity.LEFT) | Gravity.CENTER_VERTICAL);
         searchEditText.setImeOptions(EditorInfo.IME_ACTION_SEARCH | EditorInfo.IME_FLAG_NO_EXTRACT_UI);
         ThemeBind.cursorColor(searchEditText, Theme.key_featuredStickers_addedIcon, resourcesProvider);
-        searchEditText.setCursorSize(AndroidUtilities.dp(20));
+        searchEditText.setCursorSize(AndroidUtilities.dp(searchFontSize + 2));
         searchEditText.setCursorWidth(1.5f);
         if (supportRtl) {
             lp = LayoutHelper.createFrameRelatively(LayoutHelper.MATCH_PARENT, 40, Gravity.START | Gravity.TOP, horizontalMargin + 2 + 38, 9, horizontalMargin + 2 + 30, 0);
@@ -156,6 +163,32 @@ public class SearchField extends FrameLayout implements Theme.Colorable {
             }
             return false;
         });
+    }
+
+    private void applySearchTextSize() {
+        int searchFontSize = ChatActivityEnterView.resolveInputBarTextSize();
+        searchEditText.setTextSize(TypedValue.COMPLEX_UNIT_DIP, searchFontSize);
+        searchEditText.setCursorSize(AndroidUtilities.dp(searchFontSize + 2));
+    }
+
+    @Override
+    protected void onAttachedToWindow() {
+        super.onAttachedToWindow();
+        NotificationCenter.getGlobalInstance().addObserver(this, NotificationCenter.inputBarTextSizeChanged);
+        applySearchTextSize();
+    }
+
+    @Override
+    protected void onDetachedFromWindow() {
+        super.onDetachedFromWindow();
+        NotificationCenter.getGlobalInstance().removeObserver(this, NotificationCenter.inputBarTextSizeChanged);
+    }
+
+    @Override
+    public void didReceivedNotification(int id, int account, Object... args) {
+        if (id == NotificationCenter.inputBarTextSizeChanged) {
+            applySearchTextSize();
+        }
     }
 
     public void hideKeyboard() {

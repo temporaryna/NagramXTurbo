@@ -147,6 +147,10 @@ public class SimpleTextView extends View implements Drawable.Callback {
     public SimpleTextView(Context context) {
         super(context);
         textPaint = new TextPaint(Paint.ANTI_ALIAS_FLAG);
+        Typeface customRegular = tw.nekomimi.nekogram.helpers.TypefaceHelper.getCustomFontForCategory(tw.nekomimi.nekogram.helpers.TypefaceHelper.FONT_CATEGORY_REGULAR);
+        if (customRegular != null) {
+            textPaint.setTypeface(customRegular);
+        }
         setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_YES);
     }
 
@@ -388,6 +392,7 @@ public class SimpleTextView extends View implements Drawable.Callback {
         replacingDrawableTextIndex = -1;
         rightDrawableHidden = false;
         if (text != null) {
+            text = Emoji.replaceEmoji(text, textPaint.getFontMetricsInt(), false);
             try {
                 int leftDrawableWidth = 0;
                 if (leftDrawable != null && !leftDrawableOutside) {
@@ -399,14 +404,15 @@ public class SimpleTextView extends View implements Drawable.Callback {
                 if (!rightDrawableInside) {
                     if (rightDrawable != null && !rightDrawableOutside) {
                         rightDrawableWidth += (int) (rightDrawable.getIntrinsicWidth() * rightDrawableScale);
-                        width -= rightDrawableWidth;
+                        // width -= rightDrawableWidth;
                         width -= drawablePadding;
                     }
                     if (rightDrawable2 != null && !rightDrawableOutside) {
                         rightDrawableWidth += (int) (rightDrawable2.getIntrinsicWidth() * rightDrawableScale);
-                        width -= rightDrawableWidth;
+                        // width -= rightDrawableWidth;
                         width -= drawablePadding;
                     }
+                    width -= rightDrawableWidth;
                 }
                 if (replacedText != null && replacedDrawable != null) {
                     replacingDrawableTextIndex = text.toString().indexOf(replacedText);
@@ -807,14 +813,15 @@ public class SimpleTextView extends View implements Drawable.Callback {
             if (!rightDrawableInside) {
                 if (rightDrawable != null && !rightDrawableOutside) {
                     rightDrawableWidth = (int) (rightDrawable.getIntrinsicWidth() * rightDrawableScale);
-                    width -= rightDrawableWidth;
+                    // width -= rightDrawableWidth;
                     width -= drawablePadding;
                 }
                 if (rightDrawable2 != null && !rightDrawableOutside) {
                     rightDrawableWidth = (int) (rightDrawable2.getIntrinsicWidth() * rightDrawableScale);
-                    width -= rightDrawableWidth;
+                    // width -= rightDrawableWidth;
                     width -= drawablePadding;
                 }
+                width -= rightDrawableWidth;
             }
             if (replacedText != null && replacedDrawable != null) {
                 if ((replacingDrawableTextIndex = text.toString().indexOf(replacedText)) < 0) {

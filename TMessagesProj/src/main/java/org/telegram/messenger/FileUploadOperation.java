@@ -27,6 +27,8 @@ import java.lang.reflect.Method;
 import java.util.ArrayList;
 import java.util.Arrays;
 
+import tw.nekomimi.nekogram.NekoConfig;
+
 public class FileUploadOperation {
 
     private static class UploadCachedResult {
@@ -41,6 +43,7 @@ public class FileUploadOperation {
     private static final int minUploadChunkSize = 128;
     // Big files use the largest part the server accepts: each part costs roughly fixed time on the server.
     private static final int minUploadChunkSizeBig = 512;
+    private static final int minUploadChunkSizeBoost = 512;
     private static final int minUploadChunkSlowNetworkSize = 32;
     private static final int initialRequestsCount = 8;
     private static final int initialRequestsSlowNetworkCount = 1;
@@ -87,7 +90,14 @@ public class FileUploadOperation {
     private boolean uploadFirstPartLater;
     private SparseArray<UploadCachedResult> cachedResults = new SparseArray<>();
     private boolean[] recalculatedEstimatedSize = {false, false};
-    protected long lastProgressUpdateTime;
+    // Upstream field: ImageLoader throttles UI progress notifications on it with SystemClock.elapsedRealtime().
+    // The stall watchdog below uses its own lastUploadActivityTime (wall clock) and must never write here,
+    // or the mixed time bases suppress every mid-upload progress tick.
+    protected volatile long lastProgressUpdateTime;
+    private volatile long lastUploadActivityTime;
+    protected volatile long lastDataAvailableTime;
+    private boolean streamingConversion;
+    private int chunkLogCounter;
 
     public volatile boolean caughtPremiumFloodWait;
 
@@ -104,6 +114,7 @@ public class FileUploadOperation {
         estimatedSize = estimated;
         currentType = type;
         uploadFirstPartLater = estimated != 0 && !isEncrypted;
+        streamingConversion = estimated != 0;
     }
 
     public long getTotalFileSize() {
@@ -119,6 +130,9 @@ public class FileUploadOperation {
             return;
         }
         state = 1;
+        lastUploadActivityTime = System.currentTimeMillis();
+        lastDataAvailableTime = lastUploadActivityTime;
+        AndroidUtilities.runOnUIThread(uploadStallCheck, UPLOAD_STALL_DETECT_MS);
         AutoDeleteMediaTask.lockFile(uploadingFilePath);
         Utilities.stageQueue.postRunnable(() -> {
             preferences = ApplicationLoader.applicationContext.getSharedPreferences("uploadinfo", Activity.MODE_PRIVATE);
@@ -224,6 +238,18 @@ public class FileUploadOperation {
 
     protected void checkNewDataAvailable(final long newAvailableSize, final long finalSize, final Float progress) {
         Utilities.stageQueue.postRunnable(() -> {
+            if (state != 1) {
+                return;
+            }
+            lastDataAvailableTime = System.currentTimeMillis();
+            if (streamingConversion && finalSize != 0) {
+                streamingConversion = false;
+                if (BuildVars.LOGS_ENABLED) {
+                    FileLog.d("debug_uploading: conversion finished " + uploadingFilePath + " finalSize=" + finalSize + " available=" + newAvailableSize);
+                }
+            } else if (streamingConversion && BuildVars.LOGS_ENABLED && chunkLogCounter++ % 8 == 0) {
+                FileLog.d("debug_uploading: chunk " + uploadingFilePath + " available=" + newAvailableSize + " estimated=" + estimatedSize);
+            }
             if (progress != null && estimatedSize != 0 && finalSize == 0) {
                 boolean needRecalculation = false;
                 if (progress > 0.75f && !recalculatedEstimatedSize[0]) {
@@ -328,7 +354,7 @@ public class FileUploadOperation {
                 if (AccountInstance.getInstance(currentAccount).getUserConfig().isPremium() && totalFileSize > FileLoader.DEFAULT_MAX_FILE_SIZE) {
                     maxUploadParts = MessagesController.getInstance(currentAccount).config.uploadMaxFilePartsPremium.get();
                 }
-                uploadChunkSize = (int) Math.max(slowNetwork ? minUploadChunkSlowNetworkSize : isBigFile ? minUploadChunkSizeBig : minUploadChunkSize, (totalFileSize + 1024L * maxUploadParts - 1) / (1024L * maxUploadParts));
+                uploadChunkSize = (int) Math.max(slowNetwork ? minUploadChunkSlowNetworkSize : NekoConfig.uploadBoost.Bool() ? minUploadChunkSizeBoost : isBigFile ? minUploadChunkSizeBig : minUploadChunkSize, (totalFileSize + 1024L * maxUploadParts - 1) / (1024L * maxUploadParts));
                 if (1024 % uploadChunkSize != 0) {
                     int chunkSize = 64;
                     while (uploadChunkSize > chunkSize) {
@@ -577,13 +603,14 @@ public class FileUploadOperation {
         }
         final int requestConnectionNum = connectionType >> 16;
         uploadRequestsPerConnection[requestConnectionNum]++;
-        long time = System.currentTimeMillis();
+        lastUploadActivityTime = System.currentTimeMillis();
         int[] requestToken = new int[1];
         requestToken[0] = ConnectionsManager.getInstance(currentAccount).sendRequest(finalRequest, (response, error) -> {
             if (currentOperationGuid != operationGuid) {
                 return;
             }
             uploadRequestsPerConnection[requestConnectionNum]--;
+            lastUploadActivityTime = System.currentTimeMillis();
             if (BuildVars.LOGS_ENABLED) {
                 FileLog.d("debug_uploading: " + " response reqId " + requestToken[0] + " time" + uploadingFilePath);
             }
@@ -610,6 +637,8 @@ public class FileUploadOperation {
                 if (state != 1) {
                     return;
                 }
+                caughtPremiumFloodWait = false;
+                premiumFloodWaitChecks = 0;
                 uploadedBytesCount += currentRequestBytes;
                 long size;
                 if (estimatedSize != 0) {
@@ -699,11 +728,15 @@ public class FileUploadOperation {
                     startUploadRequests();
                 }
             } else {
+                if (state != 1) {
+                    return;
+                }
                 state = 4;
                 delegate.didFailedUploadingFile(FileUploadOperation.this);
                 cleanup();
             }
         }, null, () -> Utilities.stageQueue.postRunnable(() -> {
+            lastUploadActivityTime = System.currentTimeMillis();
             startUploadRequests();
         }), forceSmallFile ? ConnectionsManager.RequestFlagCanCompress : 0, ConnectionsManager.DEFAULT_DATACENTER_ID, connectionType, true);
         if (BuildVars.LOGS_ENABLED) {
@@ -711,5 +744,104 @@ public class FileUploadOperation {
         }
         requestTokens.put(requestNumFinal, requestToken[0]);
         AndroidUtilities.runOnUIThread(() -> uiRequestTokens.add(requestToken[0]));
+    }
+
+    private static final long UPLOAD_STALL_DETECT_MS = 45_000L;
+    private static final long UPLOAD_STALL_RESTART_DELAY_MS = 10_000L;
+    private static final int UPLOAD_STALL_MAX_RESTARTS = 3;
+    private static final int UPLOAD_STALL_MAX_TOTAL_RESTARTS = 8;
+    private static final long UPLOAD_STALL_RESET_AFTER_MS = 600_000L;
+    private static final int UPLOAD_PREMIUM_FLOOD_WAIT_MAX_CHECKS = 12;
+    private static final long UPLOAD_CONVERSION_STALL_MS = 90_000L;
+
+    private int uploadStallRestarts;
+    private int uploadStallTotalRestarts;
+    private volatile int premiumFloodWaitChecks;
+    private long lastStallRestartAt;
+    private final Runnable uploadStallCheck = () -> Utilities.stageQueue.postRunnable(this::checkUploadStall);
+
+    private void checkUploadStall() {
+        if (state != 1) {
+            return;
+        }
+        long now = System.currentTimeMillis();
+        if (uploadStallRestarts > 0 && now - lastStallRestartAt > UPLOAD_STALL_RESET_AFTER_MS) {
+            uploadStallRestarts = 0;
+        }
+        boolean stalled;
+        if (caughtPremiumFloodWait) {
+            if (++premiumFloodWaitChecks >= UPLOAD_PREMIUM_FLOOD_WAIT_MAX_CHECKS) {
+                caughtPremiumFloodWait = false;
+                premiumFloodWaitChecks = 0;
+            } else {
+                lastUploadActivityTime = now;
+            }
+            stalled = false;
+        } else {
+            stalled = currentUploadRequetsCount > 0 && now - lastUploadActivityTime > UPLOAD_STALL_DETECT_MS;
+        }
+        if (streamingConversion && !caughtPremiumFloodWait && currentUploadRequetsCount == 0 && now - lastDataAvailableTime > UPLOAD_CONVERSION_STALL_MS) {
+            if (BuildVars.LOGS_ENABLED) {
+                FileLog.d("debug_uploading: conversion stalled for " + (now - lastDataAvailableTime) + "ms, failing " + uploadingFilePath);
+            }
+            state = 4;
+            delegate.didFailedUploadingFile(this);
+            cleanup();
+            return;
+        }
+        if (stalled) {
+            if (uploadStallRestarts >= UPLOAD_STALL_MAX_RESTARTS || uploadStallTotalRestarts >= UPLOAD_STALL_MAX_TOTAL_RESTARTS) {
+                if (BuildVars.LOGS_ENABLED) {
+                    FileLog.d("debug_uploading: stall restart budget exhausted, failing " + uploadingFilePath);
+                }
+                state = 4;
+                delegate.didFailedUploadingFile(this);
+                cleanup();
+                return;
+            }
+            uploadStallRestarts++;
+            uploadStallTotalRestarts++;
+            lastStallRestartAt = now;
+            if (BuildVars.LOGS_ENABLED) {
+                FileLog.d("debug_uploading: stall detected, restart " + uploadStallRestarts + "/" + UPLOAD_STALL_MAX_RESTARTS + " total " + uploadStallTotalRestarts + "/" + UPLOAD_STALL_MAX_TOTAL_RESTARTS + " " + uploadingFilePath);
+            }
+            restartStalledUpload(UPLOAD_STALL_RESTART_DELAY_MS << (uploadStallRestarts - 1));
+        } else if (BuildVars.LOGS_ENABLED && (streamingConversion || currentUploadRequetsCount > 0)) {
+            FileLog.d("debug_uploading: stall check ok requests=" + currentUploadRequetsCount + " progressAge=" + (now - lastUploadActivityTime) + "ms chunkAge=" + (now - lastDataAvailableTime) + "ms floodWait=" + caughtPremiumFloodWait + " " + uploadingFilePath);
+        }
+        AndroidUtilities.runOnUIThread(uploadStallCheck, UPLOAD_STALL_DETECT_MS);
+    }
+
+    private void restartStalledUpload(long restartDelayMs) {
+        for (int a = 0; a < requestTokens.size(); a++) {
+            ConnectionsManager.getInstance(currentAccount).cancelRequest(requestTokens.valueAt(a), true);
+        }
+        requestTokens.clear();
+        AndroidUtilities.runOnUIThread(() -> uiRequestTokens.clear());
+        cleanup();
+        isLastPart = false;
+        nextPartFirst = false;
+        requestNum = 0;
+        currentPartNum = 0;
+        readBytesCount = 0;
+        uploadedBytesCount = 0;
+        saveInfoTimes = 0;
+        key = null;
+        iv = null;
+        ivChange = null;
+        currentUploadRequetsCount = 0;
+        lastSavedPartNum = 0;
+        uploadFirstPartLater = false;
+        cachedResults.clear();
+        operationGuid++;
+        lastUploadActivityTime = System.currentTimeMillis();
+        Utilities.stageQueue.postRunnable(() -> {
+            if (state != 1) {
+                return;
+            }
+            for (int a = 0, count = (slowNetwork ? initialRequestsSlowNetworkCount : initialRequestsCount); a < count; a++) {
+                startUploadRequest();
+            }
+        }, restartDelayMs);
     }
 }

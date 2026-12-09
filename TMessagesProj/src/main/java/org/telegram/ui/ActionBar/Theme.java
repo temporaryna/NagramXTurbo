@@ -79,6 +79,7 @@ import org.json.JSONObject;
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.ApplicationLoader;
 import org.telegram.messenger.Bitmaps;
+import org.telegram.messenger.BuildConfig;
 import org.telegram.messenger.BuildVars;
 import org.telegram.messenger.FileLoader;
 import org.telegram.messenger.FileLog;
@@ -147,6 +148,10 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.concurrent.CountDownLatch;
+
+import tw.nekomimi.nekogram.helpers.MonetHelper;
+import tw.nekomimi.nekogram.utils.AndroidUtil;
+import xyz.nextalone.nagram.NaConfig;
 
 public class Theme {
 
@@ -1363,16 +1368,40 @@ public class Theme {
             return defaultAccentCount != 0;
         }
 
+        public boolean isMonet() {
+            return "Monet Dark".equals(name) || "Monet Light".equals(name) || "Monet AMOLED".equals(name);
+        }
+
+        public boolean isMonetLight() {
+            return "Monet Light".equals(name);
+        }
+
+        public boolean isMonetDark() {
+            return "Monet Dark".equals(name);
+        }
+
+        public boolean isMonetAmoled() {
+            return "Monet AMOLED".equals(name);
+        }
+
+        public boolean isMonetNight() {
+            return isMonetDark() || isMonetAmoled();
+        }
+
+        public boolean isDay() {
+            return "Day".equals(name);
+        }
+
         public boolean isDark() {
             if (isDark != UNKNOWN) {
                 return isDark == DARK;
             }
-            if ("Dark Blue".equals(name) || "Night".equals(name)) {
+            if ("Dark Blue".equals(name) || "Night".equals(name) || "AMOLED".equals(name) || "Monet Dark".equals(name) || "Monet AMOLED".equals(name)) {
                 isDark = DARK;
-            } else if ("Blue".equals(name) || "Arctic Blue".equals(name) || "Day".equals(name)) {
+            } else if ("Blue".equals(name) || "Arctic Blue".equals(name) || "Day".equals(name) || "Monet Light".equals(name)) {
                 isDark = LIGHT;
             }
-            if (isDark == UNKNOWN) {
+            if (isDark == UNKNOWN && pathToFile != null) {
                 String[] wallpaperLink = new String[1];
                 SparseIntArray colors = getThemeFileValues(new File(pathToFile), null, wallpaperLink);
                 checkIsDark(colors, this);
@@ -1381,7 +1410,7 @@ public class Theme {
         }
 
         public boolean isLight() {
-            return pathToFile == null && !isDark();
+            return !isDark();
         }
 
         public String getKey() {
@@ -1494,12 +1523,12 @@ public class Theme {
                 }
 
                 //override default themes
-                if (isHome(themeAccent) && name.equals("Dark Blue") || name.equals("Night")) {
+                if (isHome(themeAccent) && name.equals("Dark Blue") || name.equals("Night") || name.equals("AMOLED")) {
                     themeAccent.myMessagesAccentColor = 0xff258DE5;
                     themeAccent.myMessagesGradientAccentColor1 = 0xff4272DF;
                     themeAccent.myMessagesGradientAccentColor2 = 0xff8146D7;
                     themeAccent.myMessagesGradientAccentColor3 = 0xff9F3EAA;
-                    if (name.equals("Night")) {
+                    if (name.equals("Night") || name.equals("AMOLED")) {
                         themeAccent.patternIntensity = -0.57f;
                         themeAccent.backgroundOverrideColor = 0xff6c7fa6;
                         themeAccent.backgroundGradientOverrideColor1 = 0xff2e344b;
@@ -2254,6 +2283,11 @@ public class Theme {
     public static Drawable[] chat_pollCrossDrawable = new Drawable[2];
     public static Drawable[] chat_pollHintDrawable = new Drawable[2];
     public static Drawable[] chat_psaHelpDrawable = new Drawable[2];
+    public static Drawable chat_arrowDrawable;
+    public static Drawable chat_editDrawable;
+
+    public static Drawable chat_timeHintSentDrawable;
+    public static Drawable chat_timeHintForwardDrawable;
 
     public static Drawable chat_msgCallUpGreenDrawable;
     public static Drawable chat_msgCallDownRedDrawable;
@@ -2284,6 +2318,7 @@ public class Theme {
     public static final int key_dialogTextBlack = colorsCount++;
     public static final int key_dialogTextLink = colorsCount++;
     public static final int key_dialogLinkSelection = colorsCount++;
+    public static final int key_dialogTextRed = colorsCount++;
     public static final int key_dialogTextBlue = colorsCount++;
     public static final int key_dialogTextBlue2 = colorsCount++;
     public static final int key_dialogTextBlue4 = colorsCount++;
@@ -2308,6 +2343,7 @@ public class Theme {
     public static final int key_dialogButton = colorsCount++;
     public static final int key_dialogButtonSelector = colorsCount++;
     public static final int key_dialogIcon = colorsCount++;
+    public static final int key_dialogRedIcon = colorsCount++;
     public static final int key_dialogGrayLine = colorsCount++;
     public static final int key_dialogTopBackground = colorsCount++;
     public static final int key_dialog_inlineProgressBackground = colorsCount++;
@@ -2349,6 +2385,8 @@ public class Theme {
     public static final int key_windowBackgroundWhiteBlueIcon = colorsCount++;
     public static final int key_windowBackgroundWhiteGreenText = colorsCount++;
     public static final int key_windowBackgroundWhiteGreenText2 = colorsCount++;
+    public static final int key_windowBackgroundWhiteRedText3 = colorsCount++;
+    public static final int key_windowBackgroundWhiteRedText4 = colorsCount++;
     public static final int key_windowBackgroundWhiteGrayText = colorsCount++;
     public static final int key_windowBackgroundWhiteGrayText2 = colorsCount++;
     public static final int key_windowBackgroundWhiteGrayText3 = colorsCount++;
@@ -3811,6 +3849,61 @@ public class Theme {
         themes.add(themeInfo);
         themesDict.put("Night", themeInfo);
 
+        themeInfo = new ThemeInfo();
+        themeInfo.name = "AMOLED";
+        themeInfo.assetName = "amoled.attheme";
+        themeInfo.previewBackgroundColor = 0xff000000;
+        themeInfo.previewInColor = 0xff000000;
+        themeInfo.previewOutColor = 0xff75A2E6;
+        themeInfo.sortIndex = 5;
+        themeInfo.setAccentColorOptions(
+                new int[]    {                    0xFF6ABE3F,                    0xFF8D78E3,                    0xFFDE5E7E,                    0xFF5977E8,                    0xFFDBC11A,                    0xff3e88f7,                    0xff4ab5d3,                    0xff4ab841,                    0xffd95576,                    0xffe27d2b,                    0xff936cda,                    0xffd04336,                    0xffe8ae1c,                    0xff7988a3 },
+                new int[]    {                    0xFF8A5294,                    0xFFB46C1B,                    0xFFAF4F6F,                    0xFF266E8D,                    0xFF744EB7,                    0x00000000,                    0x00000000,                    0x00000000,                    0x00000000,                    0x00000000,                    0x00000000,                    0x00000000,                    0x00000000,                    0x00000000 },
+                new int[]    {                    0xFF6855BB,                    0xFFA53B4A,                    0xFF62499C,                    0xFF2F919D,                    0xFF298B95,                    0x00000000,                    0x00000000,                    0x00000000,                    0x00000000,                    0x00000000,                    0x00000000,                    0x00000000,                    0x00000000,                    0x00000000 },
+                new int[]    {                    0xFF16131c,                    0xFF1e1118,                    0xFF0f0b10,                    0xFF090c0c,                    0xFF071519,                    0xff0d0e17,                    0xff111b1c,                    0xff0c110c,                    0xff0e0b0d,                    0xff1d160f,                    0xff09090a,                    0xff1c1210,                    0xff1d1b18,                    0xff0e1012 },
+                new int[]    {                    0xFF201827,                    0xFF100f13,                    0xFF1b151a,                    0xFF141f22,                    0xFF0c0c0f,                    0xff090a0c,                    0xff0a0e0e,                    0xff080908,                    0xff1a1618,                    0xff13100d,                    0xff1e1a21,                    0xff0f0d0c,                    0xff0c0b08,                    0xff070707 },
+                new int[]    {                    0xFF0e0b13,                    0xFF211623,                    0xFF130e12,                    0xFF0d0f11,                    0xFF10191f,                    0xff181c28,                    0xff142121,                    0xff121812,                    0xff130e11,                    0xff1a130f,                    0xff0b0a0b,                    0xff120d0b,                    0xff15140f,                    0xff101214 },
+                new int[]    {                    0xFF1e192a,                    0xFF111016,                    0xFF21141a,                    0xFF111a1b,                    0xFF0a0d13,                    0xff0e0f12,                    0xff070c0b,                    0xff0b0d0b,                    0xff22121e,                    0xff0f0c0c,                    0xff110f17,                    0xff070606,                    0xff0c0a0a,                    0xff09090b },
+                new int[]    {                             9,                            10,                            11,                            12,                            13,                             0,                             1,                             2,                             3,                             4,                             5,                             6,                             7,                             8 },
+                new String[] { "YIxYGEALQVADAAAAA3QbEH0AowY", "9LW_RcoOSVACAAAAFTk3DTyXN-M", "O-wmAfBPSFADAAAA4zINVfD_bro", "F5oWoCs7QFACAAAAgf2bD_mg8Bw", "-Xc-np9y2VMCAAAARKr0yNNPYW0", "fqv01SQemVIBAAAApND8LDRUhRU", "F5oWoCs7QFACAAAAgf2bD_mg8Bw", "ptuUd96JSFACAAAATobI23sPpz0", "p-pXcflrmFIBAAAAvXYQk-mCwZU", "Nl8Pg2rBQVACAAAA25Lxtb8SDp0", "dhf9pceaQVACAAAAbzdVo4SCiZA", "9GcNVISdSVADAAAAUcw5BYjELW4", "9LW_RcoOSVACAAAAFTk3DTyXN-M", "dk_wwlghOFACAAAAfz9xrxi6euw" },
+                new int[]    {                            45,                           135,                             0,                           180,                             0,                             0,                             0,                             0,                             0,                             0,                             0,                             0,                             0,                             0 },
+                new int[]    {                            34,                            47,                            52,                            48,                            54,                            50,                            37,                            56,                            48,                            49,                            40,                            64,                            38,                            48 }
+        );
+        themes.add(themeInfo);
+        themesDict.put("AMOLED", themeInfo);
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            themeInfo = new ThemeInfo();
+            themeInfo.name = "Monet Light";
+            themeInfo.assetName = "monet_light.attheme";
+            themeInfo.previewBackgroundColor = MonetHelper.getColor("n1_50");
+            themeInfo.previewInColor = MonetHelper.getColor("a2_50");
+            themeInfo.previewOutColor = MonetHelper.getColor("a1_600");
+            themeInfo.sortIndex = 6;
+            themes.add(themeInfo);
+            themesDict.put("Monet Light", themeInfo);
+
+            themeInfo = new ThemeInfo();
+            themeInfo.name = "Monet Dark";
+            themeInfo.assetName = "monet_dark.attheme";
+            themeInfo.previewBackgroundColor = MonetHelper.getColor("n1_900");
+            themeInfo.previewInColor = MonetHelper.getColor("n2_800");
+            themeInfo.previewOutColor = MonetHelper.getColor("a1_100");
+            themeInfo.sortIndex = 7;
+            themes.add(themeInfo);
+            themesDict.put("Monet Dark", themeInfo);
+
+            themeInfo = new ThemeInfo();
+            themeInfo.name = "Monet AMOLED";
+            themeInfo.assetName = "monet_amoled.attheme";
+            themeInfo.previewBackgroundColor = MonetHelper.getColor("n1_1000");
+            themeInfo.previewInColor = MonetHelper.getColor("n2_800");
+            themeInfo.previewOutColor = MonetHelper.getColor("a1_100");
+            themeInfo.sortIndex = 8;
+            themes.add(themeInfo);
+            themesDict.put("Monet AMOLED", themeInfo);
+        }
+
         String themesString = themeConfig.getString("themes2", null);
 
         int remoteVersion = themeConfig.getInt("remote_version", 0);
@@ -3859,9 +3952,13 @@ public class Theme {
         ThemeInfo applyingTheme = null;
         SharedPreferences preferences = MessagesController.getGlobalMainSettings();
         try {
-            final ThemeInfo themeDarkBlue = themesDict.get("Dark Blue");
+            final ThemeInfo themeDarkBlue = themesDict.get("Night");
 
             String theme = preferences.getString("theme", null);
+            if ("NekoX".equals(theme)) {
+                theme = "Blue";
+                preferences.edit().putString("theme", theme).apply();
+            }
             if ("Default".equals(theme)) {
                 applyingTheme = themesDict.get("Blue");
                 applyingTheme.currentAccentId = DEFALT_THEME_ACCENT_ID;
@@ -3895,6 +3992,11 @@ public class Theme {
                 SharedPreferences.Editor editor = themeConfig.edit();
                 editor.putString("lastDarkTheme", currentNightTheme.getKey());
                 editor.commit();
+            }
+
+            String lastDayTheme = themeConfig.getString("lastDayTheme", null);
+            if ("NekoX".equals(lastDayTheme)) {
+                themeConfig.edit().putString("lastDayTheme", "Blue").apply();
             }
 
             SharedPreferences.Editor oldEditor = null;
@@ -3968,12 +4070,13 @@ public class Theme {
                                     newAccents.add(accent);
                                     info.lastAccentId = Math.max(info.lastAccentId, accent.id);
                                 } catch (Throwable e) {
-                                    throw new RuntimeException(e);
+                                    FileLog.e(e);
+                                    // throw new RuntimeException(e);
                                 }
                             }
                         } catch (Throwable e) {
                             FileLog.e(e);
-                            throw new RuntimeException(e);
+                            // throw new RuntimeException(e);
                         }
                     } else {
                         String key = "accent_for_" + info.assetName;
@@ -4043,6 +4146,8 @@ public class Theme {
                     if (accent != null) {
                         info.overrideWallpaper = accent.overrideWallpaper;
                     }
+                } else if (info.isMonet()) {
+                    info.loadWallpapers(themeConfig);
                 }
             }
             if (oldEditor != null) {
@@ -4073,7 +4178,7 @@ public class Theme {
             autoNightLastSunCheckDay = preferences.getInt("autoNightLastSunCheckDay", -1);
         } catch (Exception e) {
             FileLog.e(e);
-            throw new RuntimeException(e);
+            // throw new RuntimeException(e);
         }
         if (applyingTheme == null) {
             applyingTheme = defaultTheme;
@@ -4108,7 +4213,7 @@ public class Theme {
                     currentNightTheme.setOverrideWallpaper(overrideWallpaper);
                 }
             }
-            preferences.edit().remove("overrideThemeWallpaper").remove("selectedBackground2").commit();
+            preferences.edit().remove("overrideThemeWallpaper").remove("selectedBackground2").apply();
         }
 
         int switchToTheme = needSwitchToTheme();
@@ -4286,7 +4391,7 @@ public class Theme {
                 canStartHolidayAnimation = false;
             }
             if (dialogs_holidayDrawable == null) {
-                if (monthOfYear == 11 && dayOfMonth >= (BuildVars.DEBUG_PRIVATE_VERSION ? 29 : 31) && dayOfMonth <= 31 || monthOfYear == 0 && dayOfMonth == 1) {
+                if (getEventType() == 0) {
                     dialogs_holidayDrawable = ApplicationLoader.applicationContext.getResources().getDrawable(R.drawable.newyear);
                     dialogs_holidayDrawableOffsetX = -dp(3);
                     dialogs_holidayDrawableOffsetY = -dp(-7);
@@ -5900,7 +6005,7 @@ public class Theme {
         applyProfileTheme();
         applyChatTheme(false, bg);
         boolean checkNavigationBarColor = !hasPreviousTheme;
-        AndroidUtilities.runOnUIThread(() -> NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.didSetNewTheme, false, checkNavigationBarColor));
+        AndroidUtilities.runOnUIThread(() -> NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.didSetNewTheme, false, checkNavigationBarColor, true));
     }
 
     public static boolean hasHue(int color) {
@@ -6164,7 +6269,7 @@ public class Theme {
         }
 
         editor.putInt("lastLoadingCurrentThemeTime", lastLoadingCurrentThemeTime);
-        editor.commit();
+        editor.apply();
 
         if (full) {
             for (int b = 0; b < 5; b++) {
@@ -6480,7 +6585,7 @@ public class Theme {
             currentThemeDeleted = true;
         }
         if (themeInfo == currentNightTheme) {
-            currentNightTheme = themesDict.get("Dark Blue");
+            currentNightTheme = themesDict.get("Night");
         }
 
         themeInfo.removeObservers();
@@ -6498,7 +6603,7 @@ public class Theme {
 
     public static ThemeInfo createNewTheme(String name) {
         ThemeInfo newTheme = new ThemeInfo();
-        newTheme.pathToFile = new File(ApplicationLoader.getFilesDirFixed(), "theme" + Utilities.random.nextLong() + ".attheme").getAbsolutePath();
+        newTheme.pathToFile = new File(AndroidUtilities.getCacheDir(), "theme" + Utilities.random.nextLong() + ".attheme").getAbsolutePath();
         newTheme.name = name;
         themedWallpaperLink = getWallpaperUrl(currentTheme.overrideWallpaper);
         newTheme.account = UserConfig.selectedAccount;
@@ -6849,7 +6954,7 @@ public class Theme {
                         if (currentDayTheme == info) {
                             currentDayTheme = defaultTheme;
                         } else if (currentNightTheme == info) {
-                            currentNightTheme = themesDict.get("Dark Blue");
+                            currentNightTheme = themesDict.get("Night");
                             isNightTheme = true;
                         }
                         if (currentTheme == info) {
@@ -7005,7 +7110,7 @@ public class Theme {
             size = 0;
             FileLog.e(e);
         }
-        if (!file.exists() || size != 0 && file.length() != size) {
+        if (BuildConfig.DEBUG || !file.exists() || size != 0 && file.length() != size || !AndroidUtil.hasSameAssetContent(assetName, file)) {
             try (InputStream in = ApplicationLoader.applicationContext.getAssets().open(assetName)) {
                 AndroidUtilities.copyFile(in, file);
             } catch (Exception e) {
@@ -7332,7 +7437,7 @@ public class Theme {
                         } else {
                             if ((idx = line.indexOf('=')) != -1) {
                                 String key = line.substring(0, idx);
-                                String param = line.substring(idx + 1);
+                                String param = line.substring(idx + 1).trim();
                                 int value;
                                 if (param.length() > 0 && param.charAt(0) == '#') {
                                     try {
@@ -7340,6 +7445,8 @@ public class Theme {
                                     } catch (Exception ignore) {
                                         value = Utilities.parseInt(param);
                                     }
+                                } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && (param.startsWith("a") || param.startsWith("n") || param.startsWith("monet"))) {
+                                    value = MonetHelper.getColor(param);
                                 } else {
                                     value = Utilities.parseInt(param);
                                 }
@@ -7712,6 +7819,8 @@ public class Theme {
         setDrawableColorByKey(dialogs_scamDrawable, key_chats_draft);
         setDrawableColorByKey(dialogs_fakeDrawable, key_chats_draft);
         setDrawableColorByKey(dialogs_spamDrawable, key_chats_draft);
+
+        resetThemePaintsFonts();
     }
 
     public static void destroyResources() {
@@ -7905,6 +8014,82 @@ public class Theme {
         }
     }
 
+    public static void resetThemePaintsFonts() {
+        Typeface customRegular = tw.nekomimi.nekogram.helpers.TypefaceHelper.getCustomFontForCategory(tw.nekomimi.nekogram.helpers.TypefaceHelper.FONT_CATEGORY_REGULAR);
+        Typeface boldTypeface = AndroidUtilities.bold();
+        Typeface customMono = tw.nekomimi.nekogram.helpers.TypefaceHelper.getCustomFontForCategory(tw.nekomimi.nekogram.helpers.TypefaceHelper.FONT_CATEGORY_MONO);
+        Typeface monoTypeface = customMono != null ? customMono : Typeface.MONOSPACE;
+
+        // Bold paints
+        if (dialogs_namePaint != null) for (TextPaint p : dialogs_namePaint) if (p != null) p.setTypeface(boldTypeface);
+        if (dialogs_nameEncryptedPaint != null) for (TextPaint p : dialogs_nameEncryptedPaint) if (p != null) p.setTypeface(boldTypeface);
+        if (dialogs_searchNamePaint != null) dialogs_searchNamePaint.setTypeface(boldTypeface);
+        if (dialogs_searchNameEncryptedPaint != null) dialogs_searchNameEncryptedPaint.setTypeface(boldTypeface);
+        if (dialogs_messageNamePaint != null) dialogs_messageNamePaint.setTypeface(boldTypeface);
+        if (dialogs_archiveTextPaint != null) dialogs_archiveTextPaint.setTypeface(boldTypeface);
+        if (dialogs_archiveTextPaintSmall != null) dialogs_archiveTextPaintSmall.setTypeface(boldTypeface);
+        if (dialogs_tagTextPaint != null) dialogs_tagTextPaint.setTypeface(boldTypeface);
+        if (dialogs_countTextPaint != null) dialogs_countTextPaint.setTypeface(boldTypeface);
+        if (dialogs_countTextPaint2 != null) dialogs_countTextPaint2.setTypeface(boldTypeface);
+        if (dialogs_timePaintBold != null) dialogs_timePaintBold.setTypeface(boldTypeface);
+        if (dialogs_timePaintBoldAccent != null) dialogs_timePaintBoldAccent.setTypeface(boldTypeface);
+        if (chat_namePaint != null) chat_namePaint.setTypeface(boldTypeface);
+        if (chat_replyNamePaint != null) chat_replyNamePaint.setTypeface(boldTypeface);
+        if (chat_topicTextPaint != null) chat_topicTextPaint.setTypeface(boldTypeface);
+        if (chat_msgBotButtonPaint != null) chat_msgBotButtonPaint.setTypeface(boldTypeface);
+        if (chat_infoBoldPaint != null) chat_infoBoldPaint.setTypeface(boldTypeface);
+        if (chat_stickerCommentCountPaint != null) chat_stickerCommentCountPaint.setTypeface(boldTypeface);
+        if (chat_docNamePaint != null) chat_docNamePaint.setTypeface(boldTypeface);
+        if (chat_locationTitlePaint != null) chat_locationTitlePaint.setTypeface(boldTypeface);
+        if (chat_audioTitlePaint != null) chat_audioTitlePaint.setTypeface(boldTypeface);
+        if (chat_botButtonPaint != null) chat_botButtonPaint.setTypeface(boldTypeface);
+        if (chat_contactNamePaint != null) chat_contactNamePaint.setTypeface(boldTypeface);
+        if (chat_gamePaint != null) chat_gamePaint.setTypeface(boldTypeface);
+        if (chat_instantViewPaint != null) chat_instantViewPaint.setTypeface(boldTypeface);
+        if (chat_actionTextPaint != null) chat_actionTextPaint.setTypeface(boldTypeface);
+        if (chat_unlockExtendedMediaTextPaint != null) chat_unlockExtendedMediaTextPaint.setTypeface(boldTypeface);
+        if (chat_contextResult_titleTextPaint != null) chat_contextResult_titleTextPaint.setTypeface(boldTypeface);
+        if (chat_commentTextPaint != null) chat_commentTextPaint.setTypeface(boldTypeface);
+
+        // Mono paints
+        if (chat_msgTextCodePaint != null) chat_msgTextCodePaint.setTypeface(monoTypeface);
+        if (chat_msgTextCode2Paint != null) chat_msgTextCode2Paint.setTypeface(monoTypeface);
+        if (chat_msgTextCode3Paint != null) chat_msgTextCode3Paint.setTypeface(monoTypeface);
+
+        // Regular paints
+        if (customRegular != null) {
+            if (chat_msgTextPaint != null) chat_msgTextPaint.setTypeface(customRegular);
+            if (chat_msgGameTextPaint != null) chat_msgGameTextPaint.setTypeface(customRegular);
+            if (chat_msgTextPaintEmoji != null) for (TextPaint p : chat_msgTextPaintEmoji) if (p != null) p.setTypeface(customRegular);
+            if (chat_msgTextPaintOneEmoji != null) chat_msgTextPaintOneEmoji.setTypeface(customRegular);
+            if (chat_msgTextPaintTwoEmoji != null) chat_msgTextPaintTwoEmoji.setTypeface(customRegular);
+            if (chat_msgTextPaintThreeEmoji != null) chat_msgTextPaintThreeEmoji.setTypeface(customRegular);
+            if (chat_actionTextPaint2 != null) chat_actionTextPaint2.setTypeface(customRegular);
+            if (chat_actionTextPaint3 != null) chat_actionTextPaint3.setTypeface(customRegular);
+            if (chat_replyTextPaint != null) chat_replyTextPaint.setTypeface(customRegular);
+            if (chat_quoteTextPaint != null) chat_quoteTextPaint.setTypeface(customRegular);
+            if (chat_timePaint != null) chat_timePaint.setTypeface(customRegular);
+            if (chat_infoPaint != null) chat_infoPaint.setTypeface(customRegular);
+            if (chat_forwardNamePaint != null) chat_forwardNamePaint.setTypeface(customRegular);
+            if (chat_adminPaint != null) chat_adminPaint.setTypeface(customRegular);
+            if (chat_titleLabelTextPaint != null) chat_titleLabelTextPaint.setTypeface(customRegular);
+            if (chat_contextResult_descriptionTextPaint != null) chat_contextResult_descriptionTextPaint.setTypeface(customRegular);
+            if (chat_locationAddressPaint != null) chat_locationAddressPaint.setTypeface(customRegular);
+            if (chat_durationPaint != null) chat_durationPaint.setTypeface(customRegular);
+            if (chat_shipmentPaint != null) chat_shipmentPaint.setTypeface(customRegular);
+            if (chat_audioTimePaint != null) chat_audioTimePaint.setTypeface(customRegular);
+            if (chat_audioPerformerPaint != null) chat_audioPerformerPaint.setTypeface(customRegular);
+            if (chat_contactPhonePaint != null) chat_contactPhonePaint.setTypeface(customRegular);
+            if (chat_livePaint != null) chat_livePaint.setTypeface(customRegular);
+            if (dialogs_messagePaint != null) for (TextPaint p : dialogs_messagePaint) if (p != null) p.setTypeface(customRegular);
+            if (dialogs_messagePrintingPaint != null) for (TextPaint p : dialogs_messagePrintingPaint) if (p != null) p.setTypeface(customRegular);
+            if (dialogs_timePaint != null) dialogs_timePaint.setTypeface(customRegular);
+            if (dialogs_onlinePaint != null) dialogs_onlinePaint.setTypeface(customRegular);
+            if (dialogs_offlinePaint != null) dialogs_offlinePaint.setTypeface(customRegular);
+            if (profile_aboutTextPaint != null) profile_aboutTextPaint.setTypeface(customRegular);
+        }
+    }
+
     public static void createChatResources(Context context, boolean fontsOnly) {
         createCommonChatResources();
 
@@ -7990,6 +8175,11 @@ public class Theme {
                 chat_pollHintDrawable[a] = resources.getDrawable(R.drawable.msg_emoji_objects).mutate();
                 chat_psaHelpDrawable[a] = resources.getDrawable(R.drawable.msg_psa).mutate();
             }
+            chat_arrowDrawable = resources.getDrawable(R.drawable.search_arrow).mutate();
+            chat_editDrawable = resources.getDrawable(R.drawable.edit_pencil).mutate();
+
+            chat_timeHintSentDrawable = resources.getDrawable(R.drawable.msg_check_s).mutate();
+            chat_timeHintForwardDrawable = resources.getDrawable(R.drawable.mini_forwarded).mutate();
 
             calllog_msgCallUpRedDrawable = resources.getDrawable(R.drawable.mini_call_out_16).mutate();
             calllog_msgCallUpGreenDrawable = resources.getDrawable(R.drawable.mini_call_out_16).mutate();
@@ -8167,6 +8357,8 @@ public class Theme {
             chat_commentTextPaint.setTextSize(dp(14));
             chat_commentTextPaint.setTypeface(AndroidUtilities.bold());
         }
+
+        resetThemePaintsFonts();
     }
 
     public static void applyChatTheme(boolean fontsOnly, boolean bg) {
@@ -8791,6 +8983,9 @@ public class Theme {
      * and not published yet ({@link ThemeAccent#fillAccentColors}).
      */
     private static int getColorFromTable(SparseIntArray currentColors, int key, boolean[] isDefault) {
+        if (NaConfig.INSTANCE.getHideDividers().Bool() && key_divider == key) {
+            return 0x00ffffff;
+        }
         if (serviceBitmapShader != null && (key_chat_serviceText == key || key_chat_serviceLink == key || key_chat_serviceIcon == key
                 || key_chat_stickerReplyLine == key || key_chat_stickerReplyNameText == key || key_chat_stickerReplyMessageText == key)) {
             return 0xffffffff;

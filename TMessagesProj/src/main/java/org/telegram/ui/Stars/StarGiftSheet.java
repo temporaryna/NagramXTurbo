@@ -206,6 +206,8 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 
+import tw.nekomimi.nekogram.NekoConfig;
+
 public class StarGiftSheet extends BottomSheetWithRecyclerListView implements NotificationCenter.NotificationCenterDelegate {
 
     private final long dialogId;
@@ -480,6 +482,7 @@ public class StarGiftSheet extends BottomSheetWithRecyclerListView implements No
         walletAmountLayout.setVisibility(View.GONE);
 
         beforeTableTextView = new LinkSpanDrawable.LinksTextView(context, resourcesProvider);
+        AndroidUtilities.applyCustomRegularFont(beforeTableTextView);
         ThemeBind.textColor(beforeTableTextView, Theme.key_dialogTextGray2, resourcesProvider);
         beforeTableTextView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 12);
         beforeTableTextView.setGravity(Gravity.CENTER);
@@ -494,6 +497,7 @@ public class StarGiftSheet extends BottomSheetWithRecyclerListView implements No
         infoLayout.addView(tableView, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 0, 0, 12));
 
         afterTableTextView = new LinkSpanDrawable.LinksTextView(context, resourcesProvider);
+        AndroidUtilities.applyCustomRegularFont(afterTableTextView);
         ThemeBind.textColor(afterTableTextView, Theme.key_dialogTextGray2, resourcesProvider);
         afterTableTextView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 12);
         afterTableTextView.setGravity(Gravity.CENTER);
@@ -563,6 +567,7 @@ public class StarGiftSheet extends BottomSheetWithRecyclerListView implements No
         checkbox.setDrawBackgroundAsArc(10);
         checkboxLayout.addView(checkbox, LayoutHelper.createLinear(26, 26, Gravity.CENTER_VERTICAL, 0, 0, 0, 0));
         checkboxTextView = new TextView(context);
+        AndroidUtilities.applyCustomRegularFont(checkboxTextView);
         ThemeBind.textColor(checkboxTextView, Theme.key_dialogTextBlack, resourcesProvider);
         checkboxTextView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
         checkboxTextView.setText(LocaleController.getString(R.string.Gift2AddSenderName));
@@ -590,6 +595,7 @@ public class StarGiftSheet extends BottomSheetWithRecyclerListView implements No
             wearLayout.addView(wearTitle, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.FILL_HORIZONTAL, 20, 0, 20, 0));
 
             wearSubtitle = new TextView(context);
+            AndroidUtilities.applyCustomRegularFont(wearSubtitle);
             ThemeBind.textColor(wearSubtitle, Theme.key_dialogTextBlack, resourcesProvider);
             wearSubtitle.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
             wearSubtitle.setGravity(Gravity.CENTER);
@@ -671,6 +677,7 @@ public class StarGiftSheet extends BottomSheetWithRecyclerListView implements No
         ThemeBind.backgroundColor(underButtonContainer, Theme.key_dialogBackground, resourcesProvider);
 
         underButtonLinkTextView = new LinkSpanDrawable.LinksTextView(context);
+        AndroidUtilities.applyCustomRegularFont(underButtonLinkTextView);
         underButtonLinkTextView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 12);
         ThemeBind.textColor(underButtonLinkTextView, Theme.key_featuredStickers_addButton, resourcesProvider);
         ThemeBind.linkTextColor(underButtonLinkTextView, Theme.key_featuredStickers_addButton, resourcesProvider);
@@ -1482,7 +1489,7 @@ public class StarGiftSheet extends BottomSheetWithRecyclerListView implements No
                         bulletinFactory.createSimpleBulletin(R.raw.forward, AndroidUtilities.replaceTags(LocaleController.formatPluralString("LinkSharedToManyChats", dids.size(), dids.size()))).hideAfterBottomSheet(false).ignoreDetach().show();
                     }
                     try {
-                        container.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP);
+                        if (!NekoConfig.disableVibration.Bool()) container.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP);
                     } catch (Exception ignored) {}
                 }
             }
@@ -2290,6 +2297,7 @@ public class StarGiftSheet extends BottomSheetWithRecyclerListView implements No
             }
 
             releasedView = new LinkSpanDrawable.LinksTextView(context);
+            AndroidUtilities.applyCustomRegularFont(releasedView);
             releasedView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 12);
             releasedView.setGravity(Gravity.CENTER);
             ThemeBind.textColor(releasedView, Theme.key_windowBackgroundWhiteBlackText, resourcesProvider);
@@ -2297,6 +2305,7 @@ public class StarGiftSheet extends BottomSheetWithRecyclerListView implements No
             releasedView.setPadding(dp(4), 0, dp(4), 0);
 
             collectionReleasedView = new TextView(context);
+            AndroidUtilities.applyCustomRegularFont(collectionReleasedView);
             collectionReleasedView.setOnClickListener(v -> {
                 CharSequence cs = collectionReleasedView.getText();
                 if (!(cs instanceof Spanned)) return;
@@ -4176,8 +4185,11 @@ public class StarGiftSheet extends BottomSheetWithRecyclerListView implements No
             this.resourcesProvider = resourcesProvider;
 
             prev = new TextView(context, resourcesProvider);
+            AndroidUtilities.applyCustomRegularFont(prev);
             current = new TextView(context, resourcesProvider);
+            AndroidUtilities.applyCustomRegularFont(current);
             next = new TextView(context, resourcesProvider);
+            AndroidUtilities.applyCustomRegularFont(next);
 
             addView(prev, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.LEFT | Gravity.TOP, 12.66f, 5.33f, 12.66f, 5.33f));
             addView(current, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.LEFT | Gravity.TOP, 12.66f, 5.33f, 12.66f, 5.33f));
@@ -5033,6 +5045,7 @@ public class StarGiftSheet extends BottomSheetWithRecyclerListView implements No
                 layout.setOrientation(LinearLayout.HORIZONTAL);
 
                 final SpoilersTextView textView = new SpoilersTextView(getContext());
+                AndroidUtilities.applyCustomRegularFont(textView);
                 ThemeBind.textColor(textView, Theme.key_windowBackgroundWhiteBlackText, resourcesProvider);
                 ThemeBind.linkTextColor(textView, Theme.key_chat_messageLinkIn, resourcesProvider);
                 textView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 12);
@@ -7355,6 +7368,7 @@ public class StarGiftSheet extends BottomSheetWithRecyclerListView implements No
                     titleView.setText(getString(R.string.Gift2ExportTONFragmentTitle));
                     topView.addView(titleView, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.TOP, 24, 4, 24, 14));
                     final TextView textView = new TextView(getContext());
+                    AndroidUtilities.applyCustomRegularFont(textView);
                     ThemeBind.textColor(textView, Theme.key_dialogTextBlack, resourcesProvider);
                     textView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 16);
                     textView.setText(AndroidUtilities.replaceTags(formatString(R.string.Gift2ExportTONFragmentText, getGiftName())));
@@ -8076,6 +8090,7 @@ public class StarGiftSheet extends BottomSheetWithRecyclerListView implements No
         topView.setOrientation(LinearLayout.VERTICAL);
         topView.addView(new GiftTransferTopView(getContext(), gift, obj), LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.TOP, 0, -4, 0, 0));
         final TextView textView = new TextView(getContext());
+        AndroidUtilities.applyCustomRegularFont(textView);
         ThemeBind.textColor(textView, Theme.key_dialogTextBlack, resourcesProvider);
         textView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 16);
         textView.setText(text != null ? text : AndroidUtilities.replaceTags(stars > 0 ?
@@ -8255,6 +8270,7 @@ public class StarGiftSheet extends BottomSheetWithRecyclerListView implements No
             builder.setView(linearLayout);
 
             TextView messageTextView = new TextView(getContext());
+            AndroidUtilities.applyCustomRegularFont(messageTextView);
             ThemeBind.textColor(messageTextView, Theme.key_dialogTextBlack);
             messageTextView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 16);
             messageTextView.setGravity((LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT) | Gravity.TOP);
@@ -8271,6 +8287,7 @@ public class StarGiftSheet extends BottomSheetWithRecyclerListView implements No
             ThemeBind.colorFilter(dotImageView, Theme.key_dialogTextBlack, PorterDuff.Mode.MULTIPLY);
 
             messageTextView = new TextView(getContext());
+            AndroidUtilities.applyCustomRegularFont(messageTextView);
             ThemeBind.textColor(messageTextView, Theme.key_dialogTextBlack);
             messageTextView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 16);
             messageTextView.setGravity((LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT) | Gravity.TOP);
@@ -8293,6 +8310,7 @@ public class StarGiftSheet extends BottomSheetWithRecyclerListView implements No
             ThemeBind.colorFilter(dotImageView, Theme.key_dialogTextBlack, PorterDuff.Mode.MULTIPLY);
 
             messageTextView = new TextView(getContext());
+            AndroidUtilities.applyCustomRegularFont(messageTextView);
             ThemeBind.textColor(messageTextView, Theme.key_dialogTextBlack);
             messageTextView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 16);
             messageTextView.setGravity((LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT) | Gravity.TOP);
@@ -8310,6 +8328,7 @@ public class StarGiftSheet extends BottomSheetWithRecyclerListView implements No
                 builder.setNegativeButton(LocaleController.getString(R.string.Cancel), null);
             } else {
                 messageTextView = new TextView(getContext());
+                AndroidUtilities.applyCustomRegularFont(messageTextView);
                 ThemeBind.textColor(messageTextView, Theme.key_dialogTextBlack);
                 messageTextView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 16);
                 messageTextView.setGravity((LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT) | Gravity.TOP);
@@ -9666,6 +9685,7 @@ public class StarGiftSheet extends BottomSheetWithRecyclerListView implements No
                 currencyTabsView = null;
 
                 TextView textTonOnlyView = new TextView(context);
+                AndroidUtilities.applyCustomRegularFont(textTonOnlyView);
                 ThemeBind.textColor(textTonOnlyView, Theme.key_windowBackgroundWhiteGrayText, resourcesProvider);
                 textTonOnlyView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
                 textTonOnlyView.setText(getString(R.string.Gift2BuyPriceOnlyTON));
@@ -9675,6 +9695,7 @@ public class StarGiftSheet extends BottomSheetWithRecyclerListView implements No
             topView.addView(new GiftTransferTopView(context, gift, obj), LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.TOP, 0, -4, 0, 0));
 
             textInfoView = new TextView(context);
+            AndroidUtilities.applyCustomRegularFont(textInfoView);
             ThemeBind.textColor(textInfoView, Theme.key_dialogTextBlack, resourcesProvider);
             textInfoView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 16);
             topView.addView(textInfoView, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.TOP, 24, 4, 24, 4));
@@ -9872,6 +9893,7 @@ public class StarGiftSheet extends BottomSheetWithRecyclerListView implements No
                 priceTextView.setText(valuePrice);
 
                 final TextView textView = new TextView(getContext());
+                AndroidUtilities.applyCustomRegularFont(textView);
                 textView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
                 ThemeBind.textColor(textView, Theme.key_dialogTextBlack, resourcesProvider);
                 textView.setGravity(Gravity.CENTER);
@@ -10472,6 +10494,7 @@ public class StarGiftSheet extends BottomSheetWithRecyclerListView implements No
             addView(failedLayout, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT, Gravity.FILL));
 
             textView = new SpoilersTextView(context);
+            AndroidUtilities.applyCustomRegularFont(textView);
             textView.setGravity(Gravity.CENTER);
             textView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 13);
             textView.setTextColor(0xFFFFFFFF);
@@ -10634,6 +10657,7 @@ public class StarGiftSheet extends BottomSheetWithRecyclerListView implements No
             craftingLayout.addView(craftingChanceView, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, 27, Gravity.CENTER_HORIZONTAL | Gravity.BOTTOM, 0, 0, 0, 50 + 24));
 
             craftingFooterView = new TextView(context);
+            AndroidUtilities.applyCustomRegularFont(craftingFooterView);
             craftingFooterView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 13);
             craftingFooterView.setTextColor(Theme.multAlpha(0xFFFFFFFF, 0.50f));
             craftingFooterView.setGravity(Gravity.CENTER);
@@ -10649,6 +10673,7 @@ public class StarGiftSheet extends BottomSheetWithRecyclerListView implements No
             failedLayout.addView(failedTitle, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.TOP | Gravity.FILL_HORIZONTAL, 32, 352, 32, 0));
 
             failedSubtitle = new TextView(context);
+            AndroidUtilities.applyCustomRegularFont(failedSubtitle);
             failedSubtitle.setTextColor(0xFFFFBC9B);
             failedSubtitle.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 13);
             failedSubtitle.setGravity(Gravity.CENTER);

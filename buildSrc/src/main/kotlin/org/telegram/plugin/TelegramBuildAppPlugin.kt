@@ -35,22 +35,28 @@ class TelegramBuildAppPlugin : Plugin<Project> {
         val telegramApp = project.extensions.create("telegramApp", TelegramAppExtension::class.java)
 
         // Only release is built for every flavor; other build types only for afat.
+        // A project without the minApi flavor list (our single-module app) keeps all variants.
         androidComponents.beforeVariants { variant ->
             val flavors = variant.productFlavors.map { it.second }
-            if (variant.buildType != "release" && "afat" !in flavors) {
+            if (flavors.isNotEmpty() && variant.buildType != "release" && "afat" !in flavors) {
                 variant.enable = false
             }
         }
 
         androidComponents.onVariants { variant ->
-            val flavor = variant.productFlavors.single { it.first == "minApi" }.second
-            val abiVersionCode = ABI_VERSION_CODES[flavor]
-                ?: error("No version code digit for flavor '$flavor' in ${project.path}")
+            val flavor = variant.productFlavors
+                .firstOrNull { it.first == "minApi" }?.second
             val baseVersionCode = project.extensions.getByType(ApplicationExtension::class.java)
                 .defaultConfig.versionCode
                 ?: error("defaultConfig.versionCode is not set in ${project.path}")
             (variant as ApplicationVariant).outputs.forEach { output ->
-                output.versionCode.set(baseVersionCode * 10 + abiVersionCode)
+                if (flavor != null) {
+                    val abiVersionCode = ABI_VERSION_CODES[flavor]
+                        ?: error("No version code digit for flavor '$flavor' in ${project.path}")
+                    output.versionCode.set(baseVersionCode * 10 + abiVersionCode)
+                } else {
+                    output.versionCode.set(baseVersionCode)
+                }
                 if (telegramApp.apkName.isPresent) {
                     output.outputFileName.set(telegramApp.apkName)
                 }
@@ -65,19 +71,19 @@ class TelegramBuildAppPlugin : Plugin<Project> {
             ) {
                 stringsXml.from(
                     telegramModule.fileTree("src/main/res/values") {
-                        include("strings.xml")
+                        include("strings.xml", "strings_*.xml")
                     },
                     project.fileTree("src/main/res/values") {
-                        include("strings.xml")
+                        include("strings.xml", "strings_*.xml")
                     }
                 )
 
                 localizationFiles.from(
                     telegramModule.fileTree("src/main/res") {
-                        include("values-*/strings.xml")
+                        include("values-*/strings*.xml")
                     },
                     project.fileTree("src/main/res") {
-                        include("values-*/strings.xml")
+                        include("values-*/strings*.xml")
                     }
                 )
 

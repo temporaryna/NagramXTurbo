@@ -287,11 +287,14 @@ public class ChatInputViewsContainer extends FrameLayout implements Theme.Colora
         blurredBackgroundDrawable.setBounds(tmpRect);
         if (drawInputBackground)
             blurredBackgroundDrawable.draw(canvas);
+        // [VOICE-RIM-WAVES] user 12-08: on the iOS bar the island's own background is off (drawInputBackground = false:
+        // the field pill is drawn by ChatActivityEnterView), but the rim light must live on — the drawers keep their slot
+        // above where the glass would be, under the content
+        if (voiceRimDrawer != null) { // [VOICE-RIM-WAVES] the same slot: above the glass, under the content
+            voiceRimDrawer.draw(canvas, blurredBackgroundDrawable.getPaddedBounds());
+        }
         if (dictationDrawer != null && drawInputBackground) { // [DICTATION] glow above the island's glass, under its content
             dictationDrawer.draw(canvas, blurredBackgroundDrawable.getPaddedBounds());
-        }
-        if (voiceRimDrawer != null && drawInputBackground) { // [VOICE-RIM-WAVES] the same slot: above the glass, under the content
-            voiceRimDrawer.draw(canvas, blurredBackgroundDrawable.getPaddedBounds());
         }
         if (aiGlowDrawer != null && drawInputBackground) { // [AI-ALWAYS]
             aiGlowDrawer.draw(canvas, blurredBackgroundDrawable.getPaddedBounds());

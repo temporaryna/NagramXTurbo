@@ -1,4 +1,6 @@
 // Top-level build file where you can add configuration options common to all sub-projects/modules.
+import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+
 buildscript {
     repositories {
         mavenCentral()
@@ -15,6 +17,50 @@ buildscript {
 }
 repositories {
     google()
+}
+
+// Shared defaults for every module of the single-application project. The upstream tree sets
+// these per variant through the build-logic conventions; we build one module, so they live here.
+subprojects {
+    afterEvaluate {
+        if (plugins.hasPlugin("com.android.library") || plugins.hasPlugin("com.android.application")) {
+            android {
+                compileSdk = 37
+                buildToolsVersion = "36.0.0"
+                ndkVersion = "27.2.12479018"
+
+                lint {
+                    checkReleaseBuilds = false
+                    disable 'MissingTranslation', 'ExtraTranslation', 'BlockedPrivateApi'
+                }
+
+                // The fork sources use pattern matching in switch (Java 21); the upstream baseline is 17.
+                compileOptions {
+                    sourceCompatibility = JavaVersion.VERSION_21
+                    targetCompatibility = JavaVersion.VERSION_21
+
+                    // Only the application module declares the desugaring library.
+                    if (plugins.hasPlugin("com.android.application")
+                            && !project.projectDir.absolutePath.contains('/TMessagesProj_Modules/media/')) {
+                        coreLibraryDesugaringEnabled = true
+                    }
+                }
+
+                kotlin {
+                    compilerOptions {
+                        jvmTarget = JvmTarget.JVM_21
+                    }
+                }
+
+                defaultConfig {
+                    minSdk = 23
+                    targetSdk = 36
+                }
+
+                buildFeatures.buildConfig = true
+            }
+        }
+    }
 }
 
 // Strip JLatexMath fonts we don't ship (transitive AAR assets from

@@ -67,6 +67,7 @@ public class FileLog {
     private final static String mtproto_tag = "MTProto";
 
     private static volatile FileLog Instance = null;
+
     public static FileLog getInstance() {
         FileLog localInstance = Instance;
         if (localInstance == null) {
@@ -321,7 +322,7 @@ public class FileLog {
             return;
         }
         if (initiing) {
-            if (BuildConfig.DEBUG_PRIVATE_VERSION) {
+            if (BuildVars.DEBUG_PRIVATE_VERSION) {
                 throw new IllegalStateException("double init call");
             }
         }
@@ -401,11 +402,12 @@ public class FileLog {
             return;
         }
         ensureInitied();
+        String tag = mkTag();
         Log.e(tag, message, exception);
         if (getInstance().streamWriter != null) {
             getInstance().logQueue.postRunnable(() -> {
                 try {
-                    getInstance().streamWriter.write(getInstance().dateFormat.format(System.currentTimeMillis()) + " E/tmessages: " + message + "\n");
+                    getInstance().streamWriter.write(getInstance().dateFormat.format(System.currentTimeMillis()) + " E/" + tag + ": " + message + "\n");
                     getInstance().streamWriter.write(exception.toString());
                     StackTraceElement[] stack = exception.getStackTrace();
                     for (int a = 0; a < stack.length; a++) {
@@ -424,11 +426,12 @@ public class FileLog {
             return;
         }
         ensureInitied();
+        String tag = mkTag();
         Log.e(tag, message);
         if (getInstance().streamWriter != null) {
             getInstance().logQueue.postRunnable(() -> {
                 try {
-                    getInstance().streamWriter.write(getInstance().dateFormat.format(System.currentTimeMillis()) + " E/tmessages: " + message + "\n");
+                    getInstance().streamWriter.write(getInstance().dateFormat.format(System.currentTimeMillis()) + " E/" + tag + ": " + message + "\n");
                     getInstance().streamWriter.flush();
                 } catch (Exception e) {
                     e.printStackTrace();
@@ -445,9 +448,7 @@ public class FileLog {
         if (!BuildVars.LOGS_ENABLED) {
             return;
         }
-        if (BuildVars.DEBUG_VERSION && needSent(e) && logToAppCenter) {
-            AndroidUtilities.appCenterLog(e);
-        }
+
         if (BuildVars.DEBUG_VERSION && e.getMessage() != null && e.getMessage().contains("disk image is malformed") && !databaseIsMalformed) {
             FileLog.d("copy malformed files");
             databaseIsMalformed = true;
@@ -463,12 +464,14 @@ public class FileLog {
                 }
             }
         }
+        final String tag = mkTag();
+        Log.e(tag, mkMessage(e));
         ensureInitied();
         e.printStackTrace();
         if (getInstance().streamWriter != null) {
             getInstance().logQueue.postRunnable(() -> {
                 try {
-                    getInstance().streamWriter.write(getInstance().dateFormat.format(System.currentTimeMillis()) + " E/tmessages: " + e + "\n");
+                    getInstance().streamWriter.write(getInstance().dateFormat.format(System.currentTimeMillis()) + " E/" + tag + ": " + e + "\n");
                     StackTraceElement[] stack = e.getStackTrace();
                     for (int a = 0; a < stack.length; a++) {
                         getInstance().streamWriter.write(getInstance().dateFormat.format(System.currentTimeMillis()) + " E/tmessages: \tat " + stack[a] + "\n");
@@ -532,11 +535,11 @@ public class FileLog {
         if (e instanceof OutOfMemoryError) {
             getInstance().dumpMemory(false);
         }
-        if (logToAppCenter && BuildVars.DEBUG_VERSION && needSent(e)) {
-            AndroidUtilities.appCenterLog(e);
-        }
+
         ensureInitied();
         e.printStackTrace();
+        String tag = mkTag();
+        Log.e(tag, mkMessage(e));
         if (getInstance().streamWriter != null) {
             getInstance().logQueue.postRunnable(() -> {
                 try {
@@ -570,6 +573,20 @@ public class FileLog {
         }
     }
 
+    private static String mkTag() {
+        final StackTraceElement[] stackTrace = Thread.currentThread().getStackTrace();
+        String className = stackTrace[4].getClassName();
+        int lastDotIndex = className.lastIndexOf(".");
+        return lastDotIndex != -1 ? className.substring(lastDotIndex + 1) : className;
+
+    }
+
+    private static String mkMessage(Throwable e) {
+        String message = e.getMessage();
+        if (message != null) return e.getClass().getSimpleName() + ": " + message;
+        return e.getClass().getSimpleName();
+    }
+
     private static boolean needSent(Throwable e) {
         if (e instanceof InterruptedException || e instanceof MediaCodecVideoConvertor.ConversionCanceledException || e instanceof IgnoreSentException) {
             return false;
@@ -582,11 +599,12 @@ public class FileLog {
             return;
         }
         ensureInitied();
+        String tag = mkTag();
         Log.d(tag, message);
         if (getInstance().streamWriter != null) {
             getInstance().logQueue.postRunnable(() -> {
                 try {
-                    getInstance().streamWriter.write(getInstance().dateFormat.format(System.currentTimeMillis()) + " D/tmessages: " + message + "\n");
+                    getInstance().streamWriter.write(getInstance().dateFormat.format(System.currentTimeMillis()) + " D/" + tag + ": " + message + "\n");
                     getInstance().streamWriter.flush();
                 } catch (Exception e) {
                     e.printStackTrace();
@@ -603,11 +621,12 @@ public class FileLog {
             return;
         }
         ensureInitied();
+        String tag = mkTag();
         Log.w(tag, message);
         if (getInstance().streamWriter != null) {
             getInstance().logQueue.postRunnable(() -> {
                 try {
-                    getInstance().streamWriter.write(getInstance().dateFormat.format(System.currentTimeMillis()) + " W/tmessages: " + message + "\n");
+                    getInstance().streamWriter.write(getInstance().dateFormat.format(System.currentTimeMillis()) + " W/" + tag + ": " + message + "\n");
                     getInstance().streamWriter.flush();
                 } catch (Exception e) {
                     e.printStackTrace();
@@ -640,7 +659,7 @@ public class FileLog {
         }
     }
 
-    public static class IgnoreSentException extends Exception{
+    public static class IgnoreSentException extends Exception {
 
         public IgnoreSentException(String e) {
             super(e);

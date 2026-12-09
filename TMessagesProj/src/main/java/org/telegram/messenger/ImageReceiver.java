@@ -48,11 +48,15 @@ import org.telegram.ui.Components.LoadingStickerDrawable;
 import org.telegram.ui.Components.RLottieDrawable;
 import org.telegram.ui.Components.RecyclableDrawable;
 import org.telegram.ui.Components.VectorAvatarThumbDrawable;
+import tw.nekomimi.nekogram.utils.AndroidUtil;
 
 import java.io.File;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+
+import xyz.nextalone.nagram.NaConfig;
+import xyz.nextalone.nagram.helper.AvatarCornerHelper;
 
 public class ImageReceiver implements NotificationCenter.NotificationCenterDelegate, AnimatedEmojiSpan.InvalidateHolder {
 
@@ -323,7 +327,11 @@ public class ImageReceiver implements NotificationCenter.NotificationCenterDeleg
     private boolean forceNotMedia;
     private boolean forceCrossfade;
     private boolean useRoundRadius = true;
+    private boolean useDirectBitmapDraw;
     private final int[] roundRadius = new int[4];
+    private final int[] requestedRoundRadius = new int[4];
+    private final int[] avatarRoundRadius = new int[4];
+    private boolean isCircleAvatar;
     private int[] emptyRoundRadius;
     private boolean isRoundRect = true;
     private Object mark;
@@ -449,7 +457,7 @@ public class ImageReceiver implements NotificationCenter.NotificationCenterDeleg
                         }
                     }
                 }
-                if (vectorImageMarkup == null && animationEnabled && MessagesController.getInstance(currentAccount).isPremiumUser(user) && user.photo.has_video && LiteMode.isEnabled(LiteMode.FLAG_AUTOPLAY_VIDEOS)) {
+                if (NaConfig.INSTANCE.getPremiumItemVideoAvatar().Bool() && vectorImageMarkup == null && animationEnabled && MessagesController.getInstance(currentAccount).isPremiumUser(user) && user.photo.has_video && LiteMode.isEnabled(LiteMode.FLAG_AUTOPLAY_VIDEOS)) {
                     final TLRPC.UserFull userFull = MessagesController.getInstance(currentAccount).getUserFull(user.id);
                     if (userFull == null) {
                         MessagesController.getInstance(currentAccount).loadFullUser(user, currentGuid, false);
@@ -570,6 +578,7 @@ public class ImageReceiver implements NotificationCenter.NotificationCenterDeleg
     }
 
     public void setImage(ImageLocation mediaLocation, String mediaFilter, ImageLocation imageLocation, String imageFilter, ImageLocation thumbLocation, String thumbFilter, Drawable thumb, long size, String ext, Object parentObject, int cacheType) {
+        setIsCircleAvatar(AvatarCornerHelper.isAvatar(currentAccount, parentObject, thumb, mediaLocation, imageLocation, thumbLocation));
         if (allowLoadingOnAttachedOnly && !attachedToWindow) {
             if (setImageBackup == null) {
                 setImageBackup = new SetImageBackup();
@@ -878,7 +887,12 @@ public class ImageReceiver implements NotificationCenter.NotificationCenterDeleg
     }
 
     public void setImageBitmap(Drawable bitmap) {
+        setImageBitmap(bitmap, true);
+    }
+
+    public void setImageBitmap(Drawable bitmap, boolean notify) {
         ImageLoader.getInstance().cancelLoadingForImageReceiver(this, true);
+        setIsCircleAvatar(AvatarCornerHelper.isAvatar(currentAccount, currentParentObject, bitmap, null, null, null));
 
         if (crossfadeWithOldImage) {
             if (currentImageDrawable != null) {
@@ -994,7 +1008,7 @@ public class ImageReceiver implements NotificationCenter.NotificationCenterDeleg
             setImageBackup.clear();
         }
 
-        if (delegate != null) {
+        if (notify && delegate != null) {
             delegate.didSetImage(this, currentThumbDrawable != null || staticThumbDrawable != null, true, false);
         }
         invalidate();
@@ -1881,6 +1895,9 @@ public class ImageReceiver implements NotificationCenter.NotificationCenterDeleg
 
     public boolean draw(Canvas canvas, BackgroundThreadDrawHolder backgroundThreadDrawHolder) {
         boolean result = false;
+        if (isCircleAvatar && backgroundThreadDrawHolder == null) {
+            refreshAvatarRoundRadius();
+        }
         if (gradientBitmap != null && currentImageKey != null) {
             canvas.save();
             canvas.clipRect(imageX, imageY, imageX + imageW, imageY + imageH);
@@ -1997,6 +2014,14 @@ public class ImageReceiver implements NotificationCenter.NotificationCenterDeleg
                 shaderToUse = staticThumbShader;
                 orientation = thumbOrientation;
                 invert = thumbInvert;
+            }
+
+            if (useDirectBitmapDraw && shaderToUse != null && drawable instanceof BitmapDrawable
+                    && Build.VERSION.SDK_INT >= 34) {
+                Bitmap directBitmap = ((BitmapDrawable) drawable).getBitmap();
+                if (directBitmap != null && AndroidUtil.hasGainmap(directBitmap)) {
+                    shaderToUse = null;
+                }
             }
 
             float crossfadeProgress = currentAlpha;
@@ -2544,6 +2569,13 @@ public class ImageReceiver implements NotificationCenter.NotificationCenterDeleg
     }
 
     public void setRoundRadius(int[] value) {
+        System.arraycopy(value, 0, requestedRoundRadius, 0, requestedRoundRadius.length);
+        if (isCircleAvatar && AvatarCornerHelper.hasCustomRadius()) {
+            int[] capped = refreshAvatarRoundRadius();
+            if (capped != null) {
+                value = capped;
+            }
+        }
         boolean changed = false;
         int firstValue = value[0];
         isRoundRect = true;
@@ -2594,6 +2626,10 @@ public class ImageReceiver implements NotificationCenter.NotificationCenterDeleg
         }
     }
 
+    public void setDirectBitmapDrawEnabled(boolean enabled) {
+        useDirectBitmapDraw = enabled;
+    }
+
     public void setMark(Object mark) {
         this.mark = mark;
     }
@@ -2607,7 +2643,72 @@ public class ImageReceiver implements NotificationCenter.NotificationCenterDeleg
     }
 
     public int[] getRoundRadius() {
+        return requestedRoundRadius;
+    }
+
+    public int[] getEffectiveRoundRadius() {
         return roundRadius;
+    }
+
+    private int[] refreshAvatarRoundRadius() {
+        if (!isCircleAvatar) {
+            return null;
+        }
+        if (!AvatarCornerHelper.hasCustomRadius()) {
+            if (abandonAvatarRadius()) {
+                applyRoundRadius(roundRadius);
+            }
+            return null;
+        }
+        if (imageW <= 0 || imageH <= 0) {
+            return null;
+        }
+        final int cap = Math.max(1, Math.round(AvatarCornerHelper.getRadius(Math.min(imageW, imageH))));
+        boolean changed = false;
+        for (int a = 0; a < avatarRoundRadius.length; a++) {
+            avatarRoundRadius[a] = Math.min(requestedRoundRadius[a], cap);
+            if (roundRadius[a] != avatarRoundRadius[a]) {
+                roundRadius[a] = avatarRoundRadius[a];
+                changed = true;
+            }
+        }
+        if (changed) {
+            applyRoundRadius(roundRadius);
+        }
+        return avatarRoundRadius;
+    }
+
+    private boolean abandonAvatarRadius() {
+        boolean changed = false;
+        for (int a = 0; a < roundRadius.length; a++) {
+            if (roundRadius[a] != requestedRoundRadius[a]) {
+                roundRadius[a] = requestedRoundRadius[a];
+                changed = true;
+            }
+        }
+        return changed;
+    }
+
+    private void applyRoundRadius(int[] radius) {
+        if (currentImageDrawable != null && imageShader == null) {
+            updateDrawableRadius(currentImageDrawable);
+        }
+        if (currentMediaDrawable != null && mediaShader == null) {
+            updateDrawableRadius(currentMediaDrawable);
+        }
+        if (currentThumbDrawable != null) {
+            updateDrawableRadius(currentThumbDrawable);
+        }
+        if (staticThumbDrawable != null) {
+            updateDrawableRadius(staticThumbDrawable);
+        }
+    }
+
+    private void setIsCircleAvatar(boolean value) {
+        if (isCircleAvatar != value) {
+            isCircleAvatar = value;
+            setRoundRadius(requestedRoundRadius);
+        }
     }
 
     public int[] getRoundRadius(boolean includingEmpty) {

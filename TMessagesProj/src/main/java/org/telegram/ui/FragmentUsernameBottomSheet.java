@@ -175,6 +175,19 @@ public class FragmentUsernameBottomSheet {
                 sheet.dismiss();
             });
             layout.addView(button2, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 48, 6, 6, 6, 0));
+
+            // na: copy fragment username
+            if (type == TYPE_USERNAME) {
+                ButtonWithCounterView button3 = new ButtonWithCounterView(context, false, resourcesProvider);
+                button3.setText(getString(R.string.Copy), false);
+                button3.setOnClickListener(v -> {
+                    if (AndroidUtilities.addToClipboard("@" + name)) {
+                        BulletinFactory.of(sheet.getContainer(), resourcesProvider).createCopyBulletin(getString(R.string.UsernameCopied)).show();
+                    }
+                    sheet.dismiss();
+                });
+                layout.addView(button3, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 48, 6, 6, 6, 0));
+            }
         }
 
         sheet.setCustomView(layout);

@@ -51,6 +51,7 @@ import org.telegram.ui.Components.blur3.drawable.color.BlurredBackgroundColorPro
 import org.telegram.ui.Components.voip.CellFlickerDrawable;
 import org.telegram.ui.Stories.recorder.FlashViews;
 import org.telegram.utils.recorder.round.RoundVideoSession;
+import xyz.nextalone.nagram.NaConfig;
 
 import java.io.File;
 import java.io.FileOutputStream;
@@ -58,6 +59,8 @@ import java.util.ArrayList;
 
 /** Telegram UI adapter for the standalone Camera2 round-video session. */
 public final class InstantCameraView2 extends InstantCameraViewBase {
+
+    private RoundVideoSession.CameraFacing requestedFacing; // [CAMERA-FACING] chosen in the composer before the session exists
 
     private static final long MINIMUM_DURATION_MS = 800L;
     private static final float ZOOM_GESTURE_EFFORT = 1.5f;
@@ -390,9 +393,16 @@ public final class InstantCameraView2 extends InstantCameraViewBase {
         showInitialPlaceholder();
         upload = new TelegramRoundVideoUpload(currentAccount, secretChat);
         activeOutputResolution = SharedSettings.roundVideoOutputResolution.get();
+        int cameraMode = NaConfig.INSTANCE.getCameraInVideoMessages().Int();
+        if (requestedFacing != null && cameraMode == 2) {
+            cameraMode = requestedFacing == RoundVideoSession.CameraFacing.FRONT ? 0 : 1;
+        }
+        requestedFacing = null;
         session = new RoundVideoSession.Builder(getContext(), textureView)
                 .setOutputDirectory(new File(ApplicationLoader.getFilesDirFixed(), "cache"))
-                .setInitialFacing(SharedSettings.roundVideoLastCamera.get())
+                .setInitialFacing(cameraMode == 0 ? RoundVideoSession.CameraFacing.FRONT
+                        : cameraMode == 1 ? RoundVideoSession.CameraFacing.BACK
+                        : SharedSettings.roundVideoLastCamera.get())
                 .setOutputResolution(activeOutputResolution)
                 .setVideoBitrate(SharedSettings.roundVideoVideoBitrate.get())
                 .setCameraResolution(SharedSettings.roundVideoCameraResolution.get())
@@ -1000,6 +1010,16 @@ public final class InstantCameraView2 extends InstantCameraViewBase {
             switchCameraDrawable.setCurrentFrame(0);
             switchCameraDrawable.start();
         }
+    }
+
+    @Override
+    public void setUseFrontCamera(boolean useFront) {
+        // [CAMERA-FACING] the composer picks the camera before the session exists; showCamera opens on it
+        requestedFacing = useFront ? RoundVideoSession.CameraFacing.FRONT : RoundVideoSession.CameraFacing.BACK;
+        if (session == null || stateInfo == null || !stateInfo.canControlCamera()) {
+            return;
+        }
+        session.setCameraFacing(requestedFacing);
     }
 
     private void toggleFlash() {

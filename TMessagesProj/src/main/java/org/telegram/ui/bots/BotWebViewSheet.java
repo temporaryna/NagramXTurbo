@@ -193,7 +193,7 @@ public class BotWebViewSheet extends Dialog implements NotificationCenter.Notifi
     private final Rect navInsets = new Rect();
     private final Rect insets = new Rect();
     private int keyboardInset = 0;
-    
+
     private BottomSheetTabs bottomTabs;
     private BottomSheetTabs.ClipTools bottomTabsClip;
 
@@ -872,7 +872,7 @@ public class BotWebViewSheet extends Dialog implements NotificationCenter.Notifi
 
         dimPaint.setColor(0x40000000);
         actionBarColor = getColor(Theme.key_windowBackgroundWhite);
-        navBarColor = getColor(Theme.key_windowBackgroundGray);
+        navBarColor = Build.VERSION.SDK_INT <= Build.VERSION_CODES.R ? getColor(Theme.key_windowBackgroundGray) : getColor(Theme.key_windowBackgroundWhite);
         AndroidUtilities.setNavigationBarColor(this, navBarColor, false);
         windowView = new WindowView(context);
         windowView.setDelegate((keyboardHeight, isWidthGreater) -> {

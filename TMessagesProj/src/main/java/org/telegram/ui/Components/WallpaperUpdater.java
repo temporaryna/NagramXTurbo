@@ -38,6 +38,9 @@ import java.io.File;
 import java.io.FileOutputStream;
 import java.util.ArrayList;
 
+import kotlin.Unit;
+import tw.nekomimi.nekogram.ui.BottomBuilder;
+
 public class WallpaperUpdater {
 
     private String currentPicturePath;
@@ -59,8 +62,8 @@ public class WallpaperUpdater {
     }
 
     public void showAlert(final boolean fromTheme) {
-        BottomSheet.Builder builder = new BottomSheet.Builder(parentActivity);
-        builder.setTitle(LocaleController.getString(R.string.ChoosePhoto), true);
+        BottomBuilder builder = new BottomBuilder(parentActivity);
+        builder.addTitle(LocaleController.getString(R.string.ChoosePhoto), true);
 
         CharSequence[] items;
         int[] icons;
@@ -69,10 +72,10 @@ public class WallpaperUpdater {
             icons = null;
         } else {
             items = new CharSequence[]{LocaleController.getString(R.string.ChooseTakePhoto), LocaleController.getString(R.string.SelectFromGallery)};
-            icons = new int[]{R.drawable.msg_camera, R.drawable.msg_photos};
+            icons = new int[]{R.drawable.menu_camera, R.drawable.profile_photos};
         }
 
-        builder.setItems(items, icons, (dialogInterface, i) -> {
+        builder.addItems(items, icons, (i, t, c) -> {
             try {
                 if (i == 0) {
                     try {
@@ -104,6 +107,7 @@ public class WallpaperUpdater {
             } catch (Exception e) {
                 FileLog.e(e);
             }
+            return Unit.INSTANCE;
         });
         builder.show();
     }

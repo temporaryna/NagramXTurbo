@@ -199,6 +199,7 @@ public class NotificationCenter {
     public static final int recordPaused = totalEvents++;
     public static final int recordResumed = totalEvents++;
     public static final int screenshotTook = totalEvents++;
+    public static final int beforeAudioDidSent = totalEvents++;
     public static final int audioDidSent = totalEvents++;
     public static final int audioRecordTooShort = totalEvents++;
     public static final int audioRouteChanged = totalEvents++;
@@ -395,6 +396,12 @@ public class NotificationCenter {
     public static final int aiChatStyleUpdated = totalEvents++; // [AI-ALWAYS] args: dialogId
 
     public static boolean alreadyLogged;
+
+    // custom
+    public static final int updateLoginToken = totalEvents++;
+    public static final int pauseMusicOnMediaChanged = totalEvents++;
+    public static final int inputBarTextSizeChanged = totalEvents++;
+    public static final int hiddenChatsLocked = totalEvents++;
 
     private final SparseArray<ArrayList<NotificationCenterDelegate>> observers = new SparseArray<>();
     private final SparseArray<ArrayList<NotificationCenterDelegate>> removeAfterBroadcast = new SparseArray<>();
@@ -1034,6 +1041,10 @@ public class NotificationCenter {
     }
 
     public void doOnIdle(Runnable runnable) {
+        if (Thread.currentThread() != ApplicationLoader.applicationHandler.getLooper().getThread()) {
+            AndroidUtilities.runOnUIThread(() -> doOnIdle(runnable));
+            return;
+        }
         if (isAnimationInProgress()) {
             delayedRunnables.add(runnable);
         } else {
@@ -1042,6 +1053,10 @@ public class NotificationCenter {
     }
 
     public void removeDelayed(Runnable runnable) {
+        if (Thread.currentThread() != ApplicationLoader.applicationHandler.getLooper().getThread()) {
+            AndroidUtilities.runOnUIThread(() -> removeDelayed(runnable));
+            return;
+        }
         delayedRunnables.remove(runnable);
     }
 

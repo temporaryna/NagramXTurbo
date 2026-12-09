@@ -112,7 +112,7 @@ public class GroupCreateFinalActivity extends BaseFragment implements Notificati
     private boolean canToggleTopics;
 
     private RLottieDrawable cameraDrawable;
-    
+
     private boolean forImport;
 
     private String currentGroupCreateAddress;

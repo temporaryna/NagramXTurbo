@@ -479,7 +479,7 @@ public abstract class BotWebViewContainer extends FrameLayout implements Notific
             settings.setUseWideViewPort(true);
             settings.setLoadWithOverviewMode(true);
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                settings.setSafeBrowsingEnabled(true);
+                settings.setSafeBrowsingEnabled(false);
             }
         }
         if (isVerifyingAge()) {
@@ -4290,6 +4290,7 @@ public abstract class BotWebViewContainer extends FrameLayout implements Notific
                 @Override
                 public boolean shouldOverrideUrlLoading(WebView view, String url) {
                     if (url == null) return false;
+                    Uri uriNew = Uri.parse(url);
                     if (url.trim().startsWith("sms:")) {
                         return false;
                     }
@@ -4305,7 +4306,6 @@ public abstract class BotWebViewContainer extends FrameLayout implements Notific
                         Browser.openUrl(context, url);
                         return true;
                     }
-                    Uri uriNew = Uri.parse(url);
                     if (!bot) {
                         if (Browser.openInExternalApp(context, url, true)) {
                             d("shouldOverrideUrlLoading("+url+") = true (openInExternalBrowser)");

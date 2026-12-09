@@ -71,6 +71,7 @@ public class RadialProgress {
     private Paint overridePaint = null;
     private boolean disableUpdate;
     private boolean roundRectProgress;
+    private float roundRectRadius;
 
     public float getAnimatedProgress() {
         return animatedProgressValue;
@@ -551,7 +552,7 @@ public class RadialProgress {
 
     private void drawArc(Canvas canvas, RectF oval, float startAngle, float sweepAngle, boolean useCenter, Paint paint) {
         if (roundRectProgress) {
-            float r = oval.height() * 0.32f;
+            float r = roundRectRadius > 0 ? roundRectRadius : oval.height() * 0.32f;
             if (Math.abs(sweepAngle) == 360) {
                 canvas.drawRoundRect(oval, r, r, paint);
                 return;
@@ -590,5 +591,12 @@ public class RadialProgress {
 
     public void setRoundRectProgress(boolean roundRectProgress) {
         this.roundRectProgress = roundRectProgress;
+        if (!roundRectProgress) {
+            this.roundRectRadius = 0;
+        }
+    }
+
+    public void setRoundRectRadius(float radius) {
+        this.roundRectRadius = radius;
     }
 }

@@ -1209,6 +1209,7 @@ public class BottomSheet extends Dialog implements BaseFragment.AttachedSheet {
             addView(imageView2, LayoutHelper.createFrame(56, 48, Gravity.CENTER_VERTICAL | (LocaleController.isRTL ? Gravity.LEFT : Gravity.RIGHT)));
 
             textView = new AnimatedEmojiSpan.TextViewEmojis(context);
+            AndroidUtilities.applyCustomRegularFont(textView);
             textView.setLines(1);
             textView.setSingleLine(true);
             textView.setGravity(Gravity.CENTER_HORIZONTAL);
@@ -1285,8 +1286,18 @@ public class BottomSheet extends Dialog implements BaseFragment.AttachedSheet {
         }
 
         private boolean checked;
+        private boolean indeterminate;
+        private void applyCheckImage() {
+            imageView2.setImageResource(indeterminate ? R.drawable.turbo_check_partial : (checked ? R.drawable.checkbig : 0));
+        }
         public void setChecked(boolean checked) {
-            imageView2.setImageResource((this.checked = checked) ? R.drawable.checkbig : 0);
+            this.checked = checked;
+            applyCheckImage();
+        }
+
+        public void setIndeterminate(boolean indeterminate) {
+            this.indeterminate = indeterminate;
+            applyCheckImage();
         }
 
         public boolean isChecked() {
@@ -1327,7 +1338,7 @@ public class BottomSheet extends Dialog implements BaseFragment.AttachedSheet {
     public BottomSheet(Context context, boolean needFocus) {
         this(context, needFocus, null);
     }
-    
+
     public BottomSheet(Context context, boolean needFocus, Theme.ResourcesProvider resourcesProvider) {
         this(context, needFocus, false, resourcesProvider);
     }
@@ -1544,7 +1555,7 @@ public class BottomSheet extends Dialog implements BaseFragment.AttachedSheet {
 
         if (useLightStatusBar && Build.VERSION.SDK_INT >= 23) {
             int color = Theme.getColor(Theme.key_actionBarDefault, null, true);
-            if (color == 0xffffffff) {
+            if (AndroidUtilities.computePerceivedBrightness(color) >= 0.721f) {
                 int flags = container.getSystemUiVisibility();
                 flags |= View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR;
                 container.setSystemUiVisibility(flags);
@@ -1603,6 +1614,7 @@ public class BottomSheet extends Dialog implements BaseFragment.AttachedSheet {
                     }
                 }
             };
+            AndroidUtilities.applyCustomRegularFont(titleView);
             int height = 48;
             titleView.setText(title);
             if (bigTitle) {
@@ -1700,7 +1712,7 @@ public class BottomSheet extends Dialog implements BaseFragment.AttachedSheet {
         if (Build.VERSION.SDK_INT >= 23) {
             int color = Theme.getColor(Theme.key_actionBarDefault, null, true);
             int flags = container.getSystemUiVisibility();
-            if (useLightStatusBar && color == 0xffffffff) {
+            if (useLightStatusBar && AndroidUtilities.computePerceivedBrightness(color) >= 0.721f) {
                 flags |= View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR;
             } else {
                 flags &=~ View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR;

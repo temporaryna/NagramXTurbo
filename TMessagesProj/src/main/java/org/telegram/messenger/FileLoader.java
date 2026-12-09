@@ -12,6 +12,7 @@ import android.text.TextUtils;
 import android.util.SparseArray;
 
 import org.telegram.tgnet.ConnectionsManager;
+import tw.nekomimi.nekogram.helpers.HiddenChatsHelper;
 import org.telegram.tgnet.TLObject;
 import org.telegram.tgnet.TLRPC;
 import org.telegram.tgnet.tl.TL_stories;
@@ -29,6 +30,8 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CountDownLatch;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+
+import com.radolyn.ayugram.utils.AyuFileLocation;
 
 public class FileLoader extends BaseController {
 
@@ -262,6 +265,9 @@ public class FileLoader extends BaseController {
     }
 
     public static File getDirectory(int type) {
+        if (mediaDirs == null) {
+            return null;
+        }
         File dir = mediaDirs.get(type);
         if (dir == null && type != FileLoader.MEDIA_DIR_CACHE) {
             dir = mediaDirs.get(FileLoader.MEDIA_DIR_CACHE);
@@ -1104,9 +1110,9 @@ public class FileLoader extends BaseController {
         if (metadata != null) {
             int flag;
             long dialogId = metadata.dialogId;
-            if (getMessagesController().isPeerNoForwards(dialogId) || DialogObject.isEncryptedDialog(dialogId)) {
+            /*if (getMessagesController().isPeerNoForwards(dialogId) || DialogObject.isEncryptedDialog(dialogId)) {
                 return false;
-            }
+            }*/
             if (parentObject instanceof MessageObject) {
                 messageObject = (MessageObject) parentObject;
                 if (messageObject.isRoundVideo() || messageObject.isVoice() || messageObject.isAnyKindOfSticker() || messageObject.messageOwner.noforwards) {
@@ -1127,7 +1133,8 @@ public class FileLoader extends BaseController {
                 }
             }
 
-            if (SaveToGallerySettingsHelper.needSave(flag, metadata, messageObject, currentAccount)) {
+            long hiddenCheckDialogId = messageObject != null ? messageObject.getDialogId() : (metadata != null ? metadata.dialogId : 0);
+            if (SaveToGallerySettingsHelper.needSave(flag, metadata, messageObject, currentAccount) && !HiddenChatsHelper.isInvisibleDialog(currentAccount, hiddenCheckDialogId)) {
                 return true;
             }
         }
@@ -1286,9 +1293,9 @@ public class FileLoader extends BaseController {
             return new File("");
         }
         if (message instanceof TLRPC.TL_messageService) {
-            if (message.action.photo != null) {
+            if (message.action != null && message.action.photo != null) {
                 ArrayList<TLRPC.PhotoSize> sizes = message.action.photo.sizes;
-                if (sizes.size() > 0) {
+                if (sizes != null && !sizes.isEmpty()) {
                     TLRPC.PhotoSize sizeFull = getClosestPhotoSizeWithSize(sizes, AndroidUtilities.getPhotoSize());
                     if (sizeFull != null) {
                         return getPathToAttach(sizeFull, null, forceCache, useFileDatabaseQueue);
@@ -1299,22 +1306,26 @@ public class FileLoader extends BaseController {
             if (MessageObject.getMedia(message) instanceof TLRPC.TL_messageMediaDocument) {
                 return getPathToAttach(MessageObject.getMedia(message).document, null, forceCache || MessageObject.getMedia(message).ttl_seconds != 0, useFileDatabaseQueue);
             } else if (MessageObject.getMedia(message) instanceof TLRPC.TL_messageMediaPhoto) {
-                ArrayList<TLRPC.PhotoSize> sizes = MessageObject.getMedia(message).photo.sizes;
-                if (sizes.size() > 0) {
-                    TLRPC.PhotoSize sizeFull = getClosestPhotoSizeWithSize(sizes, AndroidUtilities.getPhotoSize(true), false, null, true);
-                    if (sizeFull != null) {
-                        return getPathToAttach(sizeFull, null, forceCache || MessageObject.getMedia(message).ttl_seconds != 0, useFileDatabaseQueue);
+                if (MessageObject.getMedia(message).photo != null) {
+                    ArrayList<TLRPC.PhotoSize> sizes = MessageObject.getMedia(message).photo.sizes;
+                    if (sizes != null && !sizes.isEmpty()) {
+                        TLRPC.PhotoSize sizeFull = getClosestPhotoSizeWithSize(sizes, AndroidUtilities.getPhotoSize(true), false, null, true);
+                        if (sizeFull != null) {
+                            return getPathToAttach(sizeFull, null, forceCache || MessageObject.getMedia(message).ttl_seconds != 0, useFileDatabaseQueue);
+                        }
                     }
                 }
             } else if (MessageObject.getMedia(message) instanceof TLRPC.TL_messageMediaWebPage) {
-                if (MessageObject.getMedia(message).webpage.document != null) {
-                    return getPathToAttach(MessageObject.getMedia(message).webpage.document, null, forceCache, useFileDatabaseQueue);
-                } else if (MessageObject.getMedia(message).webpage.photo != null) {
-                    ArrayList<TLRPC.PhotoSize> sizes = MessageObject.getMedia(message).webpage.photo.sizes;
-                    if (sizes.size() > 0) {
-                        TLRPC.PhotoSize sizeFull = getClosestPhotoSizeWithSize(sizes, AndroidUtilities.getPhotoSize());
-                        if (sizeFull != null) {
-                            return getPathToAttach(sizeFull, null, forceCache, useFileDatabaseQueue);
+                if (MessageObject.getMedia(message).webpage != null) {
+                    if (MessageObject.getMedia(message).webpage.document != null) {
+                        return getPathToAttach(MessageObject.getMedia(message).webpage.document, null, forceCache, useFileDatabaseQueue);
+                    } else if (MessageObject.getMedia(message).webpage.photo != null) {
+                        ArrayList<TLRPC.PhotoSize> sizes = MessageObject.getMedia(message).webpage.photo.sizes;
+                        if (sizes != null && !sizes.isEmpty()) {
+                            TLRPC.PhotoSize sizeFull = getClosestPhotoSizeWithSize(sizes, AndroidUtilities.getPhotoSize());
+                            if (sizeFull != null) {
+                                return getPathToAttach(sizeFull, null, forceCache, useFileDatabaseQueue);
+                            }
                         }
                     }
                 }
@@ -1427,6 +1438,23 @@ public class FileLoader extends BaseController {
                 dir = getDirectory(MEDIA_DIR_CACHE);
             }
         }
+
+        // --- AyuGram hook
+        if (!BuildVars.TURBO_BASE) {
+            if (attach instanceof TLRPC.PhotoSize photoSize) {
+                if (photoSize.location instanceof AyuFileLocation) {
+                    return new File(((AyuFileLocation) photoSize.location).path);
+                }
+            } else if (attach instanceof TLRPC.TL_videoSize videoSize) {
+                if (videoSize.location instanceof AyuFileLocation) {
+                    return new File(((AyuFileLocation) videoSize.location).path);
+                }
+            } else if (attach instanceof AyuFileLocation ayuFileLocation) {
+                return new File(ayuFileLocation.path);
+            }
+        }
+        // --- AyuGram hook
+
         if (dir == null) {
             return new File("");
         }
@@ -1510,6 +1538,9 @@ public class FileLoader extends BaseController {
     public static TLRPC.VideoSize getClosestVideoSizeWithSize(ArrayList<TLRPC.VideoSize> sizes, int side, boolean byMinSide, boolean ignoreStripped) {
         if (sizes == null || sizes.isEmpty()) {
             return null;
+        }
+        if (side > 160) {
+            side = 1080;
         }
         int lastSide = 0;
         TLRPC.VideoSize closestObject = null;

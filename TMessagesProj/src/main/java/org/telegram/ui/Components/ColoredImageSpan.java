@@ -25,6 +25,7 @@ public class ColoredImageSpan extends ReplacementSpan {
     public Drawable drawable;
     public boolean recolorDrawable = true;
 
+    boolean ignorePaintAlpha = false;
     boolean usePaintColor = true;
     public boolean useLinkPaintColor = false;
     int colorKey;
@@ -62,6 +63,11 @@ public class ColoredImageSpan extends ReplacementSpan {
             drawable.setBounds(0, 0, drawable.getIntrinsicWidth(), drawable.getIntrinsicHeight());
         }
         this.verticalAlignment = verticalAlignment;
+    }
+
+    public ColoredImageSpan(Drawable drawable, boolean ignorePaintTextAlpha) {
+        this(drawable, ALIGN_DEFAULT);
+        this.ignorePaintAlpha = ignorePaintTextAlpha;
     }
 
     private boolean isRelativeSize;
@@ -169,10 +175,14 @@ public class ColoredImageSpan extends ReplacementSpan {
             if (rotate != 1f) {
                 canvas.rotate(rotate, drawable.getBounds().centerX(), drawable.getBounds().centerY());
             }
-            if (drawableColorIsPaintColor) {
-                drawable.setAlpha((int) (0xFF * alpha * (paint.getAlpha() / (float) Color.alpha(drawableColor))));
+            if (ignorePaintAlpha) {
+                drawable.setAlpha((int) (alpha * 255));
             } else {
-                drawable.setAlpha((int) (paint.getAlpha() * alpha));
+                if (drawableColorIsPaintColor) {
+                    drawable.setAlpha((int) (0xFF * alpha * (paint.getAlpha() / (float) Color.alpha(drawableColor))));
+                } else {
+                    drawable.setAlpha((int) (paint.getAlpha() * alpha));
+                }
             }
             drawable.draw(canvas);
         }

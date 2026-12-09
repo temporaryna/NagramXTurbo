@@ -7,6 +7,7 @@ import android.content.Context;
 import android.content.pm.ActivityInfo;
 import android.graphics.PixelFormat;
 import android.os.Build;
+import android.os.Looper;
 import android.view.Gravity;
 import android.view.MotionEvent;
 import android.view.VelocityTracker;
@@ -36,8 +37,7 @@ public class VoIPWindowView extends FrameLayout {
         this.activity = activity;
         setSystemUiVisibility(View.SYSTEM_UI_FLAG_LAYOUT_STABLE | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION);
 
-        AndroidUtilities.lockOrientation(activity, ActivityInfo.SCREEN_ORIENTATION_PORTRAIT);
-        OrientationHelper.cameraRotationDisabled = true;
+        // the call window follows the system auto-rotate and the video follows the device
         if (!enterAnimation) {
             runEnterTransition = true;
         }
@@ -124,6 +124,10 @@ public class VoIPWindowView extends FrameLayout {
     }
 
     public void finish(long animDuration) {
+        if (Looper.myLooper() != Looper.getMainLooper()) {
+            AndroidUtilities.runOnUIThread(() -> finish(animDuration));
+            return;
+        }
         if (!finished) {
             finished = true;
             VoIPFragment.clearInstance();
@@ -179,7 +183,7 @@ public class VoIPWindowView extends FrameLayout {
         windowLayoutParams.width = WindowManager.LayoutParams.MATCH_PARENT;
         windowLayoutParams.gravity = Gravity.TOP | Gravity.LEFT;
         windowLayoutParams.type = WindowManager.LayoutParams.LAST_APPLICATION_WINDOW;
-        windowLayoutParams.screenOrientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT;
+        windowLayoutParams.screenOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED;
 
         AndroidUtilities.applyEdgeToEdgeLayoutParams(windowLayoutParams);
         windowLayoutParams.flags = WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN |
@@ -218,4 +222,3 @@ public class VoIPWindowView extends FrameLayout {
         }
     }
 }
-

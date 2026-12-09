@@ -1423,14 +1423,14 @@ public class NewContactBottomSheet extends BottomSheet implements AdapterView.On
             }
             // Fallback to account name which should have slot info
             return accountName != null && !accountName.isEmpty() ?
-                    accountName : "SIM Card";
+                    accountName : getString(R.string.SIMCard);
         }
 
         // For local/device account
         if (accountType.equals("com.android.localphone") ||
                 accountName == null || accountName.isEmpty() ||
                 accountName.equals("Device")) {
-            return "Device";
+            return getString(R.string.DeviceAccount);
         }
 
         // For other accounts (Exchange, Office365, etc.), use email/account name

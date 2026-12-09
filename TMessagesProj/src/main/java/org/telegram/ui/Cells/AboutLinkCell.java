@@ -55,12 +55,13 @@ import org.telegram.messenger.LocaleController;
 import org.telegram.messenger.MessageObject;
 import org.telegram.messenger.R;
 import org.telegram.messenger.browser.Browser;
+import org.telegram.tgnet.TLRPC;
 import org.telegram.ui.ActionBar.BaseFragment;
-import org.telegram.ui.ActionBar.BottomSheet;
 import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.ActionBar.ThemeBind;
 import org.telegram.ui.Components.AlertsCreator;
 import org.telegram.ui.Components.BulletinFactory;
+import org.telegram.ui.Components.EmojiTextView;
 import org.telegram.ui.Components.LayoutHelper;
 import org.telegram.ui.Components.LinkPath;
 import org.telegram.ui.Components.LinkSpanDrawable;
@@ -69,6 +70,11 @@ import org.telegram.ui.Components.StaticLayoutEx;
 import org.telegram.ui.Components.URLSpanNoUnderline;
 
 import java.util.concurrent.atomic.AtomicReference;
+
+import kotlin.Unit;
+import tw.nekomimi.nekogram.NekoConfig;
+import tw.nekomimi.nekogram.ui.BottomBuilder;
+import xyz.nextalone.nagram.NaConfig;
 
 public class AboutLinkCell extends FrameLayout implements Theme.Colorable {
 
@@ -123,7 +129,8 @@ public class AboutLinkCell extends FrameLayout implements Theme.Colorable {
         links = new LinkSpanDrawable.LinkCollector(container);
         rippleBackground = Theme.createRadSelectorDrawable(Theme.getColor(Theme.key_listSelector, resourcesProvider), 0, 0);
 
-        valueTextView = new TextView(context);
+        valueTextView = new EmojiTextView(context);
+        AndroidUtilities.applyCustomRegularFont(valueTextView);
         valueTextView.setVisibility(GONE);
         ThemeBind.textColor(valueTextView, Theme.key_windowBackgroundWhiteGrayText2, resourcesProvider);
         valueTextView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 13);
@@ -168,6 +175,7 @@ public class AboutLinkCell extends FrameLayout implements Theme.Colorable {
                 super.onDraw(canvas);
             }
         };
+        AndroidUtilities.applyCustomRegularFont(showMoreTextView);
         ThemeBind.textColor(showMoreTextView, Theme.key_windowBackgroundWhiteBlueText, resourcesProvider);
         showMoreTextView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 16);
         showMoreTextView.setLines(1);
@@ -455,7 +463,7 @@ public class AboutLinkCell extends FrameLayout implements Theme.Colorable {
                 }
 
                 try {
-                    performHapticFeedback(HapticFeedbackConstants.LONG_PRESS, HapticFeedbackConstants.FLAG_IGNORE_GLOBAL_SETTING);
+                    if (!NekoConfig.disableVibration.Bool()) performHapticFeedback(HapticFeedbackConstants.LONG_PRESS, HapticFeedbackConstants.FLAG_IGNORE_GLOBAL_SETTING);
                 } catch (Exception ignore) {}
 
                 final Layout layout = pressedLinkLayout;
@@ -463,24 +471,30 @@ public class AboutLinkCell extends FrameLayout implements Theme.Colorable {
 
                 if (getContext() != null) {
                     ClickableSpan pressedLinkFinal = (ClickableSpan) pressedLink.getSpan();
-                    BottomSheet.Builder builder = new BottomSheet.Builder(getContext());
-                    builder.setTitle(url);
-                    builder.setItems(new CharSequence[]{LocaleController.getString(R.string.Open), LocaleController.getString(R.string.Copy)}, (dialog, which) -> {
-                        if (which == 0) {
-                            onLinkClick(pressedLinkFinal, layout, yOffset);
-                        } else if (which == 1) {
-                            AndroidUtilities.addToClipboard(url);
-                            if (AndroidUtilities.shouldShowClipboardToast()) {
-                                if (url.startsWith("@")) {
-                                    BulletinFactory.of(parentFragment).createSimpleBulletin(R.raw.copy, LocaleController.getString(R.string.UsernameCopied)).show();
-                                } else if (url.startsWith("#") || url.startsWith("$")) {
-                                    BulletinFactory.of(parentFragment).createSimpleBulletin(R.raw.copy, LocaleController.getString(R.string.HashtagCopied)).show();
-                                } else {
-                                    BulletinFactory.of(parentFragment).createSimpleBulletin(R.raw.copy, LocaleController.getString(R.string.LinkCopied)).show();
+                    BottomBuilder builder = new BottomBuilder(parentFragment.getParentActivity());
+                    builder.addTitle(url);
+                    builder.addItems(new String[]{LocaleController.getString(R.string.Open), LocaleController.getString(R.string.Copy)},
+                            new int[]{R.drawable.msg_openin, R.drawable.msg_copy},
+                            (which, __, ___) -> {
+                                if (which == 0) {
+                                    onLinkClick(pressedLinkFinal, layout, yOffset);
+                                } else if (which == 1) {
+                                    AndroidUtilities.addToClipboard(url);
+                                    if (AndroidUtilities.shouldShowClipboardToast()) {
+                                        if (url.startsWith("@")) {
+                                            BulletinFactory.of(parentFragment).createSimpleBulletin(R.raw.copy,
+                                                    LocaleController.getString(R.string.UsernameCopied)).show();
+                                        } else if (url.startsWith("#") || url.startsWith("$")) {
+                                            BulletinFactory.of(parentFragment).createSimpleBulletin(R.raw.copy,
+                                                    LocaleController.getString(R.string.HashtagCopied)).show();
+                                        } else {
+                                            BulletinFactory.of(parentFragment).createSimpleBulletin(R.raw.copy,
+                                                    LocaleController.getString(R.string.LinkCopied)).show();
+                                        }
+                                    }
                                 }
-                            }
-                        }
-                    });
+                                return Unit.INSTANCE;
+                            });
                     builder.setOnPreDismissListener(di -> resetPressedLink());
                     builder.show();
                 }
@@ -760,6 +774,10 @@ public class AboutLinkCell extends FrameLayout implements Theme.Colorable {
             textLayout = makeTextLayout(stringBuilder, maxWidth);
             shouldExpand = textLayout.getLineCount() >= 4; // && valueTextView.getVisibility() != View.VISIBLE;
 
+            if (NaConfig.INSTANCE.getShowFullAbout().Bool() && shouldExpand) {
+                shouldExpand = false;
+            }
+
             if (textLayout.getLineCount() >= 3 && shouldExpand) {
                 int end = Math.max(textLayout.getLineStart(2), textLayout.getLineEnd(2));
                 if (stringBuilder.charAt(end - 1) == '\n')
@@ -882,5 +900,9 @@ public class AboutLinkCell extends FrameLayout implements Theme.Colorable {
 
     public void setMoreButtonDisabled(boolean moreButtonDisabled) {
         this.moreButtonDisabled = moreButtonDisabled;
+    }
+
+    public boolean isExpanded() {
+        return this.expanded;
     }
 }

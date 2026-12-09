@@ -223,6 +223,10 @@ import java.util.stream.Collectors;
 import me.vkryl.android.animator.BoolAnimator;
 import me.vkryl.android.animator.FactorAnimator;
 
+import tw.nekomimi.nekogram.NekoConfig;
+
+import xyz.nextalone.nagram.NaConfig;
+
 public class GroupCallActivity extends BottomSheet implements NotificationCenter.NotificationCenterDelegate, VoIPService.StateListener, FactorAnimator.Target {
 
     public final static int TABLET_LIST_SIZE = 320;
@@ -515,7 +519,7 @@ public class GroupCallActivity extends BottomSheet implements NotificationCenter
             return;
         }
         try {
-            muteButton.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP, HapticFeedbackConstants.FLAG_IGNORE_GLOBAL_SETTING);
+            if (!NekoConfig.disableVibration.Bool()) muteButton.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP, HapticFeedbackConstants.FLAG_IGNORE_GLOBAL_SETTING);
         } catch (Exception ignored) {}
         updateMuteButton(MUTE_BUTTON_STATE_MUTE, true);
         AndroidUtilities.runOnUIThread(unmuteRunnable, 80);
@@ -1067,7 +1071,7 @@ public class GroupCallActivity extends BottomSheet implements NotificationCenter
     }
 
     private void prepareBlurBitmap() {
-        if (blurredView == null) {
+        if (blurredView == null || NaConfig.INSTANCE.getDisableComplexAnimations().Bool()) {
             return;
         }
         int w = (int) ((containerView.getMeasuredWidth() - backgroundPaddingLeft * 2) / 6.0f);
@@ -1395,6 +1399,7 @@ public class GroupCallActivity extends BottomSheet implements NotificationCenter
         } else if (id == NotificationCenter.conferenceEmojiUpdated) {
             VoIPService voip = VoIPService.getSharedInstance();
             encryptionDrawable.setEmojis(voip != null && voip.conference != null ? voip.conference.getEmojis() : null);
+            encryptionDrawable.setEmojiHidden(xyz.nextalone.nagram.NaConfig.INSTANCE.getHideCallEncryptionEmoji().Bool());
         }
     }
 
@@ -2189,7 +2194,7 @@ public class GroupCallActivity extends BottomSheet implements NotificationCenter
                                 s.delete(40, s.length());
                                 AndroidUtilities.shakeView(editText);
                                 try {
-                                    editText.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP, HapticFeedbackConstants.FLAG_IGNORE_GLOBAL_SETTING);
+                                    if (!NekoConfig.disableVibration.Bool()) editText.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP, HapticFeedbackConstants.FLAG_IGNORE_GLOBAL_SETTING);
                                 } catch (Exception ignored) {}
                                 ignoreTextChange = false;
                             }
@@ -4367,7 +4372,7 @@ public class GroupCallActivity extends BottomSheet implements NotificationCenter
                         if (VoIPService.getSharedInstance() != null) {
                             VoIPService.getSharedInstance().setMicMute(true, true, false);
                             try {
-                                muteButton.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP, HapticFeedbackConstants.FLAG_IGNORE_GLOBAL_SETTING);
+                                if (!NekoConfig.disableVibration.Bool()) muteButton.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP, HapticFeedbackConstants.FLAG_IGNORE_GLOBAL_SETTING);
                             } catch (Exception ignored) {}
                         }
                         attachedRenderersTmp.clear();
@@ -4430,7 +4435,7 @@ public class GroupCallActivity extends BottomSheet implements NotificationCenter
                         return;
                     }
                     try {
-                        v.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP, HapticFeedbackConstants.FLAG_IGNORE_GLOBAL_SETTING);
+                        if (!NekoConfig.disableVibration.Bool()) v.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP, HapticFeedbackConstants.FLAG_IGNORE_GLOBAL_SETTING);
                     } catch (Exception ignored) {}
                     startingGroupCall = true;
                     TL_phone.startScheduledGroupCall req = new TL_phone.startScheduledGroupCall();
@@ -4470,7 +4475,7 @@ public class GroupCallActivity extends BottomSheet implements NotificationCenter
                         playingHandAnimation = true;
                         AndroidUtilities.shakeView(muteButton.getTextView());
                         try {
-                            v.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP, HapticFeedbackConstants.FLAG_IGNORE_GLOBAL_SETTING);
+                            if (!NekoConfig.disableVibration.Bool()) v.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP, HapticFeedbackConstants.FLAG_IGNORE_GLOBAL_SETTING);
                         } catch (Exception ignored) {}
                         int num = Utilities.random.nextInt(100);
                         int endFrame;
@@ -4520,13 +4525,13 @@ public class GroupCallActivity extends BottomSheet implements NotificationCenter
                         updateMuteButton(MUTE_BUTTON_STATE_MUTE, true);
                         VoIPService.getSharedInstance().setMicMute(false, false, true);
                         try {
-                            muteButton.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP, HapticFeedbackConstants.FLAG_IGNORE_GLOBAL_SETTING);
+                            if (!NekoConfig.disableVibration.Bool()) muteButton.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP, HapticFeedbackConstants.FLAG_IGNORE_GLOBAL_SETTING);
                         } catch (Exception ignored) {}
                     } else {
                         updateMuteButton(MUTE_BUTTON_STATE_UNMUTE, true);
                         VoIPService.getSharedInstance().setMicMute(true, false, true);
                         try {
-                            muteButton.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP, HapticFeedbackConstants.FLAG_IGNORE_GLOBAL_SETTING);
+                            if (!NekoConfig.disableVibration.Bool()) muteButton.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP, HapticFeedbackConstants.FLAG_IGNORE_GLOBAL_SETTING);
                         } catch (Exception ignored) {}
                     }
                 }
@@ -4810,6 +4815,7 @@ public class GroupCallActivity extends BottomSheet implements NotificationCenter
             encryptionDrawable = new CallEncryptionCellDrawable(context);
             VoIPService voip = VoIPService.getSharedInstance();
             encryptionDrawable.setEmojis(voip != null && voip.conference != null ? voip.conference.getEmojis() : null);
+            encryptionDrawable.setEmojiHidden(xyz.nextalone.nagram.NaConfig.INSTANCE.getHideCallEncryptionEmoji().Bool());
         }
 
         updateTitle(false);
@@ -4888,7 +4894,7 @@ public class GroupCallActivity extends BottomSheet implements NotificationCenter
         fullscreenUsersListView.setOnItemLongClickListener((view, position) -> {
             if (showMenuForCell(view)) {
                 try {
-                    listView.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
+                    if (!NekoConfig.disableVibration.Bool()) listView.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
                 } catch (Exception ignored) {}
             }
             return false;
@@ -5687,7 +5693,7 @@ public class GroupCallActivity extends BottomSheet implements NotificationCenter
             });
             final NumberPicker.OnValueChangeListener onValueChangeListener = (picker, oldVal, newVal) -> {
                 try {
-                    container.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP, HapticFeedbackConstants.FLAG_IGNORE_GLOBAL_SETTING);
+                    if (!NekoConfig.disableVibration.Bool()) container.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP, HapticFeedbackConstants.FLAG_IGNORE_GLOBAL_SETTING);
                 } catch (Exception ignore) {}
                 AlertsCreator.checkScheduleDate(scheduleButtonTextView, scheduleInfoTextView, 7 * 24 * 60 * 60, 2, dayPicker, hourPicker, minutePicker);
             };
@@ -9469,6 +9475,7 @@ public class GroupCallActivity extends BottomSheet implements NotificationCenter
 
         private final int offset;
 
+        private boolean hidden;
         private final long INTERVAL = 180;
         private final Drawable[] pool = new Drawable[6];
         private Drawable realThumb;
@@ -9571,7 +9578,14 @@ public class GroupCallActivity extends BottomSheet implements NotificationCenter
         }
 
         private final RectF rectF = new RectF();
+        public void setHidden(boolean hidden) {
+            this.hidden = hidden;
+        }
+
         public boolean draw(Canvas canvas, RectF bounds, float alertProgress) {
+            if (hidden) {
+                return false;
+            }
             boolean stopped = false;
             final float pad = dp(6);
             rectF.set(bounds);
@@ -9711,6 +9725,13 @@ public class GroupCallActivity extends BottomSheet implements NotificationCenter
             loading = emojis == null;
             for (int i = 0; i < 4; ++i) {
                 this.slots[i].set(emojis == null ? null : emojis[i]);
+            }
+            invalidate();
+        }
+
+        public void setEmojiHidden(boolean hidden) {
+            for (int i = 0; i < slots.length; ++i) {
+                slots[i].setHidden(hidden);
             }
             invalidate();
         }
@@ -10425,7 +10446,7 @@ public class GroupCallActivity extends BottomSheet implements NotificationCenter
         final float heightOfInputView = animatorMessageInputHeight.getFactor();
         final float heightOfKeyboard = windowInsetsStateHolder.getAnimatedMaxBottomInset() - containerView.getPaddingBottom();
         final float reactionsLayoutHeight = dp(68) * animatorMessageIsEmpty.getFloatValue();
-        
+
         final float imeOffset = -(heightOfKeyboard + heightOfInputView + reactionsLayoutHeight + dp(10));
         final float defaultOffset;
 

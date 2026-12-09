@@ -115,6 +115,7 @@ public class StickerSetNameCell extends FrameLayout {
         editView.setVisibility(View.GONE);
 
         urlTextView = new TextView(context);
+        AndroidUtilities.applyCustomRegularFont(urlTextView);
         ThemeBind.textColor(urlTextView, isGlassDesign ? ThemeBind.alpha(Theme.key_glass_defaultIcon, (int) (255 * 0.6f)) : ThemeBind.of(Theme.key_chat_emojiPanelStickerSetName), resourcesProvider);
         urlTextView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 12);
         urlTextView.setEllipsize(TextUtils.TruncateAt.END);
@@ -205,6 +206,14 @@ public class StickerSetNameCell extends FrameLayout {
         editView.setVisibility(View.VISIBLE);
         editView.setText(LocaleController.getString(R.string.EditPack));
         editView.setOnClickListener(whenClickedEdit);
+        editView.setOnLongClickListener(null);
+    }
+
+    public void setCreate(View.OnClickListener whenClickedEdit, View.OnLongClickListener whenLongClickedEdit) {
+        editView.setVisibility(View.VISIBLE);
+        editView.setText(LocaleController.getString(R.string.Create).toLowerCase());
+        editView.setOnClickListener(whenClickedEdit);
+        editView.setOnLongClickListener(whenLongClickedEdit);
     }
 
     public void setHeaderOnClick(View.OnClickListener listener) {

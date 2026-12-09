@@ -37,6 +37,8 @@ import java.util.concurrent.atomic.AtomicInteger;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
+import xyz.nextalone.nagram.NaConfig;
+
 public class SearchAdapterHelper {
 
     public static class HashtagObject {
