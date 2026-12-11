@@ -165,10 +165,6 @@
     <string name="IconReplacementSolar">Ikony słoneczne autorstwa @Design480</string>
     <string name="DebugMenuEnableInvoicePayment">Włącz płatności za pomocą faktur</string>
     <string name="DebugMenuDisableInvoicePayment">Wyłącz płatności za pomocą faktur</string>
-    <string name="DebugMenuUseCamera2Api">Użyj Camera 2 API</string>
-    <string name="DebugMenuUseOldCamera1Api">Użyj starego Camera 1 API</string>
-    <string name="DebugMenuUseCpuBlur">Powrót do rozmycia CPU</string>
-    <string name="DebugMenuUseNewGpuBlur">Użyj nowego rozmycia GPU</string>
     <string name="DebugMenuEnableAdaptableColorInBrowser">Włącz adaptacyjne kolory przeglądarki</string>
     <string name="DebugMenuDisableAdaptableColorInBrowser">Wyłącz adaptacyjne kolory przeglądarki</string>
     <string name="DebugMenuEnableVideoQualitiesDebug">Włącz debugowanie jakości wideo</string>

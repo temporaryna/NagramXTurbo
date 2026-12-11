@@ -165,10 +165,6 @@
     <string name="IconReplacementSolar">Ikon Solar oleh @Design480</string>
     <string name="DebugMenuEnableInvoicePayment">Aktifkan Pembayaran Tagihan</string>
     <string name="DebugMenuDisableInvoicePayment">Nonaktifkan Pembayaran Tagihan</string>
-    <string name="DebugMenuUseCamera2Api">Gunakan API Camera 2</string>
-    <string name="DebugMenuUseOldCamera1Api">Gunakan API lama Camera 1</string>
-    <string name="DebugMenuUseCpuBlur">Kembali ke CPU Buram</string>
-    <string name="DebugMenuUseNewGpuBlur">Gunakan Pemburaman GPU Baru</string>
     <string name="DebugMenuEnableAdaptableColorInBrowser">Aktifkan warna adaptif peramban</string>
     <string name="DebugMenuDisableAdaptableColorInBrowser">Nonaktifkan warna adaptif peramban</string>
     <string name="DebugMenuEnableVideoQualitiesDebug">Aktifkan debug kualitas video</string>

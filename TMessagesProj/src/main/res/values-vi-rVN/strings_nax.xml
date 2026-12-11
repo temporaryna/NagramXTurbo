@@ -156,10 +156,6 @@
     <string name="IconReplacementSolar">Biểu tượng Solar từ @Design480</string>
     <string name="DebugMenuEnableInvoicePayment">Bật thanh toán hóa đơn</string>
     <string name="DebugMenuDisableInvoicePayment">Tắt thanh toán hóa đơn</string>
-    <string name="DebugMenuUseCamera2Api">Sử dụng API Camera 2</string>
-    <string name="DebugMenuUseOldCamera1Api">Sử dụng API Camera 1 cũ</string>
-    <string name="DebugMenuUseCpuBlur">Quay lại CPU Blur</string>
-    <string name="DebugMenuUseNewGpuBlur">Sử dụng GPU Blur mới</string>
     <string name="DebugMenuEnableAdaptableColorInBrowser">Bật màu trình duyệt thích ứng</string>
     <string name="DebugMenuDisableAdaptableColorInBrowser">Tắt màu trình duyệt thích ứng</string>
     <string name="DebugMenuEnableVideoQualitiesDebug">Bật gỡ lỗi chất lượng video</string>

@@ -165,10 +165,6 @@
     <string name="IconReplacementSolar">Solar 图标</string>
     <string name="DebugMenuEnableInvoicePayment">启用发票支付</string>
     <string name="DebugMenuDisableInvoicePayment">禁用发票支付</string>
-    <string name="DebugMenuUseCamera2Api">使用 Camera 2 API</string>
-    <string name="DebugMenuUseOldCamera1Api">使用旧的 Camera 1 API</string>
-    <string name="DebugMenuUseCpuBlur">回退到 CPU 模糊</string>
-    <string name="DebugMenuUseNewGpuBlur">使用新的 GPU 模糊</string>
     <string name="DebugMenuEnableAdaptableColorInBrowser">启用自适应浏览器颜色</string>
     <string name="DebugMenuDisableAdaptableColorInBrowser">禁用自适应浏览器颜色</string>
     <string name="DebugMenuEnableVideoQualitiesDebug">启用视频质量调试</string>

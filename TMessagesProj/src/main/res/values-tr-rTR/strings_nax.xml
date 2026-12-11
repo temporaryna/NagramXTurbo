@@ -165,10 +165,6 @@
     <string name="IconReplacementSolar">\@Design480 Tarafından Solar Simgeleri</string>
     <string name="DebugMenuEnableInvoicePayment">Fatura Ödemesini Etkinleştir</string>
     <string name="DebugMenuDisableInvoicePayment">Fatura Ödemesini Devre Dışı Bırak</string>
-    <string name="DebugMenuUseCamera2Api">Camera 2 API Kullan</string>
-    <string name="DebugMenuUseOldCamera1Api">Eski Camera 1 API Kullan</string>
-    <string name="DebugMenuUseCpuBlur">CPU Bulanıklığına Dön</string>
-    <string name="DebugMenuUseNewGpuBlur">Yeni GPU Bulanıklığını Kullan</string>
     <string name="DebugMenuEnableAdaptableColorInBrowser">Tarayıcıda uyarlanabilir renkleri etkinleştir</string>
     <string name="DebugMenuDisableAdaptableColorInBrowser">Tarayıcıda uyarlanabilir renkleri devre dışı bırak</string>
     <string name="DebugMenuEnableVideoQualitiesDebug">Video kaliteleri hata ayıklamasını etkinleştir</string>

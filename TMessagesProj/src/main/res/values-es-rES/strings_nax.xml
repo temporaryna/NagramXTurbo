@@ -165,10 +165,6 @@
     <string name="IconReplacementSolar">Iconos solares por @Design480</string>
     <string name="DebugMenuEnableInvoicePayment">Habilitar Pago de Factura</string>
     <string name="DebugMenuDisableInvoicePayment">Deshabilitar Pago de Factura</string>
-    <string name="DebugMenuUseCamera2Api">Usar API de Cámara 2</string>
-    <string name="DebugMenuUseOldCamera1Api">Usar la API antigua de Cámara 1</string>
-    <string name="DebugMenuUseCpuBlur">Volver al Desenfoque de CPU</string>
-    <string name="DebugMenuUseNewGpuBlur">Usar Nuevo Desenfoque de GPU</string>
     <string name="DebugMenuEnableAdaptableColorInBrowser">Habilitar colores adaptables del navegador</string>
     <string name="DebugMenuDisableAdaptableColorInBrowser">Desactivar colores de navegador adaptativos</string>
     <string name="DebugMenuEnableVideoQualitiesDebug">Activar la depuración de calidades de video</string>

@@ -78,10 +78,6 @@
     <string name="DebugMenuMakeMemoryDump">Crear volcado de memoria</string>
     <string name="DebugMenuReloadAppConfig">Recargar configuración de la aplicación</string>
     <string name="DebugMenuShowFrameMetrics">Mostrar métricas de fotogramas</string>
-    <string name="DebugMenuUseCamera2Api">Usar API Camera 2</string>
-    <string name="DebugMenuUseCpuBlur">Volver al desenfoque por CPU</string>
-    <string name="DebugMenuUseNewGpuBlur">Usar nuevo desenfoque por GPU</string>
-    <string name="DebugMenuUseOldCamera1Api">Usar antigua API Camera 1</string>
     <string name="DeepLTranslateKey">Clave de API de DeepL</string>
     <string name="DeepLTranslateKeyNotice">Configura la clave de API de DeepL; deja en blanco para usar las credenciales integradas.</string>
     <string name="DefaultScheduleDelay">Retardo por defecto</string>

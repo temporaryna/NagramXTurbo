@@ -28,10 +28,6 @@
     <string name="DebugMenuMakeMemoryDump">إنشاء تفريغ للذاكرة</string>
     <string name="DebugMenuReloadAppConfig">إعادة تحميل تكوين التطبيق</string>
     <string name="DebugMenuShowFrameMetrics">إظهار مقاييس الإطارات</string>
-    <string name="DebugMenuUseCamera2Api">استخدام Camera 2 API</string>
-    <string name="DebugMenuUseCpuBlur">العودة إلى تمويه CPU</string>
-    <string name="DebugMenuUseNewGpuBlur">استخدام تمويه GPU الجديد</string>
-    <string name="DebugMenuUseOldCamera1Api">استخدام Camera 1 API القديم</string>
     <string name="DeepLTranslateKey">مفتاح DeepL API</string>
     <string name="DeepLTranslateKeyNotice">قم بإعداد مفتاح DeepL API، اتركه فارغًا لاستخدام بيانات الاعتماد المضمنة.</string>
     <string name="DefaultScheduleDelay">التأخير الافتراضي</string>

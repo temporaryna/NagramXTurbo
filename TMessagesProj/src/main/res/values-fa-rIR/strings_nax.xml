@@ -165,10 +165,6 @@
     <string name="IconReplacementSolar">آیکون‌های Solar توسط @Design480</string>
     <string name="DebugMenuEnableInvoicePayment">فعال کردن پرداخت فاکتور</string>
     <string name="DebugMenuDisableInvoicePayment">غیرفعال کردن پرداخت فاکتور</string>
-    <string name="DebugMenuUseCamera2Api">استفاده از Camera 2 API</string>
-    <string name="DebugMenuUseOldCamera1Api">استفاده از Camera 1 API قدیمی</string>
-    <string name="DebugMenuUseCpuBlur">بازگشت به تاری CPU</string>
-    <string name="DebugMenuUseNewGpuBlur">استفاده از تاری جدید GPU</string>
     <string name="DebugMenuEnableAdaptableColorInBrowser">فعال کردن رنگ‌های تطبیقی مرورگر</string>
     <string name="DebugMenuDisableAdaptableColorInBrowser">غیرفعال کردن رنگ‌های تطبیقی مرورگر</string>
     <string name="DebugMenuEnableVideoQualitiesDebug">فعال کردن اشکال‌زدایی کیفیت ویدیو</string>

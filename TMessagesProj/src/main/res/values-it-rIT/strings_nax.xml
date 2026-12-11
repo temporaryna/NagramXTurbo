@@ -165,10 +165,6 @@
     <string name="IconReplacementSolar">Solar Icons di @Design480</string>
     <string name="DebugMenuEnableInvoicePayment">Abilita pagamento fatture</string>
     <string name="DebugMenuDisableInvoicePayment">Disabilita pagamento fatture</string>
-    <string name="DebugMenuUseCamera2Api">Utilizza Camera API 2</string>
-    <string name="DebugMenuUseOldCamera1Api">Utilizza la vecchia Camera API 1</string>
-    <string name="DebugMenuUseCpuBlur">Torna a CPU Blur</string>
-    <string name="DebugMenuUseNewGpuBlur">Usa la nuova GPU Blur</string>
     <string name="DebugMenuEnableAdaptableColorInBrowser">Abilita colori adattivi del browser</string>
     <string name="DebugMenuDisableAdaptableColorInBrowser">Disabilita colori adattivi del browser</string>
     <string name="DebugMenuEnableVideoQualitiesDebug">Abilita debug qualità video</string>

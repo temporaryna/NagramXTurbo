@@ -165,10 +165,6 @@
     <string name="IconReplacementSolar">Solar Icons by @Design480</string>
     <string name="DebugMenuEnableInvoicePayment">청구서 결제 활성화</string>
     <string name="DebugMenuDisableInvoicePayment">청구서 결제 비활성화</string>
-    <string name="DebugMenuUseCamera2Api">Camera 2 API 사용</string>
-    <string name="DebugMenuUseOldCamera1Api">이전 Camera 1 API 사용</string>
-    <string name="DebugMenuUseCpuBlur">CPU 블러로 되돌리기</string>
-    <string name="DebugMenuUseNewGpuBlur">새 GPU 블러 사용</string>
     <string name="DebugMenuEnableAdaptableColorInBrowser">브라우저 적응형 색상 활성화</string>
     <string name="DebugMenuDisableAdaptableColorInBrowser">브라우저 적응형 색상 비활성화</string>
     <string name="DebugMenuEnableVideoQualitiesDebug">동영상 화질 디버그 활성화</string>

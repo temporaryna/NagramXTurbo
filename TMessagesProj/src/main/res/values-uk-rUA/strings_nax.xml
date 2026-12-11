@@ -165,10 +165,6 @@
     <string name="IconReplacementSolar">Значки Solar від @Design480</string>
     <string name="DebugMenuEnableInvoicePayment">Включити оплату за рахунками</string>
     <string name="DebugMenuDisableInvoicePayment">Вимкнути оплату за рахунками</string>
-    <string name="DebugMenuUseCamera2Api">Використовувати камеру 2 API</string>
-    <string name="DebugMenuUseOldCamera1Api">Використовувати стару камеру 1 API</string>
-    <string name="DebugMenuUseCpuBlur">Повернутися до розмиття CPU</string>
-    <string name="DebugMenuUseNewGpuBlur">Використовувати нове розмиття на GPU</string>
     <string name="DebugMenuEnableAdaptableColorInBrowser">Увімкнути адаптивні кольори браузера</string>
     <string name="DebugMenuDisableAdaptableColorInBrowser">Вимкнути адаптивні кольори браузера</string>
     <string name="DebugMenuEnableVideoQualitiesDebug">Увімкнути налагодження якості відео</string>
