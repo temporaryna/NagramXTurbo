@@ -1,25 +1,34 @@
-.idea/
-.gradle/
+.gradle
+.idea
+.kotlin
+.vscode
+*.aar
+*.so
+*.iml
+**/.DS_Store
 build/
 obj/
-*.iml
 local.properties
 TMessagesProj/.cxx/
 TMessagesProj/jniLibs/
 TMessagesProj/jniRes/
-**/.DS_Store
+TMessagesProj/afat/
 
-# Firebase config — never commit (migrate to GOOGLE_SERVICES secret)
-TMessagesProj/google-services.json
+# Signing secrets & build artifacts — never commit
 *.jks
 *.keystore
 keystore.properties
-TMessagesProj/afat/
-TMessagesProj_App/afat/
-TMessagesProj_AppHockeyApp/afat/
-TMessagesProj_AppStandalone/afat/
-TMessagesProj_AppHuawei/afat/
+TMessagesProj/release/
+
+# IDE artifacts (Eclipse)
+**/.project
+**/.classpath
+**/.settings/
+
+# Firebase config — never commit (migrate to GOOGLE_SERVICES secret)
+TMessagesProj/google-services.json
 TMessagesProj/jni/ffmpeg/build_android
 
-# Working docs stay local
-docs/spec/
+# Local temp environment
+temp/
+*.swp

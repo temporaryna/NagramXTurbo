@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 
 <account-authenticator xmlns:android="http://schemas.android.com/apk/res/android"
-    android:accountType="org.telegram.messenger"
-    android:icon="@drawable/ic_launcher_dr"
-    android:smallIcon="@drawable/ic_launcher_dr"
+    android:accountType="nu.gpu.nagramxturbo"
+    android:icon="@mipmap/ic_launcher_turbo"
+    android:smallIcon="@mipmap/ic_launcher_turbo"
     android:label="@string/AppName"
     android:accountPreferences="@xml/auth_menu"/>
