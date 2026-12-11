@@ -1257,7 +1257,6 @@
     <string name="RoundVideoGeneralInfo">يُستخدم 60 FPS فقط عندما تدعم كلتا الكاميرتين الأمامية والخلفية ذلك. وإلا سيعود التسجيل إلى 30 FPS.</string>
     <string name="RoundVideoOutputResolution">دقة الإخراج</string>
     <string name="RoundVideoSettings">الفيديو الدائري</string>
-    <string name="RoundVideoUseNewRecorder">استخدام مسجل Camera2</string>
     <string name="UseProxyWeb">WEB Proxy</string>
     <string name="UseProxyWebInfo">يستخدم WEB proxy صفحة HTTPS داخل WebView خاص. أدخل اسم مضيف بدون مخطط أو مسار وسر MTProxy مكوّن من 16 بايت. يتطلب إثبات المفهوم هذا إصدارًا حديثًا من Android System WebView وهو مخصص للاختبار في المقدمة.</string>
 </resources>

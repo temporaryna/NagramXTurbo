@@ -14,7 +14,6 @@
     <string name="RoundVideoGeneralInfo">60 FPS chỉ được sử dụng khi cả camera trước và sau đều hỗ trợ. Nếu không, quá trình ghi sẽ chuyển về 30 FPS.</string>
     <string name="RoundVideoOutputResolution">Độ phân giải đầu ra</string>
     <string name="RoundVideoSettings">Video tròn</string>
-    <string name="RoundVideoUseNewRecorder">Sử dụng trình ghi Camera2</string>
     <string name="UseProxyWeb">WEB Proxy</string>
     <string name="UseProxyWebInfo">WEB proxy sử dụng trang HTTPS bên trong WebView riêng tư. Nhập tên máy chủ không có giao thức hoặc đường dẫn và mã bí mật MTProxy 16 byte. Bản thử nghiệm này yêu cầu Android System WebView mới nhất và chỉ nhằm mục đích thử nghiệm ở nền trước.</string>
 </resources>

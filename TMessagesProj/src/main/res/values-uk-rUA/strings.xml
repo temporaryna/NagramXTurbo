@@ -14,7 +14,6 @@
     <string name="RoundVideoGeneralInfo">60 FPS використовується, лише якщо і передня, і задня камери це підтримують. В іншому разі запис перемикається на 30 FPS.</string>
     <string name="RoundVideoOutputResolution">Вихідна роздільна здатність</string>
     <string name="RoundVideoSettings">Відеоповідомлення</string>
-    <string name="RoundVideoUseNewRecorder">Запис через Camera2</string>
     <string name="UseProxyWeb">WEB Proxy</string>
     <string name="UseProxyWebInfo">WEB Proxy використовує HTTPS-сторінку в приватному WebView. Введіть ім\'я хоста без схеми чи шляху та 16-байтовий секрет MTProxy. Ця експериментальна функція потребує актуального Android System WebView і призначена для тестування на передньому плані.</string>
 </resources>

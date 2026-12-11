@@ -1330,7 +1330,6 @@
     <string name="RoundVideoGeneralInfo">60 FPS se usa solo cuando tanto la cámara frontal como la trasera lo admiten. De lo contrario, la grabación cambia a 30 FPS.</string>
     <string name="RoundVideoOutputResolution">Resolución de salida</string>
     <string name="RoundVideoSettings">Video circular</string>
-    <string name="RoundVideoUseNewRecorder">Usar grabador Camera2</string>
     <string name="UseProxyWeb">WEB Proxy</string>
     <string name="UseProxyWebInfo">WEB Proxy usa una página HTTPS dentro de un WebView privado. Ingresa un nombre de host sin esquema ni ruta y un secreto de MTProxy de 16 bytes. Esta prueba de concepto requiere un Android System WebView actualizado y está destinada a pruebas en primer plano.</string>
 </resources>

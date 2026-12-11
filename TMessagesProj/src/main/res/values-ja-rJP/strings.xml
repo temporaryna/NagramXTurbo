@@ -14,7 +14,6 @@
     <string name="RoundVideoGeneralInfo">60 FPSは前面カメラと背面カメラの両方が対応している場合のみ使用されます。それ以外の場合は30 FPSで録画されます。</string>
     <string name="RoundVideoOutputResolution">出力解像度</string>
     <string name="RoundVideoSettings">動画メッセージ</string>
-    <string name="RoundVideoUseNewRecorder">Camera2レコーダーを使用</string>
     <string name="UseProxyWeb">WEB Proxy</string>
     <string name="UseProxyWebInfo">WEB ProxyはプライベートWebView内のHTTPSページを使用します。スキームやパスを含まないホスト名と16バイトのMTProxyシークレットを入力してください。この概念実証機能には最新のAndroid System WebViewが必要で、フォアグラウンドでのテストを想定しています。</string>
 </resources>

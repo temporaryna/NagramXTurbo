@@ -1150,7 +1150,6 @@
     <string name="RoundVideoGeneralInfo">전면 및 후면 카메라가 모두 지원하는 경우에만 60 FPS가 사용됩니다. 그렇지 않으면 30 FPS로 녹화됩니다.</string>
     <string name="RoundVideoOutputResolution">출력 해상도</string>
     <string name="RoundVideoSettings">원형 동영상</string>
-    <string name="RoundVideoUseNewRecorder">Camera2 레코더 사용</string>
     <string name="UseProxyWeb">WEB Proxy</string>
     <string name="UseProxyWebInfo">WEB Proxy는 비공개 WebView 내의 HTTPS 페이지를 사용합니다. 스킴이나 경로 없이 호스트 이름과 16바이트 MTProxy 시크릿을 입력하세요. 이 개념 증명 기능은 최신 Android System WebView가 필요하며 포그라운드 테스트용입니다.</string>
 </resources>
