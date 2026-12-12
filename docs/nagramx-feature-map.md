@@ -70,6 +70,7 @@
 - notification icons (res/raw Turbo-набор + tools/icons)
 - remote-config: `#emojiv2` / `#pagepreview` / `#update*` (манифесты msgID ↔ канал)
 - Neko/Turbo строки: `strings_*.xml` (values + values-ru) + buildSrc include-инпуты
+- WidgetConformance: активность org.telegram.ui.WidgetConformanceActivity (экспорт для adb, гейт BuildVars.DEBUG_PRIVATE_VERSION), набор — widget-sandbox packages/conformance; экран Asleep останавливает кадры рендера — проверка только user'ом (device-контракт stacks/android.md).
 
 ## Инфра-зоны мерджа (не фичи, но конфликтуют)
 
