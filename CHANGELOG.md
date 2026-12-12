@@ -4,6 +4,9 @@ Differences between Nagram X Turbo and [Nagram X](https://github.com/risin42/Nag
 
 ## Upstream
 
+Synced with Telegram 13.4.6. User-visible from upstream since 13.2.2:
+- The base is now the official Telegram 13.4.6 source — all upstream changes since 13.2.2 are included; the Turbo layer is carried over on the new base
+
 Synced with Telegram 13.2.2. User-visible from upstream since 13.2.1:
 - Calls: connection setup is faster and more reliable — call signaling data is delivered immediately instead of waiting for the UI queue
 - Round video messages (camera circles): recording pipeline reworked — more stable recording and playback
@@ -155,6 +158,9 @@ Synced with Telegram 13.0.3. User-visible from upstream since 13.0.2:
 - Builds for `arm64-v8a` (64-bit) and `armeabi-v7a` (32-bit); in-app update auto-picks the matching APK by device arch
 
 ## Fixes
+- Fixed: regional translations are complete again (fully translated locales no longer fall back to the base language)
+- Fixed: custom emoji packs no longer disappear after a pack refresh
+- Fixed: voice recording stops reliably when the record button is released
 - Message menu: the separator and the bottom row of action buttons (reply/copy/forward) no longer detach from the popup — with a large font they could stay below the menu
 - Share sheet: the outline around the active folder tab is no longer cut off at the top and bottom
 - Folder tabs: with only a few folders the title, icon and counter sit centered in each tab, and the highlight stays inside the row and no longer jumps at the end of a tab switch
