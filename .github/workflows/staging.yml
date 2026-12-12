@@ -42,7 +42,12 @@ jobs:
         with:
           submodules: recursive
       - name: Apply media submodule patch
-        run: git -C TMessagesProj_Modules/media apply "$GITHUB_WORKSPACE/docs/patches/0001-drop-legacy-kotlin-android-apply-for-AGP9-built-in-K.patch"
+        run: |
+          if [ -f TMessagesProj_Modules/media/libraries/common_ktx/build.gradle ]; then
+            git -C TMessagesProj_Modules/media apply "$GITHUB_WORKSPACE/docs/patches/0001-drop-legacy-kotlin-android-apply-for-AGP9-built-in-K.patch"
+          else
+            echo "media patch skipped: legacy build.gradle targets absent at this pin (kts-based modules)"
+          fi
       - name: Create missing media3 consumer proguard files
         run: for m in container database decoder exoplayer_dash exoplayer_hls session effect muxer transformer inspector inspector_frame; do touch "TMessagesProj_Modules/media/libraries/$m/proguard-rules.txt"; done
       - name: Set up JDK
