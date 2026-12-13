@@ -26,6 +26,14 @@ jobs:
   build:
     name: Gradle Build
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { abi: arm64-v8a, base: false, artifact: Staging-arm64-v8a }
+          - { abi: armeabi-v7a, base: false, artifact: Staging-armeabi-v7a }
+          - { abi: arm64-v8a, base: true, artifact: StagingBase-arm64-v8a }
+          - { abi: armeabi-v7a, base: true, artifact: StagingBase-armeabi-v7a }
     outputs:
       build_timestamp: ${{ steps.staging_build_step.outputs.build_timestamp }}
       version_name: ${{ steps.staging_build_step.outputs.version_name }}
@@ -35,7 +43,7 @@ jobs:
       CCACHE_HARDLINK: "true"
       CCACHE_NOHASHDIR: "true"
       CCACHE_MAXSIZE: "8G"
-      NATIVE_TARGET: "arm64-v8a,armeabi-v7a"
+      NATIVE_TARGET: ${{ matrix.abi }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -62,7 +70,9 @@ jobs:
           append-timestamp: false
           max-size: 8G
           key: ccache-v2-${{ runner.os }}-${{ hashFiles('TMessagesProj/jni/CMakeLists.txt', 'TMessagesProj/build.gradle', 'buildSrc/**') }}
-          restore-keys: ccache-v2-${{ runner.os }}-
+          restore-keys: |
+            ccache-v2-${{ runner.os }}-
+            ccache-
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
       - name: Set up Android SDK Tools
@@ -92,9 +102,13 @@ jobs:
           cat gradle.properties
       - name: Staging Build
         id: staging_build_step
+        if: ${{ !matrix.base || github.event.inputs.upload != 'y' }}
         env:
           COMMIT_ID: ${{ github.sha }}
           TURBO_BUILD_NUMBER: ${{ vars.TURBO_BUILD_NUMBER }}
+          MATRIX_ABI: ${{ matrix.abi }}
+          MATRIX_BASE: ${{ matrix.base }}
+          BASE_FLAG: ${{ matrix.base && '-PTURBO_BASE=1' || '' }}
         run: |
           if [ -z "$TURBO_BUILD_NUMBER" ]; then
             echo "::error::TURBO_BUILD_NUMBER repo variable is unset — failing closed to avoid version regression. Set: gh variable set TURBO_BUILD_NUMBER --body <N> -R temporaryna/NagramXTurbo"
@@ -102,17 +116,30 @@ jobs:
           fi
           export LOCAL_PROPERTIES="${{ secrets.LOCAL_PROPERTIES }}"
           export BUILD_TIMESTAMP=$(git log -1 --format=%ct)
-          echo "build_timestamp=$BUILD_TIMESTAMP" >> "$GITHUB_OUTPUT"
+          if [ "$MATRIX_BASE" != "true" ]; then
+            echo "build_timestamp=$BUILD_TIMESTAMP" >> "$GITHUB_OUTPUT"
+          fi
           echo "Turbo build: T${TURBO_BUILD_NUMBER}"
-          ./gradlew --build-cache TMessagesProj:assembleStaging
+          ./gradlew --build-cache TMessagesProj:assembleStaging $BASE_FLAG
 
-          APK=$(find TMessagesProj/build/outputs/apk -name '*arm64-v8a*.apk' ! -name '*_base*' | head -1)
+          if [ "$MATRIX_BASE" = "true" ]; then
+            APK=$(find TMessagesProj/build/outputs/apk -name "*${MATRIX_ABI}*.apk" -name '*_base*' | head -1)
+          else
+            APK=$(find TMessagesProj/build/outputs/apk -name "*${MATRIX_ABI}*.apk" ! -name '*_base*' | head -1)
+          fi
           APK=$(dirname $APK)
           echo "APK=$APK" >> $GITHUB_ENV
-          APK_FILE=$(find "$APK" -name '*arm64-v8a*.apk' ! -name '*_base*' | head -1)
-          BADGING=$(${ANDROID_HOME}/build-tools/36.0.0/aapt2 dump badging "$APK_FILE")
-          echo "version_name=$(echo "$BADGING" | sed -n "s/.*versionName='\([^']*\).*/\1/p" | head -1)" >> "$GITHUB_OUTPUT"
-          echo "version_code=$(echo "$BADGING" | sed -n "s/.*versionCode='\([0-9]*\)'.*/\1/p" | head -1)" >> "$GITHUB_OUTPUT"
+          if [ "$MATRIX_BASE" = "true" ]; then
+            APK_FILE=$(find "$APK" -name "*${MATRIX_ABI}*.apk" -name '*_base*' | head -1)
+          else
+            APK_FILE=$(find "$APK" -name "*${MATRIX_ABI}*.apk" ! -name '*_base*' | head -1)
+          fi
+          if [ "$MATRIX_BASE" != "true" ]; then
+            BADGING=$(${ANDROID_HOME}/build-tools/36.0.0/aapt2 dump badging "$APK_FILE")
+            echo "version_name=$(echo "$BADGING" | sed -n "s/.*versionName='\([^']*\).*/\1/p" | head -1)" >> "$GITHUB_OUTPUT"
+            echo "version_code=$(echo "$BADGING" | sed -n "s/.*versionCode='\([0-9]*\)'.*/\1/p" | head -1)" >> "$GITHUB_OUTPUT"
+          fi
+          if [ "$MATRIX_ABI" = "arm64-v8a" ] && [ "$MATRIX_BASE" != "true" ]; then
           python3 - "$APK_FILE" <<'PY'
           import struct, sys, zipfile
           thresholds = {"en": 10000, "it": 2000, "it_it": 2000, "es": 2000, "es_es": 2000}
@@ -136,24 +163,12 @@ jobs:
                   sys.exit(1)
               print("Localization binaries OK")
           PY
+          fi
       - uses: actions/upload-artifact@v4
+        if: ${{ !matrix.base || github.event.inputs.upload != 'y' }}
         with:
-          name: Staging
+          name: ${{ matrix.artifact }}
           path: ${{ env.APK }}
-      - name: Staging Base Build
-        if: github.event.inputs.upload != 'y'
-        env:
-          COMMIT_ID: ${{ github.sha }}
-          TURBO_BUILD_NUMBER: ${{ vars.TURBO_BUILD_NUMBER }}
-          BUILD_TIMESTAMP: ${{ steps.staging_build_step.outputs.build_timestamp }}
-        run: |
-          export LOCAL_PROPERTIES="${{ secrets.LOCAL_PROPERTIES }}"
-          ./gradlew --build-cache TMessagesProj:assembleStaging -PTURBO_BASE=1
-      - uses: actions/upload-artifact@v4
-        if: github.event.inputs.upload != 'y'
-        with:
-          name: StagingBase
-          path: ${{ env.APK }}/*_base*.apk
   upload:
     name: Upload staging
     if: github.event.inputs.upload != 'y'
