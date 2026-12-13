@@ -42,6 +42,8 @@ jobs:
       CCACHE_COMPILERCHECK: "%compiler% -dumpmachine; %compiler% -dumpversion"
       CCACHE_HARDLINK: "true"
       CCACHE_NOHASHDIR: "true"
+      CCACHE_BASEDIR: ${{ github.workspace }}
+      CCACHE_SLOPPINESS: "include_file_mtime,include_file_ctime,time_macros,pch_defines"
       CCACHE_MAXSIZE: "8G"
       NATIVE_TARGET: ${{ matrix.abi }}
     steps:
@@ -69,8 +71,10 @@ jobs:
         with:
           append-timestamp: false
           max-size: 8G
-          key: ccache-v2-${{ runner.os }}-${{ hashFiles('TMessagesProj/jni/CMakeLists.txt', 'TMessagesProj/build.gradle', 'buildSrc/**') }}
+          key: ccache-v2-${{ runner.os }}-${{ matrix.abi }}-${{ matrix.base }}-${{ hashFiles('TMessagesProj/jni/CMakeLists.txt', 'TMessagesProj/build.gradle', 'buildSrc/**') }}
           restore-keys: |
+            ccache-v2-${{ runner.os }}-${{ matrix.abi }}-${{ matrix.base }}-
+            ccache-v2-${{ runner.os }}-${{ matrix.abi }}-
             ccache-v2-${{ runner.os }}-
             ccache-
       - name: Set up Gradle
