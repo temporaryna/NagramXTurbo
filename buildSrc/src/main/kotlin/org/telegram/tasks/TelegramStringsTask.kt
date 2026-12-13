@@ -407,6 +407,19 @@ abstract class TelegramStringsTask : DefaultTask() {
             )
         }
 
+        // Runtime keeps a bare "zh" locale as "zh" and looks up localization_zh,
+        // but there is no values-zh/ folder — only values-zh-rCN and values-zh-rTW.
+        // Synthesize the plain asset from Simplified Chinese alone; regional
+        // variants are never merged (see the fork-layer pass above).
+        if ("zh" !in localizedFilesByTag) {
+            localizedFilesByTag["zh-CN"]?.let { simplifiedFiles ->
+                addLocalization(
+                    files = simplifiedFiles,
+                    languageTag = "zh"
+                )
+            }
+        }
+
         return localizations
     }
 
