@@ -27,12 +27,14 @@ abstract class TelegramStringsTask : DefaultTask() {
     companion object {
         private val GENERATED_EXCLUSIONS = setOf(
             "AppName",
-            "AppNameBeta"
+            "AppNameBeta",
+            "NagramX"
         )
 
         private val STABLE_IDS_EXCLUSIONS = setOf(
             "AppName",
-            "AppNameBeta"
+            "AppNameBeta",
+            "NagramX"
         )
 
         private const val STRING_RESOURCE_ID_BASE = 0x7F0FFFFE
@@ -405,19 +407,6 @@ abstract class TelegramStringsTask : DefaultTask() {
                 files = merged,
                 languageTag = languageTag
             )
-        }
-
-        // Runtime keeps a bare "zh" locale as "zh" and looks up localization_zh,
-        // but there is no values-zh/ folder — only values-zh-rCN and values-zh-rTW.
-        // Synthesize the plain asset from Simplified Chinese alone; regional
-        // variants are never merged (see the fork-layer pass above).
-        if ("zh" !in localizedFilesByTag) {
-            localizedFilesByTag["zh-CN"]?.let { simplifiedFiles ->
-                addLocalization(
-                    files = simplifiedFiles,
-                    languageTag = "zh"
-                )
-            }
         }
 
         return localizations
