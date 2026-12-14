@@ -248,4 +248,5 @@
     <string name="OnlineStatusModeOff">Wyłączone</string>
     <string name="OnlineStatusModeOnline">Tylko online</string>
     <string name="OnlineStatusModeOnlineAndRecent">Online + ostatnio</string>
+    <string name="DisableFolderSwipeSwitching">Wyłącz przesuwanie między zakładkami folderów</string>
 </resources>

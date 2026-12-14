@@ -246,4 +246,5 @@
     <string name="OnlineStatusModeOff">Disattivata</string>
     <string name="OnlineStatusModeOnline">Solo online</string>
     <string name="OnlineStatusModeOnlineAndRecent">Online + recenti</string>
+    <string name="DisableFolderSwipeSwitching">Disattiva lo scorrimento tra le schede delle cartelle</string>
 </resources>

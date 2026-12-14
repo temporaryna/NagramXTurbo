@@ -247,4 +247,5 @@
     <string name="OnlineStatusModeOff">Off</string>
     <string name="OnlineStatusModeOnline">Online only</string>
     <string name="OnlineStatusModeOnlineAndRecent">Online + recent</string>
+    <string name="DisableFolderSwipeSwitching">Disable swipe between folders</string>
 </resources>

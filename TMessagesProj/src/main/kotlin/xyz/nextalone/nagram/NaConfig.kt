@@ -1605,6 +1605,12 @@ object NaConfig {
             ConfigItem.configTypeBool,
             true
         )
+    val disableFolderSwipeSwitching =
+        addConfig(
+            "DisableFolderSwipeSwitching",
+            ConfigItem.configTypeBool,
+            false
+        )
     val disableAvatarBlur =
         addConfig(
             "DisableAvatarBlur",

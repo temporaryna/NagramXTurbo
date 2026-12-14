@@ -1375,6 +1375,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             if (
                     parentLayout != null &&
                             filterTabsView != null && !filterTabsView.isEditing() &&
+                            !NaConfig.INSTANCE.getDisableFolderSwipeSwitching().Bool() &&
                             !searching &&
                             !rightSlidingDialogContainer.hasFragment() &&
                             !parentLayout.checkTransitionAnimation() && !parentLayout.isInPreviewMode() && !parentLayout.isPreviewOpenAnimationInProgress() &&

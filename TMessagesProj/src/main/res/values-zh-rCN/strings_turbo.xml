@@ -246,4 +246,5 @@
     <string name="OnlineStatusModeOff">关闭</string>
     <string name="OnlineStatusModeOnline">仅在线</string>
     <string name="OnlineStatusModeOnlineAndRecent">在线 + 最近</string>
+    <string name="DisableFolderSwipeSwitching">禁用分组标签间滑动</string>
 </resources>

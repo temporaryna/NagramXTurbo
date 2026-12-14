@@ -246,4 +246,5 @@
     <string name="OnlineStatusModeOff">オフ</string>
     <string name="OnlineStatusModeOnline">オンラインのみ</string>
     <string name="OnlineStatusModeOnlineAndRecent">オンライン + 最近</string>
+    <string name="DisableFolderSwipeSwitching">フォルダータブ間のスワイプを無効にする</string>
 </resources>

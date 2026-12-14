@@ -246,4 +246,5 @@
     <string name="OnlineStatusModeOff">خاموش</string>
     <string name="OnlineStatusModeOnline">فقط آنلاین</string>
     <string name="OnlineStatusModeOnlineAndRecent">آنلاین + اخیر</string>
+    <string name="DisableFolderSwipeSwitching">غیرفعال کردن کشیدن بین پوشه‌ها</string>
 </resources>

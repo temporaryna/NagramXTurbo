@@ -246,4 +246,5 @@
     <string name="OnlineStatusModeOff">Kapalı</string>
     <string name="OnlineStatusModeOnline">Yalnızca çevrimiçi</string>
     <string name="OnlineStatusModeOnlineAndRecent">Çevrimiçi + son</string>
+    <string name="DisableFolderSwipeSwitching">Klasör sekmeleri arasında kaydırmayı devre dışı bırak</string>
 </resources>

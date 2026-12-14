@@ -149,6 +149,7 @@ public class TurboSettingsActivity extends BaseNekoXSettingsActivity implements 
     private final AbstractConfigCell folderTabsOutlineRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getFolderTabsOutline()));
     private final AbstractConfigCell folderTabsCounterRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getFolderTabsCounter()));
     private final AbstractConfigCell hideAllTabRow = cellGroup.appendCell(new ConfigCellTextCheck(NekoConfig.hideAllTab));
+    private final AbstractConfigCell disableFolderSwipeSwitchingRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getDisableFolderSwipeSwitching()));
     private final AbstractConfigCell dividerFolders = cellGroup.appendCell(new ConfigCellDivider());
 
     private final AbstractConfigCell headerMainTabs = cellGroup.appendCell(new ConfigCellHeader(getString(R.string.MainTabsSettingsHeader)));

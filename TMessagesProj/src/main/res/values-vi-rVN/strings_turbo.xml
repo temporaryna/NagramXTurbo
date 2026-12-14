@@ -246,4 +246,5 @@
     <string name="OnlineStatusModeOff">Tắt</string>
     <string name="OnlineStatusModeOnline">Chỉ trực tuyến</string>
     <string name="OnlineStatusModeOnlineAndRecent">Trực tuyến + gần đây</string>
+    <string name="DisableFolderSwipeSwitching">Tắt vuốt giữa các tab thư mục</string>
 </resources>

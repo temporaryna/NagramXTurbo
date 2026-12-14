@@ -248,4 +248,5 @@
     <string name="OnlineStatusModeOff">Вимкнено</string>
     <string name="OnlineStatusModeOnline">Лише онлайн</string>
     <string name="OnlineStatusModeOnlineAndRecent">Онлайн + останній</string>
+    <string name="DisableFolderSwipeSwitching">Вимкнути свайп між вкладками папок</string>
 </resources>

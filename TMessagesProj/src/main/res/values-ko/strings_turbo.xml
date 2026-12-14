@@ -246,4 +246,5 @@
     <string name="OnlineStatusModeOff">꺼짐</string>
     <string name="OnlineStatusModeOnline">온라인만</string>
     <string name="OnlineStatusModeOnlineAndRecent">온라인 + 최근</string>
+    <string name="DisableFolderSwipeSwitching">폴더 탭 간 스와이프 비활성화</string>
 </resources>

@@ -250,4 +250,5 @@
     <string name="OnlineStatusModeOff">معطّل</string>
     <string name="OnlineStatusModeOnline">المتصلون فقط</string>
     <string name="OnlineStatusModeOnlineAndRecent">المتصلون + الأخيرون</string>
+    <string name="DisableFolderSwipeSwitching">تعطيل التمرير بين تبويبات المجلدات</string>
 </resources>

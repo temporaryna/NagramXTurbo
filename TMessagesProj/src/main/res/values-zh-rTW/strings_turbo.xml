@@ -246,4 +246,5 @@
     <string name="OnlineStatusModeOff">關閉</string>
     <string name="OnlineStatusModeOnline">僅線上</string>
     <string name="OnlineStatusModeOnlineAndRecent">線上 + 最近</string>
+    <string name="DisableFolderSwipeSwitching">禁用資料夾分頁之間滑動</string>
 </resources>

@@ -246,4 +246,5 @@
     <string name="OnlineStatusModeOff">Desativado</string>
     <string name="OnlineStatusModeOnline">Apenas online</string>
     <string name="OnlineStatusModeOnlineAndRecent">Online + recentes</string>
+    <string name="DisableFolderSwipeSwitching">Desativar o deslize entre abas de pastas</string>
 </resources>
