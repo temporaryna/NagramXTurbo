@@ -241,4 +241,6 @@
     <string name="SingleCornerRadius">Однаково для форумів</string>
     <string name="SingleCornerRadiusAbout">Застосовувати те саме заокруглення до аватарок форумів і спільнот.</string>
     <string name="ShowRecentOnlineStatus">Показувати останній онлайн-статус</string>
+    <string name="MainTabsHideNews">Приховати вкладку «Новини»</string>
+    <string name="NewsHideAds">Приховати рекламу в новинах</string>
 </resources>

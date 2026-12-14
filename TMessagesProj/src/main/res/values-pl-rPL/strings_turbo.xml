@@ -241,4 +241,6 @@
     <string name="SingleCornerRadius">Tak samo dla forów</string>
     <string name="SingleCornerRadiusAbout">Zastosuj to samo zaokrąglenie do awatarów forów i społeczności.</string>
     <string name="ShowRecentOnlineStatus">Pokaż najnowszy status online</string>
+    <string name="MainTabsHideNews">Ukryj kartę Aktualności</string>
+    <string name="NewsHideAds">Ukryj reklamy w Aktualnościach</string>
 </resources>

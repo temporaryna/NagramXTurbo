@@ -239,4 +239,6 @@
     <string name="SingleCornerRadius">Forumlar için aynı şekil</string>
     <string name="SingleCornerRadiusAbout">Forum ve topluluk avatarlarına aynı köşe yuvarlaklığını uygula.</string>
     <string name="ShowRecentOnlineStatus">Son Çevrimiçi Durumu Göster</string>
+    <string name="MainTabsHideNews">Haberler Sekmesini Gizle</string>
+    <string name="NewsHideAds">Haberlerde Reklamları Gizle</string>
 </resources>

@@ -239,4 +239,6 @@
     <string name="SingleCornerRadius">Misma forma para foros</string>
     <string name="SingleCornerRadiusAbout">Aplicar el mismo redondeo a los avatares de foros y comunidades.</string>
     <string name="ShowRecentOnlineStatus">Mostrar estado en línea reciente</string>
+    <string name="MainTabsHideNews">Ocultar pestaña de noticias</string>
+    <string name="NewsHideAds">Ocultar anuncios en noticias</string>
 </resources>

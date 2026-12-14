@@ -179,6 +179,7 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
     private BlurredBackgroundDrawable tabsViewBackground;
     private View fadeView;
     private boolean lastHideContacts = NaConfig.INSTANCE.getMainTabsHideContacts().Bool();
+    private boolean lastHideNews = NaConfig.INSTANCE.getMainTabsHideNews().Bool();
     private boolean lastHideBottomNavigation = NaConfig.INSTANCE.getHideBottomNavigationBar().Bool();
     private boolean dropCallsFragmentAfterPageScroll;
 
@@ -195,7 +196,7 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
         iBlur3SourceColor = new GlassSourceColor();
 
         // the pages are made by these two, and checkOptionalTabs() keeps them, the tabs and the pages together
-        newsTabShown = getMessagesController().newsFeedAllowed();
+        newsTabShown = getMessagesController().effectiveNewsFeedAllowed();
         callsTabShown = getMessagesController().callsTabShown();
 
         Bulletin.Delegate delegate = new Bulletin.Delegate() {
@@ -1103,8 +1104,9 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
     @Override
     public void clearViews() {
         final boolean hideContacts = MainTabsHelper.isContactsTabHidden();
+        final boolean hideNews = MainTabsHelper.isNewsTabHidden();
         final boolean hideBottomNavigation = NaConfig.INSTANCE.getHideBottomNavigationBar().Bool();
-        if (hideContacts != lastHideContacts || hideBottomNavigation != lastHideBottomNavigation) {
+        if (hideContacts != lastHideContacts || hideNews != lastHideNews || hideBottomNavigation != lastHideBottomNavigation) {
             if (viewPager != null) {
                 // Ensure ViewPagerFixed is not left with an out-of-range position on rebuild.
                 viewPager.setPosition(getStartPosition());
@@ -1117,6 +1119,7 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
 
             dropCallsFragmentAfterPageScroll = false;
             lastHideContacts = hideContacts;
+            lastHideNews = hideNews;
             lastHideBottomNavigation = hideBottomNavigation;
             updateTabsViewWidth();
         }
@@ -1315,7 +1318,7 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
 
     /** News or Contacts, Calls or Settings: the tabs and their pages follow the news_feed app config and the user's Calls tab setting. */
     private void checkOptionalTabs() {
-        final boolean news = getMessagesController().newsFeedAllowed();
+        final boolean news = getMessagesController().effectiveNewsFeedAllowed();
         final boolean calls = getMessagesController().callsTabShown();
         final boolean newsChanged = news != newsTabShown, callsChanged = calls != callsTabShown;
         if (!newsChanged && !callsChanged) {

@@ -239,4 +239,6 @@
     <string name="SingleCornerRadius">Cùng hình dạng cho diễn đàn</string>
     <string name="SingleCornerRadiusAbout">Áp dụng cùng độ bo góc cho ảnh đại diện của diễn đàn và cộng đồng.</string>
     <string name="ShowRecentOnlineStatus">Hiển thị trạng thái trực tuyến gần đây của người dùng</string>
+    <string name="MainTabsHideNews">Ẩn thẻ Tin tức</string>
+    <string name="NewsHideAds">Ẩn quảng cáo trong Tin tức</string>
 </resources>

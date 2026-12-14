@@ -33,6 +33,10 @@ public final class MainTabsHelper {
         return NaConfig.INSTANCE.getMainTabsHideContacts().Bool();
     }
 
+    public static boolean isNewsTabHidden() {
+        return NaConfig.INSTANCE.getMainTabsHideNews().Bool();
+    }
+
     public static int getChatsPosition() {
         return 0;
     }

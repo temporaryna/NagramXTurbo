@@ -150,6 +150,7 @@ import tw.nekomimi.nekogram.filters.AyuFilter;
 import tw.nekomimi.nekogram.filters.ReactionFilter;
 import tw.nekomimi.nekogram.helpers.ChatsHelper;
 import tw.nekomimi.nekogram.helpers.LocalNameHelper;
+import tw.nekomimi.nekogram.helpers.MainTabsHelper;
 import tw.nekomimi.nekogram.helpers.MessageHelper;
 import tw.nekomimi.nekogram.utils.AlertUtil;
 import xyz.nextalone.nagram.NaConfig;
@@ -22588,9 +22589,14 @@ public class MessagesController extends BaseController implements NotificationCe
         }
     }
 
+    /** {@link #newsFeedAllowed()} minus the News tab the user hid in Turbo settings: the tab is gone, the feed itself is not. */
+    public boolean effectiveNewsFeedAllowed() {
+        return newsFeedAllowed() && !MainTabsHelper.isNewsTabHidden();
+    }
+
     /** The Calls main tab takes the place of Settings: the user turned it on, and News are not there instead. */
     public boolean callsTabShown() {
-        return getUserConfig().showCallsTab && !newsFeedAllowed();
+        return getUserConfig().showCallsTab && !effectiveNewsFeedAllowed();
     }
 
     /** The speech_to_text app config: on-device speech recognition offered to this user. */

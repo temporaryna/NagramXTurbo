@@ -17,6 +17,8 @@ import org.telegram.tgnet.tl.TL_feed;
 
 import java.util.ArrayList;
 
+import xyz.nextalone.nagram.NaConfig;
+
 public class NewsAds {
 
     /**
@@ -175,6 +177,7 @@ public class NewsAds {
     // MARK: settings
 
     public static int getDesign() {
+        if (NaConfig.INSTANCE.getNewsHideAds().Bool()) return DESIGN_OFF;
         // The feed's ads wear Post only; Card and Banner stay in the code, out of the menu.
         return DESIGN_POST;
     }

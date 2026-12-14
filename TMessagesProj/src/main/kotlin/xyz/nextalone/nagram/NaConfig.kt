@@ -1662,6 +1662,18 @@ object NaConfig {
             ConfigItem.configTypeBool,
             false
         )
+    val mainTabsHideNews =
+        addConfig(
+            "MainTabsHideNews",
+            ConfigItem.configTypeBool,
+            false
+        )
+    val newsHideAds =
+        addConfig(
+            "NewsHideAds",
+            ConfigItem.configTypeBool,
+            false
+        )
     val showNotificationPreviewWhenLocked =
         addConfig(
             "ShowNotificationPreviewWhenLocked",
