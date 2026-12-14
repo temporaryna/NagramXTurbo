@@ -785,9 +785,14 @@ void ConnectionsManager::onConnectionClosed(Connection *connection, int reason) 
                     maxTimeout = 20;
                 }
                 if (disconnectTimeoutAmount >= maxTimeout) {
-                    if (!connection->hasUsefullData()) {
+                    if (!connection->hasUsefullData() && datacenter->isUsingTempAddresses() && datacenter->isTempAddress(connection->hostAddress)) {
+                        if (LOGS_ENABLED) DEBUG_D("temp addresses don't answer, back to the usual ones");
+                        tempAddressesTlsHashMismatch = connection->hasTlsHashMismatch();
+                        datacenter->skipTempAddresses();
+                    } else if (!connection->hasUsefullData()) {
                         if (LOGS_ENABLED) DEBUG_D("start requesting new address and port due to timeout reach");
-                        requestingSecondAddressByTlsHashMismatch = connection->hasTlsHashMismatch();
+                        requestingSecondAddressByTlsHashMismatch = connection->hasTlsHashMismatch() || tempAddressesTlsHashMismatch;
+                        tempAddressesTlsHashMismatch = false;
                         if (requestingSecondAddressByTlsHashMismatch) {
                             requestingSecondAddress = 1;
                         } else {

@@ -855,14 +855,15 @@ public class FileLoadOperation {
     // Snapshot the policy for this operation, including its connection pool.
     // Streams use it too, like TDLib, which shares one downloader between streaming and downloads.
     private void updateDownloadByteBudget() {
-        useDownloadByteBudget = !MessagesController.getInstance(currentAccount).config.downloadImprovementKillswitch.get() &&
+        boolean downloadSpeedBoost = xyz.nextalone.nagram.NaConfig.INSTANCE.getDownloadSpeedBoost().Bool();
+        useDownloadByteBudget = !downloadSpeedBoost && !MessagesController.getInstance(currentAccount).config.downloadImprovementKillswitch.get() &&
                 totalBytesCount > 0 && key == null && !encryptFile && !isPreloadVideoOperation && preloadPrefixSize == 0;
-        if (useDownloadByteBudget) {
+        if (downloadSpeedBoost) {
+            downloadConnectionsCount = ConnectionsManager.DownloadConnectionsCount;
+        } else if (useDownloadByteBudget) {
             boolean premium = UserConfig.getInstance(currentAccount).isPremium();
-            // downloadSpeedBoost lifts the non-premium byte budget and connection count to premium level
-            boolean isBoosted = !premium && xyz.nextalone.nagram.NaConfig.INSTANCE.getDownloadSpeedBoost().Bool();
-            downloadConnectionsCount = premium || isBoosted ? ConnectionsManager.DownloadConnectionsCount : 2;
-            int byteBudget = (premium || isBoosted ? 16 : 2) * 1024 * 1024;
+            downloadConnectionsCount = premium ? ConnectionsManager.DownloadConnectionsCount : 2;
+            int byteBudget = (premium ? 16 : 2) * 1024 * 1024;
             currentMaxDownloadRequests = byteBudget / currentDownloadChunkSize;
         }
     }
