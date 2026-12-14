@@ -3,9 +3,7 @@ package org.telegram.ui.Components;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
-import org.telegram.messenger.BuildVars;
 import org.telegram.messenger.FileLoader;
-import org.telegram.messenger.FileLog;
 import org.telegram.messenger.NotificationCenter;
 import org.telegram.tgnet.ConnectionsManager;
 import org.telegram.tgnet.TLRPC;
@@ -82,10 +80,6 @@ final class TelegramRoundVideoUpload implements
     public synchronized void onOutputStarted(long outputId, @NonNull File file) {
         if (released) return;
         generations.put(outputId, new Generation(outputId, file));
-        if (BuildVars.LOGS_ENABLED) {
-            FileLog.d("RoundVideoUpload started: id=" + outputId
-                    + ", file=" + file.getName() + ", encrypted=" + encrypted);
-        }
     }
 
     @Override
@@ -115,12 +109,6 @@ final class TelegramRoundVideoUpload implements
         Generation generation = generations.remove(outputId);
         if (generation == null) return;
         generation.invalidated = true;
-        if (BuildVars.LOGS_ENABLED) {
-            FileLog.d("RoundVideoUpload invalidated: id=" + outputId
-                    + ", reason=" + reason
-                    + ", uploadStarted=" + generation.uploadStarted
-                    + ", availableSize=" + generation.availableSize);
-        }
         if (generation.uploadStarted) {
             FileLoader.getInstance(currentAccount).cancelFileUpload(
                     generation.file.getAbsolutePath(),
@@ -142,12 +130,6 @@ final class TelegramRoundVideoUpload implements
         startUpload(generation);
         generation.availableSize = Math.max(generation.availableSize, finalSize);
         generation.finalSize = finalSize;
-        if (BuildVars.LOGS_ENABLED) {
-            FileLog.d("RoundVideoUpload completed: id=" + outputId
-                    + ", finalSize=" + finalSize
-                    + ", availableSize=" + generation.availableSize
-                    + ", uploadStarted=" + generation.uploadStarted);
-        }
         FileLoader.getInstance(currentAccount).checkUploadNewDataAvailable(
                 file.getAbsolutePath(),
                 encrypted,
@@ -173,11 +155,6 @@ final class TelegramRoundVideoUpload implements
                 generation.key = (byte[]) args[3];
                 generation.iv = (byte[]) args[4];
                 generation.finalSize = Math.max(generation.finalSize, (Long) args[5]);
-                if (BuildVars.LOGS_ENABLED) {
-                    FileLog.d("RoundVideoUpload fileUploaded stored: id=" + generation.id
-                            + ", size=" + args[5]
-                            + ", finalSize=" + generation.finalSize);
-                }
                 break;
             }
         }
@@ -186,11 +163,6 @@ final class TelegramRoundVideoUpload implements
     synchronized @Nullable UploadInfo getUploadInfo(long outputId, @NonNull File file) {
         Generation generation = generations.get(outputId);
         if (generation == null || generation.invalidated) {
-            if (BuildVars.LOGS_ENABLED) {
-                FileLog.d("RoundVideoUpload info fallback: id=" + outputId
-                        + ", generation=" + (generation == null ? "null" : "invalidated")
-                        + ", fileLength=" + file.length());
-            }
             return new UploadInfo(file, file.length(), null, null, null, null);
         }
         long size = Math.max(generation.finalSize, file.length());
@@ -207,10 +179,6 @@ final class TelegramRoundVideoUpload implements
     synchronized void release(boolean cancelUploads) {
         if (released) return;
         released = true;
-        if (BuildVars.LOGS_ENABLED) {
-            FileLog.d("RoundVideoUpload released: cancelUploads=" + cancelUploads
-                    + ", generations=" + generations.size());
-        }
         NotificationCenter.getInstance(currentAccount).removeObserver(
                 this,
                 NotificationCenter.fileUploaded

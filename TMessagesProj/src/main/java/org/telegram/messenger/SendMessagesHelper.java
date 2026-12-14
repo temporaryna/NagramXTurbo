@@ -1242,8 +1242,6 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
                 if (arr.isEmpty()) {
                     delayedMessages.remove(location);
                 }
-            } else if (location != null && location.contains("round_video") && BuildVars.LOGS_ENABLED) {
-                FileLog.d("debug_uploading: fileUploaded with no delayed message " + location);
             }
         } else if (id == NotificationCenter.fileUploadFailed) {
             final String location = (String) args[0];

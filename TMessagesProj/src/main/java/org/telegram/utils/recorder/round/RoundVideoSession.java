@@ -1322,13 +1322,7 @@ public final class RoundVideoSession {
     ) {
         outputExecutor.execute(() -> {
             synchronized (outputLock) {
-                if (cancelRequested || generation.invalidated || generation.completed) {
-                    diagnostics.log("output completion dropped: id=" + generation.id
-                            + ", cancelRequested=" + cancelRequested
-                            + ", invalidated=" + generation.invalidated
-                            + ", completed=" + generation.completed);
-                    return;
-                }
+                if (cancelRequested || generation.invalidated || generation.completed) return;
                 generation.completed = true;
             }
             outputListener.onOutputCompleted(
