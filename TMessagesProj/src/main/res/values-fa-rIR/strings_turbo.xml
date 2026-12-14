@@ -242,4 +242,8 @@
     <string name="ShowRecentOnlineStatus">نمایش وضعیت آنلاین اخیر</string>
     <string name="MainTabsHideNews">تب اخبار را مخفی کنید</string>
     <string name="NewsHideAds">تبلیغات در اخبار را مخفی کنید</string>
+    <string name="OnlineStatusMode">وضعیت آنلاین</string>
+    <string name="OnlineStatusModeOff">خاموش</string>
+    <string name="OnlineStatusModeOnline">فقط آنلاین</string>
+    <string name="OnlineStatusModeOnlineAndRecent">آنلاین + اخیر</string>
 </resources>

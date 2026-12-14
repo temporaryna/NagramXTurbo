@@ -242,4 +242,8 @@
     <string name="ShowRecentOnlineStatus">Mostra Stato Online Recente</string>
     <string name="MainTabsHideNews">Nascondi scheda Notizie</string>
     <string name="NewsHideAds">Nascondi annunci in Notizie</string>
+    <string name="OnlineStatusMode">Stato online</string>
+    <string name="OnlineStatusModeOff">Disattivata</string>
+    <string name="OnlineStatusModeOnline">Solo online</string>
+    <string name="OnlineStatusModeOnlineAndRecent">Online + recenti</string>
 </resources>

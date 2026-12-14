@@ -242,4 +242,8 @@
     <string name="ShowRecentOnlineStatus">Mostrar status online recente</string>
     <string name="MainTabsHideNews">Ocultar aba Notícias</string>
     <string name="NewsHideAds">Ocultar anúncios em Notícias</string>
+    <string name="OnlineStatusMode">Status online</string>
+    <string name="OnlineStatusModeOff">Desativado</string>
+    <string name="OnlineStatusModeOnline">Apenas online</string>
+    <string name="OnlineStatusModeOnlineAndRecent">Online + recentes</string>
 </resources>

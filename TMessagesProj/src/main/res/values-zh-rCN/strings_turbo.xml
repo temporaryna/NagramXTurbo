@@ -242,4 +242,8 @@
     <string name="ShowRecentOnlineStatus">显示用户最近在线状态</string>
     <string name="MainTabsHideNews">隐藏新闻标签页</string>
     <string name="NewsHideAds">隐藏新闻中的广告</string>
+    <string name="OnlineStatusMode">在线状态</string>
+    <string name="OnlineStatusModeOff">关闭</string>
+    <string name="OnlineStatusModeOnline">仅在线</string>
+    <string name="OnlineStatusModeOnlineAndRecent">在线 + 最近</string>
 </resources>

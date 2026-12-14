@@ -223,8 +223,6 @@ public class NekoGeneralSettingsActivity extends BaseNekoXSettingsActivity {
     private final AbstractConfigCell headerMainTabs = cellGroup.appendCell(new ConfigCellHeader(getString(R.string.MainTabsSettingsHeader)));
     private final AbstractConfigCell hideTitlesRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getMainTabsHideTitles()));
     private final AbstractConfigCell hideContactsRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getMainTabsHideContacts()));
-    private final AbstractConfigCell hideNewsRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getMainTabsHideNews()));
-    private final AbstractConfigCell hideNewsAdsRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getNewsHideAds()));
     private final AbstractConfigCell hideBottomNavigationBarRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getHideBottomNavigationBar()));
     private final AbstractConfigCell dividerMainTabs = cellGroup.appendCell(new ConfigCellDivider());
 
@@ -363,10 +361,6 @@ public class NekoGeneralSettingsActivity extends BaseNekoXSettingsActivity {
             } else if (key.equals(NaConfig.INSTANCE.getMainTabsHideTitles().getKey())) {
                 parentLayout.rebuildFragments(0);
             } else if (key.equals(NaConfig.INSTANCE.getMainTabsHideContacts().getKey())) {
-                parentLayout.rebuildFragments(0);
-            } else if (key.equals(NaConfig.INSTANCE.getMainTabsHideNews().getKey())) {
-                parentLayout.rebuildFragments(0);
-            } else if (key.equals(NaConfig.INSTANCE.getNewsHideAds().getKey())) {
                 parentLayout.rebuildFragments(0);
             } else if (key.equals(NaConfig.INSTANCE.getHideBottomNavigationBar().getKey())) {
                 checkMainTabsRows();
@@ -585,7 +579,6 @@ public class NekoGeneralSettingsActivity extends BaseNekoXSettingsActivity {
             if (hideBottomNavigationBar) {
                 cellGroup.rows.remove(hideTitlesRow);
                 cellGroup.rows.remove(hideContactsRow);
-                cellGroup.rows.remove(hideNewsRow);
             }
             return;
         }
@@ -603,12 +596,6 @@ public class NekoGeneralSettingsActivity extends BaseNekoXSettingsActivity {
                 listAdapter.notifyItemInserted(index);
                 changed = true;
             }
-            if (!cellGroup.rows.contains(hideNewsRow)) {
-                int index = cellGroup.rows.indexOf(hideNewsAdsRow);
-                cellGroup.rows.add(index, hideNewsRow);
-                listAdapter.notifyItemInserted(index);
-                changed = true;
-            }
         } else {
             int rowIndex = cellGroup.rows.indexOf(hideContactsRow);
             if (rowIndex != -1) {
@@ -619,12 +606,6 @@ public class NekoGeneralSettingsActivity extends BaseNekoXSettingsActivity {
             rowIndex = cellGroup.rows.indexOf(hideTitlesRow);
             if (rowIndex != -1) {
                 cellGroup.rows.remove(hideTitlesRow);
-                listAdapter.notifyItemRemoved(rowIndex);
-                changed = true;
-            }
-            rowIndex = cellGroup.rows.indexOf(hideNewsRow);
-            if (rowIndex != -1) {
-                cellGroup.rows.remove(hideNewsRow);
                 listAdapter.notifyItemRemoved(rowIndex);
                 changed = true;
             }

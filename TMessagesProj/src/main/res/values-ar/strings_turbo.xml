@@ -246,4 +246,8 @@
     <string name="ShowRecentOnlineStatus">إظهار حالة الاتصال الأخيرة</string>
     <string name="MainTabsHideNews">إخفاء تبويب «الأخبار»</string>
     <string name="NewsHideAds">إخفاء الإعلانات في الأخبار</string>
+    <string name="OnlineStatusMode">حالة الاتصال</string>
+    <string name="OnlineStatusModeOff">معطّل</string>
+    <string name="OnlineStatusModeOnline">المتصلون فقط</string>
+    <string name="OnlineStatusModeOnlineAndRecent">المتصلون + الأخيرون</string>
 </resources>

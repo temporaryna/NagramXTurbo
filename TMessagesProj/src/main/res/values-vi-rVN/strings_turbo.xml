@@ -242,4 +242,8 @@
     <string name="ShowRecentOnlineStatus">Hiển thị trạng thái trực tuyến gần đây của người dùng</string>
     <string name="MainTabsHideNews">Ẩn thẻ Tin tức</string>
     <string name="NewsHideAds">Ẩn quảng cáo trong Tin tức</string>
+    <string name="OnlineStatusMode">Trạng thái trực tuyến</string>
+    <string name="OnlineStatusModeOff">Tắt</string>
+    <string name="OnlineStatusModeOnline">Chỉ trực tuyến</string>
+    <string name="OnlineStatusModeOnlineAndRecent">Trực tuyến + gần đây</string>
 </resources>

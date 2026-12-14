@@ -243,4 +243,8 @@
     <string name="ShowRecentOnlineStatus">Show Recent Online Status</string>
     <string name="MainTabsHideNews">Hide News Tab</string>
     <string name="NewsHideAds">Hide Ads in News</string>
+    <string name="OnlineStatusMode">Online Status</string>
+    <string name="OnlineStatusModeOff">Off</string>
+    <string name="OnlineStatusModeOnline">Online only</string>
+    <string name="OnlineStatusModeOnlineAndRecent">Online + recent</string>
 </resources>

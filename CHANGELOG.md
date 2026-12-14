@@ -42,12 +42,12 @@ Synced with Telegram 13.0.3. User-visible from upstream since 13.0.2:
 - Bots: new type labels (Agent, Game, App, AI)
 
 ## Features
-- A separate "Show Recent Online Status" toggle (Turbo → Chat Settings, off by default): the colored recently-online dots in the chat list are now switched independently of the green online dots — only one kind, both kinds, or none
+- An "Online Status" setting (Turbo → Chat Settings, off by default): one selector picks no status dots, only the green online dots, or both the online and the colored recently-online dots in the chat list
 - An **Avatar corners** section in Turbo settings: a slider sets how much avatars are rounded across the app — 100% keeps the circle (default), 0% makes them square. A live preview and four presets (Circle, Rounded, Almost square, Square) sit right in the section
 - Forums and communities keep their own shape; the "Same shape for forums" toggle applies the slider to them too
 - A **Folder tabs** section in Turbo settings collects the tab options: titles/icons/icons with titles, an outline around the active tab, unread counters on/off and the "All chats" tab switch
 - The active tab keeps Telegram's filled pill; the outline is an extra toggle on top of it. Unread counters stay next to the label, and only in the icons-only mode do they become a small badge on the icon's corner without widening the tab
-- A "Hide News Tab" toggle (Turbo → General → Main Tabs, off by default) removes the News tab from the bottom bar — Chats opens first, and the News button inside channels stays available
+- A "Hide News Tab" toggle (Turbo → Main Tabs, off by default) removes the News tab from the bottom bar — Chats opens first, and the News button inside channels stays available
 - A "Hide Ads in News" toggle right below it (off by default) removes the sponsored posts from the News feed
 - A "Hide pinned messages" toggle (Turbo → Chat Settings, off by default) removes the pinned messages bar at the top of the chat
 - A single "Disable complex animations" toggle (Turbo → Animations, enabled out of the box on low-performance devices) turns off the heavy per-frame effects — the profile avatar "droplet" effect, screen-open blur snapshots, fireworks and message loading skeletons

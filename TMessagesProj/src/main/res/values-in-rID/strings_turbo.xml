@@ -242,4 +242,8 @@
     <string name="ShowRecentOnlineStatus">Tampilkan Status Online Terbaru</string>
     <string name="MainTabsHideNews">Sembunyikan Tab Berita</string>
     <string name="NewsHideAds">Sembunyikan iklan di Berita</string>
+    <string name="OnlineStatusMode">Status Online</string>
+    <string name="OnlineStatusModeOff">Nonaktif</string>
+    <string name="OnlineStatusModeOnline">Online saja</string>
+    <string name="OnlineStatusModeOnlineAndRecent">Online + terbaru</string>
 </resources>

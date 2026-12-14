@@ -242,4 +242,8 @@
     <string name="ShowRecentOnlineStatus">Mostrar estado en línea reciente</string>
     <string name="MainTabsHideNews">Ocultar pestaña de noticias</string>
     <string name="NewsHideAds">Ocultar anuncios en noticias</string>
+    <string name="OnlineStatusMode">Estado en línea</string>
+    <string name="OnlineStatusModeOff">Desactivada</string>
+    <string name="OnlineStatusModeOnline">Solo en línea</string>
+    <string name="OnlineStatusModeOnlineAndRecent">En línea + recientes</string>
 </resources>

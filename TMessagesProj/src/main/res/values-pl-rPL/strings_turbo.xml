@@ -244,4 +244,8 @@
     <string name="ShowRecentOnlineStatus">Pokaż najnowszy status online</string>
     <string name="MainTabsHideNews">Ukryj kartę Aktualności</string>
     <string name="NewsHideAds">Ukryj reklamy w Aktualnościach</string>
+    <string name="OnlineStatusMode">Status online</string>
+    <string name="OnlineStatusModeOff">Wyłączone</string>
+    <string name="OnlineStatusModeOnline">Tylko online</string>
+    <string name="OnlineStatusModeOnlineAndRecent">Online + ostatnio</string>
 </resources>

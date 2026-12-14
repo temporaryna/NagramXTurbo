@@ -242,4 +242,8 @@
     <string name="ShowRecentOnlineStatus">最近のオンライン状態を表示</string>
     <string name="MainTabsHideNews">ニュースタブを非表示</string>
     <string name="NewsHideAds">ニュースの広告を非表示</string>
+    <string name="OnlineStatusMode">オンライン状態</string>
+    <string name="OnlineStatusModeOff">オフ</string>
+    <string name="OnlineStatusModeOnline">オンラインのみ</string>
+    <string name="OnlineStatusModeOnlineAndRecent">オンライン + 最近</string>
 </resources>

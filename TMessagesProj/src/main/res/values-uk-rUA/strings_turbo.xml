@@ -244,4 +244,8 @@
     <string name="ShowRecentOnlineStatus">Показувати останній онлайн-статус</string>
     <string name="MainTabsHideNews">Приховати вкладку «Новини»</string>
     <string name="NewsHideAds">Приховати рекламу в новинах</string>
+    <string name="OnlineStatusMode">Онлайн-статус</string>
+    <string name="OnlineStatusModeOff">Вимкнено</string>
+    <string name="OnlineStatusModeOnline">Лише онлайн</string>
+    <string name="OnlineStatusModeOnlineAndRecent">Онлайн + останній</string>
 </resources>

@@ -133,6 +133,11 @@ public class TurboSettingsActivity extends BaseNekoXSettingsActivity implements 
 
     private final AbstractConfigCell headerChat = cellGroup.appendCell(new ConfigCellHeader(getString(R.string.ChatSettings)));
     private final AbstractConfigCell hidePinnedMessagesBarRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getHidePinnedMessagesBar()));
+    private final AbstractConfigCell onlineStatusModeRow = cellGroup.appendCell(new ConfigCellSelectBox(null, NaConfig.INSTANCE.getOnlineStatusMode(), new String[]{
+            getString("OnlineStatusModeOff"),
+            getString("OnlineStatusModeOnline"),
+            getString("OnlineStatusModeOnlineAndRecent")
+    }, null));
     private final AbstractConfigCell dividerChat = cellGroup.appendCell(new ConfigCellDivider());
 
     private final AbstractConfigCell headerFolders = cellGroup.appendCell(new ConfigCellHeader(getString("FolderTabs")));
@@ -145,6 +150,11 @@ public class TurboSettingsActivity extends BaseNekoXSettingsActivity implements 
     private final AbstractConfigCell folderTabsCounterRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getFolderTabsCounter()));
     private final AbstractConfigCell hideAllTabRow = cellGroup.appendCell(new ConfigCellTextCheck(NekoConfig.hideAllTab));
     private final AbstractConfigCell dividerFolders = cellGroup.appendCell(new ConfigCellDivider());
+
+    private final AbstractConfigCell headerMainTabs = cellGroup.appendCell(new ConfigCellHeader(getString(R.string.MainTabsSettingsHeader)));
+    private final AbstractConfigCell hideNewsRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getMainTabsHideNews()));
+    private final AbstractConfigCell hideNewsAdsRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getNewsHideAds()));
+    private final AbstractConfigCell dividerMainTabs = cellGroup.appendCell(new ConfigCellDivider());
 
     private final AbstractConfigCell headerAvatars = cellGroup.appendCell(new ConfigCellHeader(getString("AvatarCorners")));
     private final AbstractConfigCell avatarCornersRow = cellGroup.appendCell(new ConfigCellCustom("AvatarCorners", ConfigCellCustom.CUSTOM_ITEM_AvatarCorners, false));
@@ -387,6 +397,15 @@ public class TurboSettingsActivity extends BaseNekoXSettingsActivity implements 
                     || key.equals(NekoConfig.tabsTitleType.getKey())
                     || key.equals(NekoConfig.hideAllTab.getKey())) {
                 NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.updateInterfaces, MessagesController.UPDATE_MASK_ALL);
+            }
+            if (key.equals(NaConfig.INSTANCE.getOnlineStatusMode().getKey())) {
+                int mode = (int) newValue;
+                NaConfig.INSTANCE.getShowOnlineStatus().setConfigBool(mode != NaConfig.ONLINE_STATUS_MODE_OFF);
+                NaConfig.INSTANCE.getShowRecentOnlineStatus().setConfigBool(mode == NaConfig.ONLINE_STATUS_MODE_ONLINE_AND_RECENT);
+            }
+            if (key.equals(NaConfig.INSTANCE.getMainTabsHideNews().getKey())
+                    || key.equals(NaConfig.INSTANCE.getNewsHideAds().getKey())) {
+                parentLayout.rebuildFragments(0);
             }
             if (key.equals(NaConfig.INSTANCE.getInputBarTextSizeSameAsChat().getKey())) {
                 if (!NaConfig.INSTANCE.getInputBarTextSizeSameAsChat().Bool()) {
