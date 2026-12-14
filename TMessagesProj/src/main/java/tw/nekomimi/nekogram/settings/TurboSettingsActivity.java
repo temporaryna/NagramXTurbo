@@ -152,10 +152,10 @@ public class TurboSettingsActivity extends BaseNekoXSettingsActivity implements 
     private final AbstractConfigCell disableFolderSwipeSwitchingRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getDisableFolderSwipeSwitching()));
     private final AbstractConfigCell dividerFolders = cellGroup.appendCell(new ConfigCellDivider());
 
-    private final AbstractConfigCell headerMainTabs = cellGroup.appendCell(new ConfigCellHeader(getString(R.string.MainTabsSettingsHeader)));
+    private final AbstractConfigCell headerNews = cellGroup.appendCell(new ConfigCellHeader(getString(R.string.NewsSettingsHeader)));
     private final AbstractConfigCell hideNewsRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getMainTabsHideNews()));
     private final AbstractConfigCell hideNewsAdsRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getNewsHideAds()));
-    private final AbstractConfigCell dividerMainTabs = cellGroup.appendCell(new ConfigCellDivider());
+    private final AbstractConfigCell dividerNews = cellGroup.appendCell(new ConfigCellDivider());
 
     private final AbstractConfigCell headerAvatars = cellGroup.appendCell(new ConfigCellHeader(getString("AvatarCorners")));
     private final AbstractConfigCell avatarCornersRow = cellGroup.appendCell(new ConfigCellCustom("AvatarCorners", ConfigCellCustom.CUSTOM_ITEM_AvatarCorners, false));

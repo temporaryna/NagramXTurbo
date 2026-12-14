@@ -242,6 +242,7 @@
     <string name="SingleCornerRadius">Одинаково для форумов</string>
     <string name="SingleCornerRadiusAbout">Применять то же скругление к аватаркам форумов и сообществ.</string>
     <string name="ShowRecentOnlineStatus">Показывать недавний онлайн-статус</string>
+    <string name="NewsSettingsHeader">Новости</string>
     <string name="MainTabsHideNews">Скрыть вкладку «Новости»</string>
     <string name="NewsHideAds">Скрыть рекламу в новостях</string>
     <string name="OnlineStatusMode">Онлайн-статус</string>

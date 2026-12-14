@@ -240,6 +240,7 @@
     <string name="SingleCornerRadius">포럼도 같은 모양</string>
     <string name="SingleCornerRadiusAbout">포럼 및 커뮤니티 아바타에도 같은 모서리 둥글기를 적용합니다.</string>
     <string name="ShowRecentOnlineStatus">최근 온라인 상태 표시</string>
+    <string name="NewsSettingsHeader">뉴스</string>
     <string name="MainTabsHideNews">뉴스 탭 숨기기</string>
     <string name="NewsHideAds">뉴스 광고 숨기기</string>
     <string name="OnlineStatusMode">온라인 상태</string>

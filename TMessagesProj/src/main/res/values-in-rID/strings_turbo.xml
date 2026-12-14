@@ -240,6 +240,7 @@
     <string name="SingleCornerRadius">Bentuk sama untuk forum</string>
     <string name="SingleCornerRadiusAbout">Terapkan pembulatan yang sama pada avatar forum dan komunitas.</string>
     <string name="ShowRecentOnlineStatus">Tampilkan Status Online Terbaru</string>
+    <string name="NewsSettingsHeader">Berita</string>
     <string name="MainTabsHideNews">Sembunyikan Tab Berita</string>
     <string name="NewsHideAds">Sembunyikan iklan di Berita</string>
     <string name="OnlineStatusMode">Status Online</string>

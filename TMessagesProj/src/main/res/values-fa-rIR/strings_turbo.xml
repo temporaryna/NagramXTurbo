@@ -240,6 +240,7 @@
     <string name="SingleCornerRadius">شکل یکسان برای انجمن‌ها</string>
     <string name="SingleCornerRadiusAbout">همان گردی گوشه‌ها را به آواتار انجمن‌ها و جوامع نیز اعمال کن.</string>
     <string name="ShowRecentOnlineStatus">نمایش وضعیت آنلاین اخیر</string>
+    <string name="NewsSettingsHeader">اخبار</string>
     <string name="MainTabsHideNews">تب اخبار را مخفی کنید</string>
     <string name="NewsHideAds">تبلیغات در اخبار را مخفی کنید</string>
     <string name="OnlineStatusMode">وضعیت آنلاین</string>

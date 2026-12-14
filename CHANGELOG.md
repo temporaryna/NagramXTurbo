@@ -48,7 +48,7 @@ Synced with Telegram 13.0.3. User-visible from upstream since 13.0.2:
 - A **Folder tabs** section in Turbo settings collects the tab options: titles/icons/icons with titles, an outline around the active tab, unread counters on/off and the "All chats" tab switch
 - The active tab keeps Telegram's filled pill; the outline is an extra toggle on top of it. Unread counters stay next to the label, and only in the icons-only mode do they become a small badge on the icon's corner without widening the tab
 - A "Disable swipe between folders" toggle (Turbo → Folder tabs, off by default) turns off swiping across the chat list to switch folders — tapping the tabs still switches as usual
-- A "Hide News Tab" toggle (Turbo → Main Tabs, off by default) removes the News tab from the bottom bar — Chats opens first, and the News button inside channels stays available
+- A "Hide News Tab" toggle (Turbo → News, off by default) removes the News tab from the bottom bar — Chats opens first, and the News button inside channels stays available
 - A "Hide Ads in News" toggle right below it (off by default) removes the sponsored posts from the News feed
 - A "Hide pinned messages" toggle (Turbo → Chat Settings, off by default) removes the pinned messages bar at the top of the chat
 - A single "Disable complex animations" toggle (Turbo → Animations, enabled out of the box on low-performance devices) turns off the heavy per-frame effects — the profile avatar "droplet" effect, screen-open blur snapshots, fireworks and message loading skeletons

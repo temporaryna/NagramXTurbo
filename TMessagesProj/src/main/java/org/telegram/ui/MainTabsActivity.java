@@ -1106,15 +1106,27 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
         final boolean hideContacts = MainTabsHelper.isContactsTabHidden();
         final boolean hideNews = MainTabsHelper.isNewsTabHidden();
         final boolean hideBottomNavigation = NaConfig.INSTANCE.getHideBottomNavigationBar().Bool();
-        if (hideContacts != lastHideContacts || hideNews != lastHideNews || hideBottomNavigation != lastHideBottomNavigation) {
-            if (viewPager != null) {
-                // Ensure ViewPagerFixed is not left with an out-of-range position on rebuild.
-                viewPager.setPosition(getStartPosition());
-            }
+        final boolean news = getMessagesController().effectiveNewsFeedAllowed();
+        final boolean newsChanged = news != newsTabShown;
+        if (hideContacts != lastHideContacts || hideNews != lastHideNews || hideBottomNavigation != lastHideBottomNavigation || newsChanged) {
+            callsTabShown = getMessagesController().callsTabShown();
+            newsTabShown = news;
 
             // Fragment positions are cached. Drop non-chats fragments to avoid mismatches after layout changes.
             for (int pos = 1; pos < TABS_COUNT; pos++) {
                 dropFragmentAtPosition(pos);
+            }
+            if (newsChanged) {
+                swapFragmentPositions(0, 1);
+                swapReplaceFlags(0, 1);
+                if (!news) {
+                    dropFragmentAtPosition(1);
+                }
+            }
+
+            if (viewPager != null) {
+                // Ensure ViewPagerFixed is not left with an out-of-range position on rebuild.
+                viewPager.setPosition(getStartPosition());
             }
 
             dropCallsFragmentAfterPageScroll = false;

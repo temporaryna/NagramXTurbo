@@ -241,6 +241,7 @@
     <string name="AvatarCornersAlmostSquare">Almost square</string>
     <string name="AvatarCornersSquare">Square</string>
     <string name="ShowRecentOnlineStatus">Show Recent Online Status</string>
+    <string name="NewsSettingsHeader">News</string>
     <string name="MainTabsHideNews">Hide News Tab</string>
     <string name="NewsHideAds">Hide Ads in News</string>
     <string name="OnlineStatusMode">Online Status</string>

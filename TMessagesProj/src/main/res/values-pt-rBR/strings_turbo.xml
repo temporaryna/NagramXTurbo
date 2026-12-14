@@ -240,6 +240,7 @@
     <string name="SingleCornerRadius">Mesma forma para fóruns</string>
     <string name="SingleCornerRadiusAbout">Aplicar o mesmo arredondamento aos avatares de fóruns e comunidades.</string>
     <string name="ShowRecentOnlineStatus">Mostrar status online recente</string>
+    <string name="NewsSettingsHeader">Notícias</string>
     <string name="MainTabsHideNews">Ocultar aba Notícias</string>
     <string name="NewsHideAds">Ocultar anúncios em Notícias</string>
     <string name="OnlineStatusMode">Status online</string>

@@ -240,6 +240,7 @@
     <string name="SingleCornerRadius">フォーラムも同じ形</string>
     <string name="SingleCornerRadiusAbout">フォーラムとコミュニティのアバターにも同じ角丸を適用します。</string>
     <string name="ShowRecentOnlineStatus">最近のオンライン状態を表示</string>
+    <string name="NewsSettingsHeader">ニュース</string>
     <string name="MainTabsHideNews">ニュースタブを非表示</string>
     <string name="NewsHideAds">ニュースの広告を非表示</string>
     <string name="OnlineStatusMode">オンライン状態</string>

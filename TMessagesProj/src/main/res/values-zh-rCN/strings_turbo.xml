@@ -240,6 +240,7 @@
     <string name="SingleCornerRadius">论坛头像同样处理</string>
     <string name="SingleCornerRadiusAbout">对论坛和社区头像应用相同的圆角。</string>
     <string name="ShowRecentOnlineStatus">显示用户最近在线状态</string>
+    <string name="NewsSettingsHeader">新闻</string>
     <string name="MainTabsHideNews">隐藏新闻标签页</string>
     <string name="NewsHideAds">隐藏新闻中的广告</string>
     <string name="OnlineStatusMode">在线状态</string>
