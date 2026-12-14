@@ -1843,7 +1843,16 @@ public class DialogStoriesCell extends FrameLayout implements NotificationCenter
                         final Paint paint = StoriesUtilities.getErrorPaint(avatarImage);
                         paint.setStrokeWidth(dp(2));
                         paint.setAlpha((int) (0xFF * failT));
-                        canvas.drawCircle(x + finalSize / 2, y + finalSize / 2, (finalSize / 2 + dp(4)) * params.getScale(), paint);
+                        if (AvatarCornerHelper.hasCustomRadius() && !isOwnShapeAvatar) {
+                            float ringHalfSize = (finalSize / 2 + dp(4)) * params.getScale();
+                            float centerX = x + finalSize / 2;
+                            float centerY = y + finalSize / 2;
+                            AndroidUtilities.rectTmp.set(centerX - ringHalfSize, centerY - ringHalfSize, centerX + ringHalfSize, centerY + ringHalfSize);
+                            float ringRadius = AvatarCornerHelper.getRadius(AndroidUtilities.rectTmp.width());
+                            canvas.drawRoundRect(AndroidUtilities.rectTmp, ringRadius, ringRadius, paint);
+                        } else {
+                            canvas.drawCircle(x + finalSize / 2, y + finalSize / 2, (finalSize / 2 + dp(4)) * params.getScale(), paint);
+                        }
                     }
                 }
                 progressWasDrawn = false;

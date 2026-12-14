@@ -388,7 +388,7 @@ public class StoriesUtilities {
                         paint = unreadPaint;
                     }
                 }
-                drawProgress(canvas, params, avatarImage.getParentView(), paint);
+                drawProgress(canvas, params, avatarImage.getParentView(), paint, isForum);
             }
         }
 
@@ -606,10 +606,25 @@ public class StoriesUtilities {
         }
     }
 
-    private static void drawProgress(Canvas canvas, AvatarStoryParams params, View view, Paint paint) {
+    private static void drawProgress(Canvas canvas, AvatarStoryParams params, View view, Paint paint, boolean isForum) {
         float len = 360 / (float) ANIMATION_SEGMENT_COUNT;
         params.updateProgressParams();
         view.invalidate();
+
+        if (isForum || AvatarCornerHelper.hasCustomRadius()) {
+            float sweep = 360 * params.sweepAngle;
+            if (params.inc) {
+                drawRoundRectArc(canvas, rectTmp, paint, params.globalAngle, params.globalAngle + sweep, isForum);
+            } else {
+                drawRoundRectArc(canvas, rectTmp, paint, params.globalAngle + 360 - sweep, params.globalAngle + 360, isForum);
+            }
+            for (int i = 0; i < ANIMATION_SEGMENT_COUNT; i++) {
+                float startAngle = i * len + 10;
+                float endAngle = startAngle + len - 10;
+                drawRoundRectArc(canvas, rectTmp, paint, params.globalAngle + startAngle, params.globalAngle + endAngle, isForum);
+            }
+            return;
+        }
 
         if (params.inc) {
             canvas.drawArc(rectTmp, params.globalAngle, 360 * params.sweepAngle, false, paint);
@@ -696,28 +711,53 @@ public class StoriesUtilities {
     private static final PathMeasure forumRoundRectPathMeasure = new PathMeasure();
     private static final Path forumSegmentPath = new Path();
 
-    private static void drawSegment(Canvas canvas, RectF rectTmp, Paint paint, float startAngle, float endAngle, AvatarStoryParams params, boolean isForum) {
-        final boolean customCorners = !isForum && AvatarCornerHelper.hasCustomRadius();
-        if (isForum || customCorners) {
-            float r = isForum ? rectTmp.height() * 0.32f : AvatarCornerHelper.getRadius(rectTmp.width());
-            float rotateAngle = (((int)(startAngle)) / 90) * 90 + 90;
-            float pathAngleStart = -199 + rotateAngle;
-            float percentFrom = (startAngle - pathAngleStart) / 360;
-            float percentTo = (endAngle - pathAngleStart) / 360;
-            forumRoundRectPath.rewind();
-            forumRoundRectPath.addRoundRect(rectTmp, r, r, Path.Direction.CW);
-
-            forumRoundRectMatrix.reset();
-            forumRoundRectMatrix.postRotate(rotateAngle, rectTmp.centerX(), rectTmp.centerY());
-            forumRoundRectPath.transform(forumRoundRectMatrix);
-
-            forumRoundRectPathMeasure.setPath(forumRoundRectPath, false);
-            float length = forumRoundRectPathMeasure.getLength();
-
+    private static void drawRoundRectArc(Canvas canvas, RectF rect, Paint paint, float startAngle, float endAngle, boolean isForum) {
+        float sweep = endAngle - startAngle;
+        if (sweep <= 0) {
+            return;
+        }
+        float radius = isForum ? rect.height() * 0.32f : AvatarCornerHelper.getRadius(rect.width());
+        if (sweep >= 360) {
+            canvas.drawRoundRect(rect, radius, radius, paint);
+            return;
+        }
+        float normalizedStart = startAngle % 360;
+        if (normalizedStart < 0) {
+            normalizedStart += 360;
+        }
+        float normalizedEnd = normalizedStart + sweep;
+        float rotateAngle = (((int) normalizedStart) / 90) * 90 + 90;
+        float pathAngleStart = -199 + rotateAngle;
+        float percentFrom = (normalizedStart - pathAngleStart) / 360;
+        float percentTo = (normalizedEnd - pathAngleStart) / 360;
+        forumRoundRectPath.rewind();
+        forumRoundRectPath.addRoundRect(rect, radius, radius, Path.Direction.CW);
+        forumRoundRectMatrix.reset();
+        forumRoundRectMatrix.postRotate(rotateAngle, rect.centerX(), rect.centerY());
+        forumRoundRectPath.transform(forumRoundRectMatrix);
+        forumRoundRectPathMeasure.setPath(forumRoundRectPath, false);
+        float length = forumRoundRectPathMeasure.getLength();
+        if (percentTo <= 1) {
             forumSegmentPath.reset();
             forumRoundRectPathMeasure.getSegment(length * percentFrom, length * percentTo, forumSegmentPath, true);
             forumSegmentPath.rLineTo(0, 0);
             canvas.drawPath(forumSegmentPath, paint);
+        } else {
+            forumSegmentPath.reset();
+            forumRoundRectPathMeasure.getSegment(length * percentFrom, length, forumSegmentPath, true);
+            forumSegmentPath.rLineTo(0, 0);
+            canvas.drawPath(forumSegmentPath, paint);
+            forumSegmentPath.reset();
+            forumRoundRectPathMeasure.getSegment(0, length * (percentTo - 1), forumSegmentPath, true);
+            forumSegmentPath.rLineTo(0, 0);
+            canvas.drawPath(forumSegmentPath, paint);
+        }
+    }
+
+    private static void drawSegment(Canvas canvas, RectF rectTmp, Paint paint, float startAngle, float endAngle, AvatarStoryParams params, boolean isForum) {
+        final boolean customCorners = !isForum && AvatarCornerHelper.hasCustomRadius();
+        if (isForum || customCorners) {
+            drawRoundRectArc(canvas, rectTmp, paint, startAngle, endAngle, isForum);
             return;
         }
         if (params.useArcProgress) {

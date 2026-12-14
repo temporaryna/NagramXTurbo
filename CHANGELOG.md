@@ -252,3 +252,4 @@ Synced with Telegram 13.0.3. User-visible from upstream since 13.0.2:
 - Channels no longer get stuck on months-old messages with a header avatar that never loads: while the chat list loaded, a channel could mark its updates as received without asking the server for them, so new posts never arrived; opening such a chat now fetches the missed updates once
 - Deleted messages now come back next to the messages you are actually reading and load page by page as you scroll: opening a chat no longer fills it with months-old deleted posts, and deleted messages of your own are shown as before
 - Rich post headings look like in current Telegram again — the old serif headings are gone; sizes are unchanged and custom fonts still apply
+- Fixed: the stories loading spinner in the chat list now follows the avatar shape from the Avatar corners slider instead of always staying round, and the failed-upload outline around a story avatar matches the shape too
