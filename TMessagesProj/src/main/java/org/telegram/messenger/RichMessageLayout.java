@@ -2482,9 +2482,9 @@ public class RichMessageLayout {
                 return AndroidUtilities.bold();
             } else if (block >= 1 && block <= 6) {
                 if (hasFlag(flags, TEXT_FLAG_ITALIC)) {
-                    return AndroidUtilities.getTypeface(AndroidUtilities.TYPEFACE_MERRIWEATHER_BOLD_ITALIC);
+                    return AndroidUtilities.getTypeface(AndroidUtilities.TYPEFACE_ROBOTO_MEDIUM_ITALIC);
                 }
-                return AndroidUtilities.getTypeface(AndroidUtilities.TYPEFACE_MERRIWEATHER_BOLD);
+                return AndroidUtilities.bold();
             } else if (hasFlag(flags, TEXT_FLAG_MONO)) {
                 return TypefaceHelper.resolveCustomFont(TypefaceHelper.FONT_CATEGORY_MONO, Typeface.MONOSPACE);
             }
