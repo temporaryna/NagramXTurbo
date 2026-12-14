@@ -162,6 +162,7 @@ Synced with Telegram 13.0.3. User-visible from upstream since 13.0.2:
 - Builds for `arm64-v8a` (64-bit) and `armeabi-v7a` (32-bit); in-app update auto-picks the matching APK by device arch
 
 ## Fixes
+- Fixed: round video messages failed to send right after recording — the upload rejected recordings from the app's own cache as internal files
 - Fixed: media downloads no longer stall when a datacenter's temporary addresses don't answer — the app falls back to the usual addresses, and the Download Speed Boost toggle now runs downloads at full parallel speed without the byte-budget cap
 - Fixed: regional translations are complete again (fully translated locales no longer fall back to the base language)
 - Fixed: custom emoji packs no longer disappear after a pack refresh

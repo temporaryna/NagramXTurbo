@@ -238,7 +238,7 @@ public class FileUploadOperation {
 
     protected void checkNewDataAvailable(final long newAvailableSize, final long finalSize, final Float progress) {
         Utilities.stageQueue.postRunnable(() -> {
-            if (state != 1) {
+            if (state == 2 || state == 3 || state == 4) {
                 return;
             }
             lastDataAvailableTime = System.currentTimeMillis();
