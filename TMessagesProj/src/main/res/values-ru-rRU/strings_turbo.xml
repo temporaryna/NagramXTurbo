@@ -81,6 +81,7 @@
     <string name="ForwardTextCopyNotice">Отправится копией — от вашего имени, без пометки «Переслано от»</string>
     <string name="ForwardTextEmptyNotice">Текст сообщения не может быть пустым</string>
     <string name="DeletedMessages">Удалённые сообщения</string>
+    <string name="EnableSaveDeletedMediaEagerDownload">Скачивать удалённое медиа сразу</string>
     <string name="SaveDeletedCategoryPrivateChats">Личные чаты</string>
     <string name="SaveDeletedCategoryPublicChannels">Публичные каналы</string>
     <string name="SaveDeletedCategoryPrivateChannels">Частные каналы</string>

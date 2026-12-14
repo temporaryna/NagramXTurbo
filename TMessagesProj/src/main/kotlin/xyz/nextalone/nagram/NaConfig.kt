@@ -732,6 +732,30 @@ object NaConfig {
             ConfigItem.configTypeString,
             ""
         )
+    val saveMediaOnWiFiLimit =
+        addConfig(
+            "SaveMediaOnWiFiLimit",
+            ConfigItem.configTypeLong,
+            64L * 1024L * 1024L
+        )
+    val saveMediaOnCellularDataLimit =
+        addConfig(
+            "SaveMediaOnCellularDataLimit",
+            ConfigItem.configTypeLong,
+            16L * 1024L * 1024L
+        )
+    val attachmentFolderSizeLimitPreset =
+        addConfig(
+            "AttachmentFolderSizeLimitPreset",
+            ConfigItem.configTypeInt,
+            3
+        )
+    val enableSaveDeletedMediaEagerDownload =
+        addConfig(
+            "EnableSaveDeletedMediaEagerDownload",
+            ConfigItem.configTypeBool,
+            false
+        )
     val hidePremiumSection =
         addConfig(
             "HidePremiumSection",

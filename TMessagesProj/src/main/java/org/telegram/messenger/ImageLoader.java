@@ -1769,9 +1769,7 @@ public class ImageLoader {
                 if (!BuildVars.TURBO_BASE && NaConfig.INSTANCE.getEnableSaveDeletedMessages().Bool() && cacheImage.finalFilePath != null && cacheImage.parentObject instanceof MessageObject messageObject) {
                     if (messageObject.isAyuDeleted()) {
                         String fileName = cacheImage.finalFilePath.getName();
-                        if (fileName.endsWith(".jpg") || fileName.endsWith(".mp4")) {
-                            NotificationCenter.getInstance(cacheImage.currentAccount).postNotificationName(AyuConstants.DELETED_MEDIA_LOADED_NOTIFICATION, fileName, cacheImage.finalFilePath);
-                        }
+                        NotificationCenter.getInstance(cacheImage.currentAccount).postNotificationName(AyuConstants.DELETED_MEDIA_LOADED_NOTIFICATION, fileName, cacheImage.finalFilePath);
                     }
                 }
 

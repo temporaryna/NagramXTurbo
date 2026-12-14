@@ -154,6 +154,7 @@
     <string name="ForwardTextCopyNotice">Will be sent as a copy from you, without a forward label</string>
     <string name="ForwardTextEmptyNotice">Message text can\'t be empty</string>
     <string name="DeletedMessages">Deleted Messages</string>
+    <string name="EnableSaveDeletedMediaEagerDownload">Download Deleted Media Immediately</string>
     <string name="SaveDeletedCategoryPrivateChats">Private Chats</string>
     <string name="SaveDeletedCategoryPublicChannels">Public Channels</string>
     <string name="SaveDeletedCategoryPrivateChannels">Private Channels</string>

@@ -9,26 +9,27 @@
 
 package com.radolyn.ayugram.messages;
 
-
-import com.radolyn.ayugram.proprietary.AyuMessageUtils;
-
 import org.telegram.messenger.MessageObject;
+import org.telegram.messenger.DialogObject;
+import org.telegram.messenger.FileLog;
 import org.telegram.messenger.MessagesController;
+import org.telegram.messenger.MessagesStorage;
 import org.telegram.messenger.UserConfig;
 import org.telegram.messenger.Utilities;
 import org.telegram.tgnet.TLRPC;
 
-import tw.nekomimi.nekogram.NekoConfig;
+import com.radolyn.ayugram.AyuSaveExclusions;
+import com.radolyn.ayugram.proprietary.AyuMessageUtils;
 
-import java.util.Map;
-import java.util.concurrent.ConcurrentHashMap;
+import me.vkryl.core.BitwiseUtils;
+
+import java.util.concurrent.CountDownLatch;
 
 import xyz.nextalone.nagram.NaConfig;
 
 public class AyuSavePreferences {
+    private static final long USER_LOOKUP_TIMEOUT_MS = 1000L;
     public static final String saveExclusionPrefix = "saveDeletedExclusion_";
-    public static ConcurrentHashMap<Long, Boolean> saveDeletedExclusions = new ConcurrentHashMap<>();
-    public static boolean isSaveDeletedExclusionsLoaded = false;
     private final TLRPC.Message message;
     private final int accountId;
     private final long userId;
@@ -46,8 +47,8 @@ public class AyuSavePreferences {
             return;
         }
 
-        this.dialogId = dialogId;
-        this.topicId = topicId;
+        this.dialogId = dialogId != 0 ? dialogId : MessageObject.getDialogId(msg);
+        this.topicId = dialogId == 0 ? resolveTopicId(accountId, msg, this.dialogId) : topicId;
         this.messageId = messageId;
         this.requestCatchTime = requestCatchTime;
     }
@@ -61,10 +62,29 @@ public class AyuSavePreferences {
             return;
         }
 
-        this.dialogId = msg.dialog_id;
-        this.topicId = MessageObject.getTopicId(accountId, msg, false);
+        this.dialogId = MessageObject.getDialogId(msg);
+        this.topicId = resolveTopicId(accountId, msg);
         this.messageId = msg.id;
         this.requestCatchTime = (int) (System.currentTimeMillis() / 1000);
+    }
+
+    private static long resolveTopicId(int accountId, TLRPC.Message msg) {
+        long dialogId = msg.dialog_id != 0 ? msg.dialog_id : MessageObject.getDialogId(msg);
+        return resolveTopicId(accountId, msg, dialogId);
+    }
+
+    public static long resolveTopicId(int accountId, TLRPC.Message msg, long dialogId) {
+        MessagesController messagesController = MessagesController.getInstance(accountId);
+        int forumFlags = 0;
+        try {
+            if (messagesController.isMonoForum(dialogId)) {
+                forumFlags = BitwiseUtils.setFlag(forumFlags, MessagesStorage.FORUM_TYPE_DIRECT, true);
+            } else if (messagesController.isForum(dialogId)) {
+                forumFlags = BitwiseUtils.setFlag(forumFlags, MessagesStorage.FORUM_TYPE_CHAT, true);
+            }
+        } catch (Exception ignored) {
+        }
+        return MessageObject.getTopicId(accountId, msg, forumFlags);
     }
 
     public static boolean saveDeletedMessageFor(int accountId, long dialogId, MessageObject messageObject) {
@@ -74,68 +94,91 @@ public class AyuSavePreferences {
         return saveDeletedMessageFor(accountId, dialogId, 0);
     }
 
+    public static boolean shouldKeepMediaFor(int accountId, long dialogId, MessageObject messageObject) {
+        return saveDeletedMessageFor(accountId, dialogId, messageObject);
+    }
+
+    public static boolean shouldKeepMediaFor(int accountId, long dialogId, TLRPC.Message message) {
+        long fromUserId = message != null && message.from_id != null ? message.from_id.user_id : 0;
+        return saveDeletedMessageFor(accountId, dialogId, fromUserId);
+    }
+
+    public static boolean shouldKeepMediaFor(int accountId, long dialogId, long userId) {
+        return saveDeletedMessageFor(accountId, dialogId, userId);
+    }
+
     public static boolean saveDeletedMessageFor(int accountId, long dialogId, long userId) {
         if (!NaConfig.INSTANCE.getEnableSaveDeletedMessages().Bool()) {
             return false;
         }
-
-        if (getSaveDeletedExclusion(dialogId)) {
+        if (!AyuSaveExclusions.isSavingAllowedFor(accountId, dialogId, userId)) {
             return false;
         }
-
         if (!AyuMessageUtils.deletedCategoryEnabled(accountId, dialogId)) {
             return false;
         }
-
         if (userId != 0) {
-            if (getSaveDeletedExclusion(userId)) {
+            TLRPC.User fromUser = getCachedOrStoredUser(accountId, userId);
+            if (fromUser != null && fromUser.bot && !NaConfig.INSTANCE.getSaveDeletedMessageForBotUser().Bool()) {
                 return false;
             }
-            var fromUser = MessagesController.getInstance(accountId).getUser(userId);
-            if (fromUser != null) {
-                return !fromUser.bot || NaConfig.INSTANCE.getSaveDeletedMessageForBotUser().Bool();
-            } else {
-                return true;
+        }
+        if (DialogObject.isUserDialog(dialogId)) {
+            TLRPC.User dialogUser = getCachedOrStoredUser(accountId, dialogId);
+            if (dialogUser != null && dialogUser.bot && !NaConfig.INSTANCE.getSaveDeletedMessageForBot().Bool()) {
+                return false;
             }
         }
+        return true;
+    }
 
-        var user = MessagesController.getInstance(accountId).getUser(Math.abs(dialogId));
-        if (user == null) {
-            return true;
+    public static boolean saveEditedMessageFor(int accountId, long dialogId, long userId) {
+        if (!NaConfig.INSTANCE.getEnableSaveEditsHistory().Bool()) {
+            return false;
         }
+        return AyuSaveExclusions.isSavingAllowedFor(accountId, dialogId, userId);
+    }
 
-        return !user.bot || NaConfig.INSTANCE.getSaveDeletedMessageForBot().Bool();
+    private static TLRPC.User getCachedOrStoredUser(int accountId, long userId) {
+        var user = MessagesController.getInstance(accountId).getUser(userId);
+        if (user != null) {
+            return user;
+        }
+        var messagesStorage = MessagesStorage.getInstance(accountId);
+        if (Thread.currentThread() == messagesStorage.getStorageQueue()) {
+            return messagesStorage.getUser(userId);
+        }
+        final CountDownLatch countDownLatch = new CountDownLatch(1);
+        final TLRPC.User[] stored = {null};
+        messagesStorage.getStorageQueue().postRunnable(() -> {
+            try {
+                stored[0] = messagesStorage.getUser(userId);
+            } finally {
+                countDownLatch.countDown();
+            }
+        });
+        try {
+            if (!countDownLatch.await(USER_LOOKUP_TIMEOUT_MS, java.util.concurrent.TimeUnit.MILLISECONDS)) {
+                FileLog.d("AyuSavePreferences: user lookup timed out, fall back to dialog rules userId=" + userId);
+                return null;
+            }
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            return null;
+        }
+        return stored[0];
     }
 
     public static void setSaveDeletedExclusion(long chatId, boolean value) {
-        saveDeletedExclusions.put(Math.abs(chatId), value);
-        NekoConfig.getPreferences().edit().putBoolean(saveExclusionPrefix + Math.abs(chatId), value).apply();
+        AyuSaveExclusions.setChatSavingType(chatId, value ? AyuSaveExclusions.TYPE_NEVER : AyuSaveExclusions.TYPE_DEFAULT);
     }
 
     public static boolean getSaveDeletedExclusion(long chatId) {
-        if (isSaveDeletedExclusionsLoaded) {
-            return Boolean.TRUE.equals(saveDeletedExclusions.getOrDefault(Math.abs(chatId), false));
-        } else {
-            return saveDeletedExclusions.computeIfAbsent(Math.abs(chatId), k -> NekoConfig.getPreferences().getBoolean(saveExclusionPrefix + Math.abs(chatId), false));
-        }
+        return AyuSaveExclusions.getChatSavingType(chatId) == AyuSaveExclusions.TYPE_NEVER;
     }
 
     public static void loadAllExclusions() {
-        Utilities.stageQueue.postRunnable(() -> {
-            Map<String, ?> allEntries = NekoConfig.getPreferences().getAll();
-            for (Map.Entry<String, ?> entry : allEntries.entrySet()) {
-                if (entry.getKey().startsWith(saveExclusionPrefix)) {
-                    try {
-                        long chatId = Long.parseLong(entry.getKey().substring(saveExclusionPrefix.length()));
-                        if (entry.getValue() instanceof Boolean) {
-                            saveDeletedExclusions.put(chatId, (Boolean) entry.getValue());
-                        }
-                    } catch (Exception ignored) {
-                    }
-                }
-            }
-            isSaveDeletedExclusionsLoaded = true;
-        });
+        Utilities.stageQueue.postRunnable(AyuSaveExclusions::isWhitelist);
     }
 
     public TLRPC.Message getMessage() {

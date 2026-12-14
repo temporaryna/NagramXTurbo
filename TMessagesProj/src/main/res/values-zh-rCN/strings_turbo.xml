@@ -79,6 +79,7 @@
     <string name="ForwardTextCopyNotice">将以您的名义作为副本发送，不带转发标记</string>
     <string name="ForwardTextEmptyNotice">消息文本不能为空</string>
     <string name="DeletedMessages">已删除消息</string>
+    <string name="EnableSaveDeletedMediaEagerDownload">立即下载已删除的媒体</string>
     <string name="SaveDeletedCategoryPrivateChats">私聊</string>
     <string name="SaveDeletedCategoryPublicChannels">公开频道</string>
     <string name="SaveDeletedCategoryPrivateChannels">私密频道</string>

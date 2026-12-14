@@ -230,6 +230,7 @@ public class TurboSettingsActivity extends BaseNekoXSettingsActivity implements 
     private final AbstractConfigCell headerSavedDeletedMessages = BuildVars.TURBO_BASE ? null : cellGroup.appendCell(new ConfigCellHeader(getString(R.string.DeletedMessages)));
     private final AbstractConfigCell enableSaveDeletedMessagesRow = BuildVars.TURBO_BASE ? null : cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getEnableSaveDeletedMessages()));
     private final AbstractConfigCell messageSavingSaveMediaRow = BuildVars.TURBO_BASE ? null : cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getMessageSavingSaveMedia()));
+    private final AbstractConfigCell enableSaveDeletedMediaEagerDownloadRow = BuildVars.TURBO_BASE ? null : cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getEnableSaveDeletedMediaEagerDownload()));
     private final AbstractConfigCell saveDeletedCategoriesRow = BuildVars.TURBO_BASE ? null : cellGroup.appendCell(new ConfigCellCustom("SaveDeletedCategories", ConfigCellCustom.CUSTOM_ITEM_SaveDeletedCategories, true));
     private final AbstractConfigCell saveDeletedMessageForBotsUserRow = BuildVars.TURBO_BASE ? null : cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getSaveDeletedMessageForBotUser()));
     private final AbstractConfigCell saveDeletedMessageInBotChatRow = BuildVars.TURBO_BASE ? null : cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getSaveDeletedMessageForBot()));
@@ -570,6 +571,7 @@ public class TurboSettingsActivity extends BaseNekoXSettingsActivity implements 
         final boolean isSaveEnabled = NaConfig.INSTANCE.getEnableSaveDeletedMessages().Bool();
         final List<AbstractConfigCell> managedRows = Arrays.asList(
                 messageSavingSaveMediaRow,
+                enableSaveDeletedMediaEagerDownloadRow,
                 saveDeletedCategoriesRow,
                 saveDeletedMessageForBotsUserRow,
                 saveDeletedMessageInBotChatRow,

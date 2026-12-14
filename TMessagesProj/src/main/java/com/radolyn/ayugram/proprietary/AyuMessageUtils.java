@@ -5,7 +5,9 @@ import android.text.TextUtils;
 import androidx.core.util.Pair;
 
 import com.radolyn.ayugram.AyuConstants;
+import com.radolyn.ayugram.AyuSaveExclusions;
 import com.radolyn.ayugram.AyuUtils;
+import com.radolyn.ayugram.controllers.AyuAttachments;
 import com.radolyn.ayugram.database.entities.AyuMessageBase;
 import com.radolyn.ayugram.messages.AyuMessagesController;
 import com.radolyn.ayugram.messages.AyuSavePreferences;
@@ -571,6 +573,15 @@ public abstract class AyuMessageUtils {
     private static File processAttachment(AyuSavePreferences prefs) {
         TLRPC.Message message = prefs.getMessage();
         if (message == null) return new File("/");
+        if (shouldDownloadMediaEagerly(prefs.getAccountId(), prefs.getDialogId())) {
+            String path = AyuAttachments.getInstance(prefs.getAccountId()).getExistingPath(message, true);
+            if (!TextUtils.isEmpty(path) && !"/".equals(path)) {
+                File source = new File(path);
+                if (source.exists() && !source.isDirectory()) {
+                    return processAttachment(source, new File(AyuMessagesController.attachmentsPath, AyuUtils.getFilename(message, source)));
+                }
+            }
+        }
         if (message.media instanceof TLRPC.TL_messageMediaStory story && story.storyItem != null && story.storyItem.media != null) {
             TLRPC.MessageMedia storyMedia = story.storyItem.media;
             if (storyMedia.document != null) {
@@ -743,15 +754,101 @@ public abstract class AyuMessageUtils {
     }
 
     private static boolean shouldSaveMedia(AyuSavePreferences prefs) {
-        return NaConfig.INSTANCE.getMessageSavingSaveMedia().Bool()
+        return NaConfig.INSTANCE.getEnableSaveDeletedMessages().Bool()
+                && NaConfig.INSTANCE.getMessageSavingSaveMedia().Bool()
                 && prefs.getMessage().media != null
+                && AyuSaveExclusions.isSavingAllowedFor(prefs.getAccountId(), prefs.getDialogId(), prefs.getFromUserId())
                 && mediaCategoryEnabled(prefs.getAccountId(), prefs.getDialogId());
     }
 
     public static boolean shouldSaveMedia(int accountId, long dialogId) {
         return NaConfig.INSTANCE.getEnableSaveDeletedMessages().Bool()
                 && NaConfig.INSTANCE.getMessageSavingSaveMedia().Bool()
+                && AyuSaveExclusions.isSavingAllowedFor(accountId, dialogId, 0)
                 && mediaCategoryEnabled(accountId, dialogId);
+    }
+
+    public static boolean shouldDownloadMediaEagerly(int accountId, long dialogId) {
+        return NaConfig.INSTANCE.getEnableSaveDeletedMediaEagerDownload().Bool()
+                || AyuSaveExclusions.getChatSavingType(dialogId) == AyuSaveExclusions.TYPE_ALWAYS;
+    }
+
+    public static boolean hasContent(AyuMessageBase message) {
+        if (message == null) {
+            return false;
+        }
+        if (!TextUtils.isEmpty(message.text)) {
+            return true;
+        }
+        if (message.documentSerialized != null && message.documentSerialized.length > 0) {
+            return true;
+        }
+        if (TextUtils.isEmpty(message.mediaPath) || "/".equals(message.mediaPath)) {
+            return false;
+        }
+        try {
+            return new File(message.mediaPath).exists();
+        } catch (Throwable ignored) {
+            return false;
+        }
+    }
+
+    public static boolean isMediaDownloadable(MessageObject messageObject, boolean mediaOnly) {
+        if (messageObject == null || messageObject.messageOwner == null || messageObject.messageOwner.media == null) {
+            return false;
+        }
+        TLRPC.Message message = messageObject.messageOwner;
+        TLRPC.MessageMedia media = message.media;
+        if (media.photo instanceof TLRPC.TL_photoEmpty || media.document instanceof TLRPC.TL_documentEmpty || MessageObject.isMediaEmpty(message)) {
+            return false;
+        }
+        if (media instanceof TLRPC.TL_messageMediaPaidMedia && ((TLRPC.TL_messageMediaPaidMedia) media).stars_amount != 0) {
+            return true;
+        }
+        boolean downloadableMedia = (messageObject.isSecretMedia() && !messageObject.isVoice())
+                || messageObject.isGif()
+                || messageObject.isNewGif()
+                || messageObject.isRoundVideo()
+                || messageObject.isVideo()
+                || messageObject.isPhoto()
+                || messageObject.isSticker()
+                || messageObject.isAnimatedSticker();
+        return (mediaOnly || downloadableMedia)
+                ? downloadableMedia
+                : messageObject.isDocument() || messageObject.isMusic() || messageObject.isVoice();
+    }
+
+    public static boolean matchesDeletionMessage(int account, long dialogId, int messageId, MessageObject message) {
+        if (message == null || message.messageOwner == null || message.currentAccount != account || message.getId() != messageId) {
+            return false;
+        }
+        long actualDialogId = message.getDialogId();
+        if (actualDialogId == 0) return false;
+        if (dialogId != 0) return actualDialogId == dialogId;
+        return messageId > 0 && !DialogObject.isEncryptedDialog(actualDialogId)
+                && message.messageOwner.peer_id != null && message.messageOwner.peer_id.channel_id == 0;
+    }
+
+    public static File saveMediaToAttachments(int accountId, AyuMessageBase base, MessageObject messageObject) {
+        try {
+            String path = AyuAttachments.getInstance(accountId).getExistingPath(messageObject, false);
+            if (TextUtils.isEmpty(path) || "/".equals(path)) {
+                return null;
+            }
+            File source = new File(path);
+            if (!source.exists() || source.isDirectory()) {
+                return null;
+            }
+            File target = new File(AyuMessagesController.attachmentsPath, AyuUtils.getFilename(messageObject.messageOwner, source));
+            File result = processAttachment(source, target);
+            if (result == null || "/".equals(result.getAbsolutePath()) || !result.exists()) {
+                return null;
+            }
+            return result;
+        } catch (Exception e) {
+            FileLog.e("saveMediaToAttachments", e);
+            return null;
+        }
     }
 
     public static File decryptAndSaveMedia(String fileName, File encryptedFile, MessageObject messageObject) {

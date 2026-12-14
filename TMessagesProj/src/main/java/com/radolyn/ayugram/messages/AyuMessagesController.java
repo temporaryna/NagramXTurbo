@@ -22,32 +22,95 @@ import com.radolyn.ayugram.database.entities.DeletedMessageFull;
 import com.radolyn.ayugram.database.entities.DeletedMessageReaction;
 import com.radolyn.ayugram.database.entities.EditedMessage;
 import com.radolyn.ayugram.proprietary.AyuMessageUtils;
+import com.radolyn.ayugram.utils.AyuState;
 
+import org.telegram.SQLite.SQLiteCursor;
 import org.telegram.messenger.AndroidUtilities;
+import org.telegram.tgnet.ConnectionsManager;
 import org.telegram.messenger.FileLog;
+import org.telegram.messenger.MessageObject;
+import org.telegram.messenger.MessagesStorage;
 import org.telegram.messenger.NotificationCenter;
+import org.telegram.messenger.UserConfig;
 import org.telegram.messenger.Utilities;
+import org.telegram.tgnet.NativeByteBuffer;
 import org.telegram.tgnet.TLRPC;
 
 import java.io.File;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.Callable;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.ThreadFactory;
+import java.util.function.Consumer;
+
+import androidx.collection.LongSparseArray;
 
 import tw.nekomimi.nekogram.utils.FileUtil;
+
+import xyz.nextalone.nagram.NaConfig;
 
 public class AyuMessagesController {
     public static final String attachmentsSubfolder = "Saved Attachments";
     public static final File attachmentsPath = new File(new File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS), AyuConstants.APP_NAME), attachmentsSubfolder);
+    public static final long[] ATTACHMENT_SIZE_LIMIT_PRESETS = new long[]{
+            300L * 1024L * 1024L,
+            1024L * 1024L * 1024L,
+            2L * 1024L * 1024L * 1024L,
+            5L * 1024L * 1024L * 1024L,
+            16L * 1024L * 1024L * 1024L,
+            Long.MAX_VALUE
+    };
+
+    public static int clampAttachmentSizeLimitPreset(int preset) {
+        return Math.max(0, Math.min(preset, ATTACHMENT_SIZE_LIMIT_PRESETS.length - 1));
+    }
+
+    public static long getConfiguredAttachmentSizeLimit() {
+        int preset = clampAttachmentSizeLimitPreset(NaConfig.INSTANCE.getAttachmentFolderSizeLimitPreset().Int());
+        if (preset != NaConfig.INSTANCE.getAttachmentFolderSizeLimitPreset().Int()) {
+            NaConfig.INSTANCE.getAttachmentFolderSizeLimitPreset().setConfigInt(preset);
+        }
+        return ATTACHMENT_SIZE_LIMIT_PRESETS[preset];
+    }
     private static AyuMessagesController instance;
     private EditedMessageDao editedMessageDao;
     private DeletedMessageDao deletedMessageDao;
+    private final ExecutorService executor;
 
     private AyuMessagesController() {
         initializeAttachmentsFolder();
         AyuSavePreferences.loadAllExclusions();
 
+        executor = Executors.newFixedThreadPool(3, new ThreadFactory() {
+            @Override
+            public Thread newThread(Runnable runnable) {
+                Thread thread = new Thread(runnable);
+                thread.setName("AyuMessagesController");
+                return thread;
+            }
+        });
+
         refreshDaos();
+    }
+
+    public ExecutorService getExecutor() {
+        return executor;
+    }
+
+    public void executeAsync(Runnable runnable, String tag) {
+        if (executor.isShutdown() || executor.isTerminated()) {
+            FileLog.d("AyuMessagesController executor shutdown: " + tag);
+            return;
+        }
+        executor.execute(() -> {
+            try {
+                runnable.run();
+            } catch (Throwable e) {
+                FileLog.e(tag, e);
+            }
+        });
     }
 
     public void refreshDaos() {
@@ -105,26 +168,29 @@ public class AyuMessagesController {
     }
 
     public void onMessageEdited(AyuSavePreferences prefs, TLRPC.Message newMessage) {
-        Utilities.globalQueue.postRunnable(() -> {
+        executeAsync(() -> {
             try {
                 onMessageEditedInner(prefs, newMessage, false);
             } catch (Exception e) {
                 FileLog.e("onMessageEdited", e);
             }
-        });
+        }, "onMessageEdited");
     }
 
     public void onMessageEditedForce(AyuSavePreferences prefs) {
-        Utilities.globalQueue.postRunnable(() -> {
+        executeAsync(() -> {
             try {
                 onMessageEditedInner(prefs, prefs.getMessage(), true);
             } catch (Exception e) {
                 FileLog.e("onMessageEditedForce", e);
             }
-        });
+        }, "onMessageEditedForce");
     }
 
     private void onMessageEditedInner(AyuSavePreferences prefs, TLRPC.Message newMessage, boolean force) {
+        if (!AyuSavePreferences.saveEditedMessageFor(prefs.getAccountId(), prefs.getDialogId(), prefs.getFromUserId())) {
+            return;
+        }
         var oldMessage = prefs.getMessage();
 
         boolean sameMedia = isSameMedia(newMessage, force, oldMessage);
@@ -192,7 +258,7 @@ public class AyuMessagesController {
         }
         try {
             if (useQueue) {
-                Utilities.globalQueue.postRunnable(() -> onMessageDeletedInner(prefs));
+                executeAsync(() -> onMessageDeletedInner(prefs), "saveDeletedMessage");
             } else {
                 onMessageDeletedInner(prefs);
             }
@@ -201,9 +267,25 @@ public class AyuMessagesController {
         }
     }
 
-    private void onMessageDeletedInner(AyuSavePreferences prefs) {
-        if (!AyuSavePreferences.saveDeletedMessageFor(prefs.getAccountId(), prefs.getDialogId(), prefs.getFromUserId())) {
-            return;
+    private boolean onMessageDeletedInner(AyuSavePreferences prefs) {
+        if (prefs.getDialogId() == 0 || prefs.getUserId() == 0 || prefs.getUserId() != UserConfig.getInstance(prefs.getAccountId()).getClientUserId()
+                || !AyuSavePreferences.saveDeletedMessageFor(prefs.getAccountId(), prefs.getDialogId(), prefs.getFromUserId())) {
+            return false;
+        }
+
+        if (AyuState.isDeletePermitted(prefs.getDialogId(), prefs.getMessageId())) {
+            return false;
+        }
+
+        var msg = prefs.getMessage();
+
+        if (msg == null) {
+            return false;
+        }
+        if ((msg.send_state == 1 && msg.id < 0)
+                || msg instanceof TLRPC.TL_messageService
+                || msg instanceof TLRPC.TL_messageEmpty) {
+            return false;
         }
 
         Boolean exists = withDaoRetry(
@@ -211,8 +293,11 @@ public class AyuMessagesController {
                 () -> deletedMessageDao.exists(prefs.getUserId(), prefs.getDialogId(), prefs.getTopicId(), prefs.getMessageId())
         );
 
-        if (exists == null || exists) {
-            return;
+        if (exists == null) {
+            return false;
+        }
+        if (exists) {
+            return true;
         }
 
         var deletedMessage = new DeletedMessage();
@@ -221,25 +306,183 @@ public class AyuMessagesController {
         deletedMessage.messageId = prefs.getMessageId();
         deletedMessage.entityCreateDate = prefs.getRequestCatchTime();
 
-        var msg = prefs.getMessage();
-
         FileLog.d("saving message " + prefs.getMessageId() + " for " + prefs.getDialogId() + " with topic " + prefs.getTopicId());
 
         AyuMessageUtils.map(prefs, deletedMessage);
         AyuMessageUtils.mapMedia(prefs, deletedMessage, true);
 
-        Long fakeMsgId = withDaoRetry(
-                "onMessageDeletedInner#insert",
-                () -> deletedMessageDao.insert(deletedMessage)
-        );
+        Long fakeMsgId;
+        synchronized (deletedMessageDao) {
+            Boolean existsAgain = withDaoRetry(
+                    "onMessageDeletedInner#existsAgain",
+                    () -> deletedMessageDao.exists(prefs.getUserId(), prefs.getDialogId(), prefs.getTopicId(), prefs.getMessageId())
+            );
+            if (existsAgain == null) {
+                return false;
+            }
+            if (existsAgain) {
+                return true;
+            }
+            fakeMsgId = withDaoRetry(
+                    "onMessageDeletedInner#insert",
+                    () -> deletedMessageDao.insert(deletedMessage)
+            );
+        }
 
         if (fakeMsgId == null) {
-            return;
+            return false;
         }
 
         if (msg != null && msg.reactions != null) {
             processDeletedReactions(fakeMsgId, msg.reactions);
         }
+        return true;
+    }
+
+    public void saveCollectedMessages(int account, long dialogId, ArrayList<TLRPC.Message> messages) {
+        saveCollectedMessages(account, dialogId, messages, null);
+    }
+
+    public void saveCollectedMessages(int account, long dialogId, ArrayList<TLRPC.Message> messages, Runnable onComplete) {
+        if (messages == null || messages.isEmpty()) {
+            if (onComplete != null) {
+                onComplete.run();
+            }
+            return;
+        }
+        ArrayList<TLRPC.Message> snapshot = new ArrayList<>(messages);
+        long userId = UserConfig.getInstance(account).getClientUserId();
+        if (userId == 0) {
+            if (onComplete != null) {
+                onComplete.run();
+            }
+            return;
+        }
+        int catchTime = ConnectionsManager.getInstance(account).getCurrentTime();
+        executeAsync(() -> {
+            if (UserConfig.getInstance(account).getClientUserId() != userId) {
+                if (onComplete != null) {
+                    onComplete.run();
+                }
+                return;
+            }
+            LongSparseArray<ArrayList<Integer>> savedIds = new LongSparseArray<>();
+            for (TLRPC.Message message : snapshot) {
+                long actualDialogId = dialogId != 0 ? dialogId : MessageObject.getDialogId(message);
+                if (actualDialogId == 0) {
+                    continue;
+                }
+                message.dialog_id = actualDialogId;
+                long topicId = AyuSavePreferences.resolveTopicId(account, message, actualDialogId);
+                AyuSavePreferences prefs = new AyuSavePreferences(message, account, actualDialogId, topicId, message.id, catchTime);
+                try {
+                    if (onMessageDeletedInner(prefs)) {
+                        ArrayList<Integer> ids = savedIds.get(actualDialogId);
+                        if (ids == null) {
+                            savedIds.put(actualDialogId, ids = new ArrayList<>());
+                        }
+                        ids.add(message.id);
+                    }
+                } catch (Throwable e) {
+                    FileLog.e("saveCollectedMessages", e);
+                }
+            }
+            if (savedIds.size() > 0) {
+                AndroidUtilities.runOnUIThread(() -> {
+                    for (int i = 0; i < savedIds.size(); i++) {
+                        NotificationCenter.getInstance(account).postNotificationName(
+                                AyuConstants.MESSAGES_DELETED_NOTIFICATION, savedIds.keyAt(i), savedIds.valueAt(i), catchTime);
+                    }
+                });
+            }
+            if (onComplete != null && UserConfig.getInstance(account).getClientUserId() == userId) {
+                onComplete.run();
+            }
+        }, "saveCollectedMessages");
+    }
+
+    public void onHistoryFlushed(int account, long dialogId, int minId, int maxId, Consumer<AyuHistoryDeletion> callback) {
+        int deleteDate = ConnectionsManager.getInstance(account).getCurrentTime();
+        long userId = UserConfig.getInstance(account).getClientUserId();
+        if (userId == 0) {
+            callback.accept(new AyuHistoryDeletion(dialogId, deleteDate, minId, maxId, new ArrayList<>(), new ArrayList<>(), false));
+            return;
+        }
+        MessagesStorage messagesStorage = MessagesStorage.getInstance(account);
+        messagesStorage.getStorageQueue().postRunnable(() -> {
+            if (UserConfig.getInstance(account).getClientUserId() != userId) {
+                callback.accept(new AyuHistoryDeletion(dialogId, deleteDate, minId, maxId, new ArrayList<>(), new ArrayList<>(), false));
+                return;
+            }
+            ArrayList<TLRPC.Message> snapshot = new ArrayList<>();
+            ArrayList<Integer> messageIds = new ArrayList<>();
+            SQLiteCursor cursor = null;
+            try {
+                cursor = messagesStorage.getDatabase().queryFinalized(
+                        "SELECT mid, data, date, ttl FROM messages_v2 WHERE uid = " + dialogId
+                                + " AND mid BETWEEN " + minId + " AND " + maxId);
+                while (cursor.next()) {
+                    int id = cursor.intValue(0);
+                    messageIds.add(id);
+                    NativeByteBuffer data = cursor.byteBufferValue(1);
+                    if (data == null) {
+                        continue;
+                    }
+                    try {
+                        TLRPC.Message message = TLRPC.Message.TLdeserialize(data, data.readInt32(false), false);
+                        if (message == null) {
+                            continue;
+                        }
+                        message.readAttachPath(data, userId);
+                        message.id = id;
+                        message.dialog_id = dialogId;
+                        message.date = cursor.intValue(2);
+                        if (message.ttl == 0) {
+                            message.ttl = cursor.intValue(3);
+                        }
+                        if (!AyuState.isDeletePermitted(dialogId, id)) {
+                            snapshot.add(message);
+                        }
+                    } catch (Exception e) {
+                        FileLog.e("captureHistory", e);
+                    } finally {
+                        data.reuse();
+                    }
+                }
+            } catch (Exception e) {
+                messagesStorage.checkSQLException(e);
+                callback.accept(new AyuHistoryDeletion(dialogId, deleteDate, minId, maxId, messageIds, new ArrayList<>(), false));
+                return;
+            } finally {
+                if (cursor != null) {
+                    cursor.dispose();
+                }
+            }
+            if (!AyuSavePreferences.saveDeletedMessageFor(account, dialogId, 0)) {
+                callback.accept(new AyuHistoryDeletion(dialogId, deleteDate, minId, maxId, messageIds, new ArrayList<>(), true));
+                return;
+            }
+            executeAsync(() -> {
+                if (UserConfig.getInstance(account).getClientUserId() != userId) {
+                    callback.accept(new AyuHistoryDeletion(dialogId, deleteDate, minId, maxId, messageIds, new ArrayList<>(), false));
+                    return;
+                }
+                ArrayList<Integer> savedIds = new ArrayList<>();
+                for (TLRPC.Message message : snapshot) {
+                    try {
+                        long topicId = AyuSavePreferences.resolveTopicId(account, message, dialogId);
+                        if (onMessageDeletedInner(new AyuSavePreferences(message, account, dialogId, topicId, message.id, deleteDate))) {
+                            savedIds.add(message.id);
+                        }
+                    } catch (Throwable e) {
+                        FileLog.e("saveHistory", e);
+                    }
+                }
+                if (UserConfig.getInstance(account).getClientUserId() == userId) {
+                    callback.accept(new AyuHistoryDeletion(dialogId, deleteDate, minId, maxId, messageIds, savedIds, true));
+                }
+            }, "saveHistory");
+        });
     }
 
     private void processDeletedReactions(long fakeMessageId, TLRPC.TL_messageReactions reactions) {
@@ -298,6 +541,60 @@ public class AyuMessagesController {
 
     public List<DeletedMessageFull> getThreadMessagesNewestFirst(long userId, long dialogId, long threadMessageId, long startId, long endId, int limit) {
         return deletedMessageDao.getThreadMessagesNewestFirst(userId, dialogId, threadMessageId, startId, endId, limit);
+    }
+
+    public List<DeletedMessageFull> getMessages(long userId, long dialogId, long startId, long endId, int limit) {
+        return deletedMessageDao.getMessages(userId, dialogId, startId, endId, limit);
+    }
+
+    public List<DeletedMessageFull> getTopicMessages(long userId, long dialogId, long topicId, long startId, long endId, int limit) {
+        return deletedMessageDao.getTopicMessages(userId, dialogId, topicId, startId, endId, limit);
+    }
+
+    public List<DeletedMessageFull> getThreadMessages(long userId, long dialogId, long threadMessageId, long startId, long endId, int limit) {
+        return deletedMessageDao.getThreadMessages(userId, dialogId, threadMessageId, startId, endId, limit);
+    }
+
+    public List<DeletedMessageFull> getHistoryMessages(long userId, long dialogId, long topicId, long threadMessageId, int startId, int endId, int limit, boolean ascending) {
+        if (topicId != 0) {
+            return ascending
+                    ? deletedMessageDao.getTopicMessages(userId, dialogId, topicId, startId, endId, limit)
+                    : deletedMessageDao.getTopicMessagesNewestFirst(userId, dialogId, topicId, startId, endId, limit);
+        }
+        if (threadMessageId != 0) {
+            return ascending
+                    ? deletedMessageDao.getThreadMessages(userId, dialogId, threadMessageId, startId, endId, limit)
+                    : deletedMessageDao.getThreadMessagesNewestFirst(userId, dialogId, threadMessageId, startId, endId, limit);
+        }
+        return ascending
+                ? deletedMessageDao.getMessages(userId, dialogId, startId, endId, limit)
+                : deletedMessageDao.getMessagesNewestFirst(userId, dialogId, startId, endId, limit);
+    }
+
+    public Integer getMessageIdAtDate(long userId, long dialogId, long topicId, long threadMessageId, int date) {
+        return deletedMessageDao.getMessageIdAtDate(userId, dialogId, topicId, threadMessageId, date);
+    }
+
+    public Integer getEncryptedMessageIdAtDate(long userId, long dialogId, int date) {
+        return deletedMessageDao.getEncryptedMessageIdAtDate(userId, dialogId, date);
+    }
+
+    public List<DeletedMessageFull> searchByText(long userId, long dialogId, String query, int limit) {
+        if (TextUtils.isEmpty(query)) {
+            return new ArrayList<>();
+        }
+        return deletedMessageDao.searchByText(userId, dialogId, escapeSearchQuery(query), limit);
+    }
+
+    public List<DeletedMessageFull> searchByTextTopic(long userId, long dialogId, long topicId, String query, int limit) {
+        if (TextUtils.isEmpty(query)) {
+            return new ArrayList<>();
+        }
+        return deletedMessageDao.searchByTextTopic(userId, dialogId, topicId, escapeSearchQuery(query), limit);
+    }
+
+    private static String escapeSearchQuery(String query) {
+        return query == null ? "" : query.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_");
     }
 
     public List<DeletedMessageFull> getMessagesGroupedIn(long userId, long dialogId, List<Long> groupedIds) {

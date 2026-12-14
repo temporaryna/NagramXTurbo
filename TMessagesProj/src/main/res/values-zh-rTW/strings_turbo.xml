@@ -79,6 +79,7 @@
     <string name="ForwardTextCopyNotice">將以副本形式由您發送，不含轉傳標籤</string>
     <string name="ForwardTextEmptyNotice">訊息文字不能為空</string>
     <string name="DeletedMessages">已刪除的訊息</string>
+    <string name="EnableSaveDeletedMediaEagerDownload">立即下載已刪除的媒體</string>
     <string name="SaveDeletedCategoryPrivateChats">私人對話</string>
     <string name="SaveDeletedCategoryPublicChannels">公開頻道</string>
     <string name="SaveDeletedCategoryPrivateChannels">私人頻道</string>

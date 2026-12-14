@@ -1151,10 +1151,7 @@ public class SecretChatHelper extends BaseController {
                     long did = DialogObject.makeEncryptedDialogId(chat.id);
                     // save all messages before flushing encrypted chat history
                     if (!BuildVars.TURBO_BASE && NaConfig.INSTANCE.getEnableSaveDeletedMessages().Bool()) {
-                        getMessagesStorage().getStorageQueue().postRunnable(() -> {
-                            saveAllMessagesFromEncryptedChat(did);
-                            AndroidUtilities.runOnUIThread(() -> performFlushEncryptedHistory(did));
-                        });
+                        getMessagesStorage().getStorageQueue().postRunnable(() -> saveAllMessagesFromEncryptedChat(did));
                     } else {
                         AndroidUtilities.runOnUIThread(() -> performFlushEncryptedHistory(did));
                     }
@@ -2076,12 +2073,11 @@ public class SecretChatHelper extends BaseController {
         if (BuildVars.TURBO_BASE) {
             return;
         }
+        ArrayList<TLRPC.Message> toSave = new ArrayList<>();
         SQLiteCursor cursor = null;
         NativeByteBuffer data = null;
         try {
-            var ayuMessagesController = AyuMessagesController.getInstance();
             cursor = getMessagesStorage().getDatabase().queryFinalized("SELECT data FROM messages_v2 WHERE uid = " + dialogId);
-            ArrayList<Integer> savedMessageIds = new ArrayList<>();
             while (cursor.next()) {
                 data = cursor.byteBufferValue(0);
                 if (data != null) {
@@ -2089,21 +2085,15 @@ public class SecretChatHelper extends BaseController {
                     if (message != null) {
                         message.readAttachPath(data, getUserConfig().clientUserId);
                         message.dialog_id = dialogId;
-                        var prefs = new AyuSavePreferences(message, currentAccount);
-                        prefs.setDialogId(dialogId);
-                        ayuMessagesController.onMessageDeleted(prefs, false);
-                        savedMessageIds.add(message.id);
+                        toSave.add(message);
                     }
                     data.reuse();
                 }
             }
-            if (!savedMessageIds.isEmpty()) {
-                AndroidUtilities.runOnUIThread(() -> {
-                    getNotificationCenter().postNotificationName(AyuConstants.MESSAGES_DELETED_NOTIFICATION, dialogId, savedMessageIds);
-                });
-            }
         } catch (Exception e) {
             FileLog.e("saveAllMessagesFromEncryptedChat", e);
+            AndroidUtilities.runOnUIThread(() -> performFlushEncryptedHistory(dialogId));
+            return;
         } finally {
             if (cursor != null) {
                 cursor.dispose();
@@ -2112,6 +2102,8 @@ public class SecretChatHelper extends BaseController {
                 data.reuse();
             }
         }
+        AyuMessagesController.getInstance().saveCollectedMessages(currentAccount, dialogId, toSave,
+                () -> AndroidUtilities.runOnUIThread(() -> performFlushEncryptedHistory(dialogId)));
     }
 
     private void performFlushEncryptedHistory(long did) {

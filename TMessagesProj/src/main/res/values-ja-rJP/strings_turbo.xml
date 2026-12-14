@@ -79,6 +79,7 @@
     <string name="ForwardTextCopyNotice">転送元を表示せず、あなたからのコピーとして送信されます</string>
     <string name="ForwardTextEmptyNotice">メッセージテキストを空にすることはできません</string>
     <string name="DeletedMessages">削除されたメッセージ</string>
+    <string name="EnableSaveDeletedMediaEagerDownload">削除されたメディアをすぐにダウンロード</string>
     <string name="SaveDeletedCategoryPrivateChats">プライベートチャット</string>
     <string name="SaveDeletedCategoryPublicChannels">公開チャンネル</string>
     <string name="SaveDeletedCategoryPrivateChannels">非公開チャンネル</string>

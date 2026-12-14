@@ -79,6 +79,7 @@
     <string name="ForwardTextCopyNotice">Se enviará como copia propia, sin etiqueta de reenvío</string>
     <string name="ForwardTextEmptyNotice">El texto del mensaje no puede estar vacío</string>
     <string name="DeletedMessages">Mensajes eliminados</string>
+    <string name="EnableSaveDeletedMediaEagerDownload">Descargar multimedia eliminada de inmediato</string>
     <string name="SaveDeletedCategoryPrivateChats">Chats privados</string>
     <string name="SaveDeletedCategoryPublicChannels">Canales públicos</string>
     <string name="SaveDeletedCategoryPrivateChannels">Canales privados</string>

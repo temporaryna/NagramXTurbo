@@ -79,6 +79,7 @@
     <string name="ForwardTextCopyNotice">전달 출처 없이 내 이름의 사본으로 전송됩니다</string>
     <string name="ForwardTextEmptyNotice">메시지 내용은 비워 둘 수 없습니다</string>
     <string name="DeletedMessages">삭제된 메시지</string>
+    <string name="EnableSaveDeletedMediaEagerDownload">삭제된 미디어 즉시 다운로드</string>
     <string name="SaveDeletedCategoryPrivateChats">개인 대화</string>
     <string name="SaveDeletedCategoryPublicChannels">공개 채널</string>
     <string name="SaveDeletedCategoryPrivateChannels">비공개 채널</string>

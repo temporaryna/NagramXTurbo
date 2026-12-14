@@ -95,6 +95,7 @@ import com.radolyn.ayugram.AyuConstants;
 import com.radolyn.ayugram.messages.AyuMessagesController;
 import com.radolyn.ayugram.messages.AyuSavePreferences;
 import com.radolyn.ayugram.proprietary.AyuMessageUtils;
+import com.radolyn.ayugram.utils.AyuState;
 
 public class MessagesStorage extends BaseController {
 
@@ -5247,6 +5248,58 @@ public class MessagesStorage extends BaseController {
         return false;
     }
 
+    private void saveDeletedMessagesBeforeDialogClear(long dialogId, long keepMid1, long keepMid2) {
+        if (BuildVars.TURBO_BASE || !NaConfig.INSTANCE.getEnableSaveDeletedMessages().Bool()) {
+            return;
+        }
+        if (DialogObject.isEncryptedDialog(dialogId)) {
+            return;
+        }
+        SQLiteCursor cursor = null;
+        try {
+            cursor = database.queryFinalized("SELECT mid, data FROM messages_v2 WHERE uid = " + dialogId);
+            ArrayList<TLRPC.Message> toSave = new ArrayList<>();
+            while (cursor.next()) {
+                int mid = cursor.intValue(0);
+                if (keepMid1 != 0 && mid == keepMid1) {
+                    continue;
+                }
+                if (keepMid2 != 0 && mid == keepMid2) {
+                    continue;
+                }
+                if (AyuState.isDeletePermitted(dialogId, mid)) {
+                    continue;
+                }
+                NativeByteBuffer data = cursor.byteBufferValue(1);
+                if (data == null) {
+                    continue;
+                }
+                try {
+                    TLRPC.Message message = TLRPC.Message.TLdeserialize(data, data.readInt32(false), false);
+                    if (message != null) {
+                        message.readAttachPath(data, getUserConfig().clientUserId);
+                        message.dialog_id = dialogId;
+                        message.id = mid;
+                        toSave.add(message);
+                    }
+                } finally {
+                    data.reuse();
+                }
+            }
+            cursor.dispose();
+            cursor = null;
+            if (!toSave.isEmpty()) {
+                AyuMessagesController.getInstance().saveCollectedMessages(currentAccount, dialogId, toSave);
+            }
+        } catch (Exception e) {
+            checkSQLException(e);
+        } finally {
+            if (cursor != null) {
+                cursor.dispose();
+            }
+        }
+    }
+
     public void deleteDialog(long did, int messagesOnly) {
         storageQueue.postRunnable(() -> {
             SQLiteCursor cursor = null;
@@ -5357,6 +5410,10 @@ public class MessagesStorage extends BaseController {
                     cursor.dispose();
                     cursor = null;
                     return;
+                }
+
+                if (!BuildVars.TURBO_BASE) {
+                    saveDeletedMessagesBeforeDialogClear(did, 0, 0);
                 }
 
                 database.executeFast("UPDATE dialogs SET unread_count = 0, unread_count_i = 0 WHERE did = " + did).stepThis().dispose();
@@ -15494,14 +15551,16 @@ public class MessagesStorage extends BaseController {
                         for (int a = 0, N = dialogs.size(); a < N; a++) {
                             long dialogId = dialogs.keyAt(a);
                             ArrayList<Integer> mids = dialogs.valueAt(a);
+                            ArrayList<TLRPC.Message> toSave = new ArrayList<>();
                             for (int msgId : mids) {
                                 TLRPC.Message msg = getMessageInternalSync(dialogId, msgId);
                                 if (msg != null) {
                                     msg.dialog_id = dialogId;
-                                    var prefs = new AyuSavePreferences(msg, currentAccount);
-                                    prefs.setDialogId(dialogId);
-                                    ayuMessagesController.onMessageDeleted(prefs, true);
+                                    toSave.add(msg);
                                 }
+                            }
+                            if (!toSave.isEmpty()) {
+                                ayuMessagesController.saveCollectedMessages(currentAccount, dialogId, toSave);
                             }
                         }
                     }

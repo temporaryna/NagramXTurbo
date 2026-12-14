@@ -83,6 +83,7 @@
     <string name="ForwardTextCopyNotice">سيتم إرسالها كنسخة منك، بدون علامة إعادة التوجيه</string>
     <string name="ForwardTextEmptyNotice">لا يمكن أن يكون نص الرسالة فارغًا</string>
     <string name="DeletedMessages">الرسائل المحذوفة</string>
+    <string name="EnableSaveDeletedMediaEagerDownload">تنزيل الوسائط المحذوفة فوراً</string>
     <string name="SaveDeletedCategoryPrivateChats">المحادثات الخاصة</string>
     <string name="SaveDeletedCategoryPublicChannels">القنوات العامة</string>
     <string name="SaveDeletedCategoryPrivateChannels">القنوات الخاصة</string>

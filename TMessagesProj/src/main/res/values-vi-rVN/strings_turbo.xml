@@ -79,6 +79,7 @@
     <string name="ForwardTextCopyNotice">Sẽ được gửi dưới dạng bản sao từ bạn, không có nhãn chuyển tiếp</string>
     <string name="ForwardTextEmptyNotice">Văn bản tin nhắn không được để trống</string>
     <string name="DeletedMessages">Tin nhắn đã xóa</string>
+    <string name="EnableSaveDeletedMediaEagerDownload">Tải xuống phương tiện đã xóa ngay lập tức</string>
     <string name="SaveDeletedCategoryPrivateChats">Trò chuyện cá nhân</string>
     <string name="SaveDeletedCategoryPublicChannels">Kênh công khai</string>
     <string name="SaveDeletedCategoryPrivateChannels">Kênh riêng tư</string>

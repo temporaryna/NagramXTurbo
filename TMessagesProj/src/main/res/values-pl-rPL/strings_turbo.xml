@@ -81,6 +81,7 @@
     <string name="ForwardTextCopyNotice">Zostanie wysłana jako kopia od Ciebie, bez oznaczenia przekazania</string>
     <string name="ForwardTextEmptyNotice">Tekst wiadomości nie może być pusty</string>
     <string name="DeletedMessages">Usunięte wiadomości</string>
+    <string name="EnableSaveDeletedMediaEagerDownload">Pobieraj usunięte multimedia natychmiast</string>
     <string name="SaveDeletedCategoryPrivateChats">Czaty prywatne</string>
     <string name="SaveDeletedCategoryPublicChannels">Kanały publiczne</string>
     <string name="SaveDeletedCategoryPrivateChannels">Kanały prywatne</string>

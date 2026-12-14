@@ -887,12 +887,6 @@ public class ChatActivity extends BaseFragment implements
     // kept in the chat lists that hide read dialogs while this chat is open (MessagesController.retainReadDialog)
     private boolean retainedReadDialog;
     public boolean isTopic;
-    private long ayuGhostPagerDialogId;
-    private long ayuGhostPagerTopicId;
-    private long ayuGhostQueryTopicId;
-    private long ayuGhostQueryThreadMessageId;
-    private boolean ayuGhostQueryIsChannelComment;
-    private boolean ayuGhostQueryIsTopic;
     public long getThreadMessageId() {
         return threadMessageId;
     }
@@ -15744,9 +15738,6 @@ public class ChatActivity extends BaseFragment implements
                     loadingForward = true;
                 }
             }
-            if (!BuildVars.TURBO_BASE && NaConfig.INSTANCE.getEnableSaveDeletedMessages().Bool()) {
-                AyuHistoryHook.requestGhostPage(currentAccount, classGuid, dialog_id, ayuGhostQueryTopicId, ayuGhostQueryIsChannelComment, ayuGhostQueryThreadMessageId, ayuGhostQueryIsTopic);
-            }
         });
     }
 
@@ -23201,6 +23192,7 @@ public class ChatActivity extends BaseFragment implements
         int index = waitingForLoad.indexOf(queryLoadIndex);
         long currentUserId = getUserConfig().getClientUserId();
         int mode = (Integer) args[14];
+        Object ayuHistoryPage = args.length > 15 ? args[15] : null;
         boolean isCache = (Boolean) args[3];
         boolean postponedScroll = postponedScrollToLastMessageQueryIndex > 0 && queryLoadIndex == postponedScrollToLastMessageQueryIndex;
         boolean fakePostponedScroll = this.fakePostponedScroll;
@@ -23695,38 +23687,6 @@ public class ChatActivity extends BaseFragment implements
                 }
             }
 
-            // --- AyuGram history hook start
-            if (!BuildVars.TURBO_BASE && NaConfig.INSTANCE.getEnableSaveDeletedMessages().Bool()) {
-                long dialogId = getDialogId();
-                long topicId = getTopicId();
-
-                boolean isReplyChatComment = isReplyChatComment();
-                boolean isThreadChat = isThreadChat();
-                boolean isChannelComment = (isReplyChatComment || (isThreadChat && !isTopic));
-
-                if (!DialogObject.isEncryptedDialog(dialogId) && !isSecretChat() && !isInScheduleMode() && chatMode != MODE_PINNED) {
-                    if (ayuGhostPagerDialogId != dialogId || ayuGhostPagerTopicId != topicId) {
-                        ayuGhostPagerDialogId = dialogId;
-                        ayuGhostPagerTopicId = topicId;
-                        AyuHistoryHook.clearGhostPages(classGuid);
-                    }
-                    ayuGhostQueryTopicId = topicId;
-                    ayuGhostQueryThreadMessageId = threadMessageId;
-                    ayuGhostQueryIsChannelComment = isChannelComment;
-                    ayuGhostQueryIsTopic = isTopic;
-
-                    Pair<Integer, Integer> pageIds = AyuHistoryHook.getMinAndMaxIds(messArr);
-                    boolean hasPageBounds = pageIds.first != ConnectionsManager.DEFAULT_DATACENTER_ID && pageIds.second != Integer.MIN_VALUE;
-                    if (hasPageBounds && !(messArr.size() <= 1 && DialogObject.isUserDialog(dialogId))) {
-                        AyuHistoryHook.enqueueGhostPage(classGuid, Math.min(pageIds.first, pageIds.second), Math.max(pageIds.first, pageIds.second));
-                    } else if (messArr.isEmpty() || DialogObject.isUserDialog(dialogId) || isChannelComment) {
-                        // лента пуста или всё в ней удалено: страницы удалённых идут от свежих к старым
-                        AyuHistoryHook.enqueueGhostPage(classGuid, 0, Integer.MAX_VALUE);
-                    }
-                    AyuHistoryHook.requestGhostPage(currentAccount, classGuid, dialogId, topicId, isChannelComment, threadMessageId, isTopic);
-                }
-            }
-            // --- AyuGram history hook end
 
             for (int a = 0; a < messArr.size(); a++) {
                 MessageObject obj = messArr.get(a);
@@ -24106,6 +24066,15 @@ public class ChatActivity extends BaseFragment implements
             }
         }
         checkGroupMessagesOrder();
+        if (!BuildVars.TURBO_BASE && AyuHistoryHook.isHistoryPage(ayuHistoryPage)) {
+            count = Math.max(count, messArr.size());
+            if (AyuHistoryHook.pageHasMoreOlder(ayuHistoryPage)) {
+                endReached[loadIndex] = false;
+            }
+            if (AyuHistoryHook.pageHasMoreNewer(ayuHistoryPage)) {
+                forwardEndReached[loadIndex] = false;
+            }
+        }
         if (createUnreadLoading) {
             createUnreadMessageAfterId = 0;
         }
@@ -24121,7 +24090,8 @@ public class ChatActivity extends BaseFragment implements
 
         final boolean waitForMoreMessages = isCache && load_type != 1 && messages.isEmpty() && !endReached[0] && mergeDialogId == 0 && currentEncryptedChat == null && !chatAdapter.isFiltered;
         if (load_type == 1) {
-            if (!chatWasReset && messArr.size() != count && (!isCache || currentEncryptedChat != null || forwardEndReached[loadIndex])) {
+            if (!chatWasReset && messArr.size() != count && (!isCache || currentEncryptedChat != null || forwardEndReached[loadIndex])
+                    && (BuildVars.TURBO_BASE || !AyuHistoryHook.pageHasMoreNewer(ayuHistoryPage))) {
                 forwardEndReached[loadIndex] = true;
                 if (loadIndex != 1) {
                     first_unread_id = 0;
@@ -24162,7 +24132,8 @@ public class ChatActivity extends BaseFragment implements
             }
             loadingForward = false;
         } else {
-            if (messArr.size() < count && load_type != 3 && load_type != 4) {
+            if (messArr.size() < count && load_type != 3 && load_type != 4
+                    && (BuildVars.TURBO_BASE || !AyuHistoryHook.pageHasMoreOlder(ayuHistoryPage))) {
                 if (isCache) {
                     if (currentEncryptedChat != null || loadIndex == 1 && mergeDialogId != 0 && isEnd) {
                         endReached[loadIndex] = true;

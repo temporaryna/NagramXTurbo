@@ -81,6 +81,7 @@
     <string name="ForwardTextCopyNotice">Надішлеться копією — від вашого імені, без позначки «Переслано від»</string>
     <string name="ForwardTextEmptyNotice">Текст повідомлення не може бути порожнім</string>
     <string name="DeletedMessages">Видалені повідомлення</string>
+    <string name="EnableSaveDeletedMediaEagerDownload">Завантажувати видалені медіа одразу</string>
     <string name="SaveDeletedCategoryPrivateChats">Особисті чати</string>
     <string name="SaveDeletedCategoryPublicChannels">Публічні канали</string>
     <string name="SaveDeletedCategoryPrivateChannels">Приватні канали</string>

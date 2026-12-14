@@ -64,6 +64,41 @@ public interface DeletedMessageDao {
     @Query("SELECT * FROM deletedmessage WHERE userId = :userId AND dialogId = :dialogId AND messageId IN (:messageIds)")
     List<DeletedMessageFull> getMessagesByIds(long userId, long dialogId, List<Integer> messageIds);
 
+    @Transaction
+    @Query("SELECT * FROM deletedmessage WHERE userId = :userId AND dialogId = :dialogId AND :startId <= messageId AND messageId <= :endId ORDER BY messageId LIMIT :limit")
+    List<DeletedMessageFull> getMessages(long userId, long dialogId, long startId, long endId, int limit);
+
+    @Transaction
+    @Query("SELECT * FROM deletedmessage WHERE userId = :userId AND dialogId = :dialogId AND topicId = :topicId AND :startId <= messageId AND messageId <= :endId ORDER BY messageId LIMIT :limit")
+    List<DeletedMessageFull> getTopicMessages(long userId, long dialogId, long topicId, long startId, long endId, int limit);
+
+    @Transaction
+    @Query("SELECT * FROM deletedmessage WHERE userId = :userId AND dialogId = :dialogId AND replyMessageId = :threadMessageId AND :startId <= messageId AND messageId <= :endId ORDER BY messageId LIMIT :limit")
+    List<DeletedMessageFull> getThreadMessages(long userId, long dialogId, long threadMessageId, long startId, long endId, int limit);
+
+    @Query("SELECT COALESCE(MAX(CASE WHEN date <= :date THEN messageId END), MIN(messageId)) " +
+            "FROM deletedmessage WHERE userId = :userId AND dialogId = :dialogId " +
+            "AND (:topicId = 0 OR topicId = :topicId) AND (:threadMessageId = 0 OR replyMessageId = :threadMessageId) " +
+            "AND messageId > 0")
+    Integer getMessageIdAtDate(long userId, long dialogId, long topicId, long threadMessageId, int date);
+
+    @Query("SELECT COALESCE(MIN(CASE WHEN date <= :date THEN messageId END), MAX(messageId)) " +
+            "FROM deletedmessage WHERE userId = :userId AND dialogId = :dialogId AND messageId < 0")
+    Integer getEncryptedMessageIdAtDate(long userId, long dialogId, int date);
+
+    @Transaction
+    @Query("SELECT * FROM deletedmessage WHERE userId = :userId AND dialogId = :dialogId " +
+            "AND text IS NOT NULL AND text != '' AND text LIKE '%' || :query || '%' ESCAPE '\\' " +
+            "ORDER BY messageId DESC LIMIT :limit")
+    List<DeletedMessageFull> searchByText(long userId, long dialogId, String query, int limit);
+
+    @Transaction
+    @Query("SELECT * FROM deletedmessage WHERE userId = :userId AND dialogId = :dialogId " +
+            "AND (:topicId = 0 OR topicId = :topicId) " +
+            "AND text IS NOT NULL AND text != '' AND text LIKE '%' || :query || '%' ESCAPE '\\' " +
+            "ORDER BY messageId DESC LIMIT :limit")
+    List<DeletedMessageFull> searchByTextTopic(long userId, long dialogId, long topicId, String query, int limit);
+
     @Insert
     long insert(DeletedMessage msg);
 

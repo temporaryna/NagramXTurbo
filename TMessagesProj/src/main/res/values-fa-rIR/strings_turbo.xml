@@ -79,6 +79,7 @@
     <string name="ForwardTextCopyNotice">به صورت کپی از طرف شما و بدون برچسب بازارسال ارسال خواهد شد</string>
     <string name="ForwardTextEmptyNotice">متن پیام نمی‌تواند خالی باشد</string>
     <string name="DeletedMessages">پیام‌های حذف‌شده</string>
+    <string name="EnableSaveDeletedMediaEagerDownload">دانلود فوری رسانه حذف‌شده</string>
     <string name="SaveDeletedCategoryPrivateChats">گفتگوهای خصوصی</string>
     <string name="SaveDeletedCategoryPublicChannels">کانال‌های عمومی</string>
     <string name="SaveDeletedCategoryPrivateChannels">کانال‌های خصوصی</string>

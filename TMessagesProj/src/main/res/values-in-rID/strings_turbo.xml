@@ -79,6 +79,7 @@
     <string name="ForwardTextCopyNotice">Akan dikirim sebagai salinan dari Anda, tanpa label terusan</string>
     <string name="ForwardTextEmptyNotice">Teks pesan tidak boleh kosong</string>
     <string name="DeletedMessages">Pesan Terhapus</string>
+    <string name="EnableSaveDeletedMediaEagerDownload">Unduh media yang dihapus segera</string>
     <string name="SaveDeletedCategoryPrivateChats">Obrolan Pribadi</string>
     <string name="SaveDeletedCategoryPublicChannels">Saluran Publik</string>
     <string name="SaveDeletedCategoryPrivateChannels">Saluran Privat</string>

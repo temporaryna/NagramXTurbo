@@ -79,6 +79,7 @@
     <string name="ForwardTextCopyNotice">İletme etiketi olmadan, sizden bir kopya olarak gönderilecek</string>
     <string name="ForwardTextEmptyNotice">Mesaj metni boş olamaz</string>
     <string name="DeletedMessages">Silinen Mesajlar</string>
+    <string name="EnableSaveDeletedMediaEagerDownload">Silinen medyayı hemen indir</string>
     <string name="SaveDeletedCategoryPrivateChats">Özel Sohbetler</string>
     <string name="SaveDeletedCategoryPublicChannels">Herkese Açık Kanallar</string>
     <string name="SaveDeletedCategoryPrivateChannels">Özel Kanallar</string>
