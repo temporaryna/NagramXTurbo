@@ -238,4 +238,5 @@
     <string name="AvatarCornersSquare">Persegi</string>
     <string name="SingleCornerRadius">Bentuk sama untuk forum</string>
     <string name="SingleCornerRadiusAbout">Terapkan pembulatan yang sama pada avatar forum dan komunitas.</string>
+    <string name="ShowRecentOnlineStatus">Tampilkan Status Online Terbaru</string>
 </resources>

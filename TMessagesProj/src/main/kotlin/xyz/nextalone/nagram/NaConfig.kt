@@ -287,6 +287,12 @@ object NaConfig {
             ConfigItem.configTypeBool,
             false
         )
+    val showRecentOnlineStatus =
+        addConfig(
+            "ShowRecentOnlineStatus",
+            ConfigItem.configTypeBool,
+            false
+        )
     val showFullAbout =
         addConfig(
             "ShowFullAbout",

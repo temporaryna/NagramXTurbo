@@ -238,4 +238,5 @@
     <string name="AvatarCornersSquare">Kare</string>
     <string name="SingleCornerRadius">Forumlar için aynı şekil</string>
     <string name="SingleCornerRadiusAbout">Forum ve topluluk avatarlarına aynı köşe yuvarlaklığını uygula.</string>
+    <string name="ShowRecentOnlineStatus">Son Çevrimiçi Durumu Göster</string>
 </resources>

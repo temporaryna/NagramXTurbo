@@ -242,4 +242,5 @@
     <string name="AvatarCornersSquare">مربع</string>
     <string name="SingleCornerRadius">الشكل نفسه للمنتديات</string>
     <string name="SingleCornerRadiusAbout">تطبيق الاستدارة نفسها على الصور الرمزية للمنتديات والمجتمعات.</string>
+    <string name="ShowRecentOnlineStatus">إظهار حالة الاتصال الأخيرة</string>
 </resources>

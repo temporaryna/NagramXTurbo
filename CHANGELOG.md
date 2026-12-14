@@ -42,6 +42,7 @@ Synced with Telegram 13.0.3. User-visible from upstream since 13.0.2:
 - Bots: new type labels (Agent, Game, App, AI)
 
 ## Features
+- A separate "Show Recent Online Status" toggle (Turbo → Chat Settings, off by default): the colored recently-online dots in the chat list are now switched independently of the green online dots — only one kind, both kinds, or none
 - An **Avatar corners** section in Turbo settings: a slider sets how much avatars are rounded across the app — 100% keeps the circle (default), 0% makes them square. A live preview and four presets (Circle, Rounded, Almost square, Square) sit right in the section
 - Forums and communities keep their own shape; the "Same shape for forums" toggle applies the slider to them too
 - A **Folder tabs** section in Turbo settings collects the tab options: titles/icons/icons with titles, an outline around the active tab, unread counters on/off and the "All chats" tab switch

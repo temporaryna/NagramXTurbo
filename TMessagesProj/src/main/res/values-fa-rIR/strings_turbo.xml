@@ -238,4 +238,5 @@
     <string name="AvatarCornersSquare">مربع</string>
     <string name="SingleCornerRadius">شکل یکسان برای انجمن‌ها</string>
     <string name="SingleCornerRadiusAbout">همان گردی گوشه‌ها را به آواتار انجمن‌ها و جوامع نیز اعمال کن.</string>
+    <string name="ShowRecentOnlineStatus">نمایش وضعیت آنلاین اخیر</string>
 </resources>

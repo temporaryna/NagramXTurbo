@@ -238,4 +238,5 @@
     <string name="AvatarCornersSquare">四角</string>
     <string name="SingleCornerRadius">フォーラムも同じ形</string>
     <string name="SingleCornerRadiusAbout">フォーラムとコミュニティのアバターにも同じ角丸を適用します。</string>
+    <string name="ShowRecentOnlineStatus">最近のオンライン状態を表示</string>
 </resources>

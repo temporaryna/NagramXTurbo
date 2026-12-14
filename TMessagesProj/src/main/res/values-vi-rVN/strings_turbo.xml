@@ -238,4 +238,5 @@
     <string name="AvatarCornersSquare">Vuông</string>
     <string name="SingleCornerRadius">Cùng hình dạng cho diễn đàn</string>
     <string name="SingleCornerRadiusAbout">Áp dụng cùng độ bo góc cho ảnh đại diện của diễn đàn và cộng đồng.</string>
+    <string name="ShowRecentOnlineStatus">Hiển thị trạng thái trực tuyến gần đây của người dùng</string>
 </resources>

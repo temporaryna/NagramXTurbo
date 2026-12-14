@@ -238,4 +238,5 @@
     <string name="AvatarCornersSquare">方形</string>
     <string name="SingleCornerRadius">论坛头像同样处理</string>
     <string name="SingleCornerRadiusAbout">对论坛和社区头像应用相同的圆角。</string>
+    <string name="ShowRecentOnlineStatus">显示用户最近在线状态</string>
 </resources>

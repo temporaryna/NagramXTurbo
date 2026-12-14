@@ -238,4 +238,5 @@
     <string name="AvatarCornersSquare">Quadrato</string>
     <string name="SingleCornerRadius">Stessa forma per i forum</string>
     <string name="SingleCornerRadiusAbout">Applica lo stesso arrotondamento agli avatar di forum e community.</string>
+    <string name="ShowRecentOnlineStatus">Mostra Stato Online Recente</string>
 </resources>

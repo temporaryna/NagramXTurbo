@@ -78,24 +78,26 @@ public class AndroidUtil {
     }
 
     public static int getOnlineColor(TLRPC.User user, Theme.ResourcesProvider resourcesProvider) {
-        if (!NaConfig.INSTANCE.getShowOnlineStatus().Bool()) {
+        boolean showOnlineStatus = NaConfig.INSTANCE.getShowOnlineStatus().Bool();
+        boolean showRecentOnlineStatus = NaConfig.INSTANCE.getShowRecentOnlineStatus().Bool();
+        if (!showOnlineStatus && !showRecentOnlineStatus) {
             return 0;
         }
         if (user == null || user.status == null || user.bot || user.self) {
             return 0;
         }
         if (user.status.expires <= 0 && MessagesController.getInstance(UserConfig.selectedAccount).onlinePrivacy.containsKey(user.id)) {
-            return Theme.getColor(Theme.key_chats_onlineCircle, resourcesProvider);
+            return showOnlineStatus ? Theme.getColor(Theme.key_chats_onlineCircle, resourcesProvider) : 0;
         }
         final int diff = user.status.expires - ConnectionsManager.getInstance(UserConfig.selectedAccount).getCurrentTime();
         if (diff > 0) {
-            return Theme.getColor(Theme.key_chats_onlineCircle, resourcesProvider);
+            return showOnlineStatus ? Theme.getColor(Theme.key_chats_onlineCircle, resourcesProvider) : 0;
         } else if (diff > -15 * 60) {
-            return Color.argb(255, 234, 234, 30);
+            return showRecentOnlineStatus ? Color.argb(255, 234, 234, 30) : 0;
         } else if (diff > -30 * 60) {
-            return Color.argb(255, 234, 132, 30);
+            return showRecentOnlineStatus ? Color.argb(255, 234, 132, 30) : 0;
         } else if (diff > -60 * 60) {
-            return Color.argb(255, 234, 30, 30);
+            return showRecentOnlineStatus ? Color.argb(255, 234, 30, 30) : 0;
         }
         return 0;
     }

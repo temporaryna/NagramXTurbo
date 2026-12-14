@@ -240,4 +240,5 @@
     <string name="AvatarCornersSquare">Kwadrat</string>
     <string name="SingleCornerRadius">Tak samo dla forów</string>
     <string name="SingleCornerRadiusAbout">Zastosuj to samo zaokrąglenie do awatarów forów i społeczności.</string>
+    <string name="ShowRecentOnlineStatus">Pokaż najnowszy status online</string>
 </resources>

@@ -239,4 +239,5 @@
     <string name="AvatarCornersRounded">Rounded</string>
     <string name="AvatarCornersAlmostSquare">Almost square</string>
     <string name="AvatarCornersSquare">Square</string>
+    <string name="ShowRecentOnlineStatus">Show Recent Online Status</string>
 </resources>

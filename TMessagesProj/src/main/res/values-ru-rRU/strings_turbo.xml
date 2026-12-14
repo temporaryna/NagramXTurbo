@@ -240,4 +240,5 @@
     <string name="AvatarCornersSquare">Квадрат</string>
     <string name="SingleCornerRadius">Одинаково для форумов</string>
     <string name="SingleCornerRadiusAbout">Применять то же скругление к аватаркам форумов и сообществ.</string>
+    <string name="ShowRecentOnlineStatus">Показывать недавний онлайн-статус</string>
 </resources>
