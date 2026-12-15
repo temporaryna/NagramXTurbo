@@ -14911,8 +14911,22 @@ public class ChatActivityEnterView extends FrameLayout implements
         }
         boolean isScheduledShown = scheduledButton != null && scheduledButton.getVisibility() == VISIBLE;
         int attachGroupWidthDp = isScheduledShown ? 0 : resolveAttachGroupWidthDp();
-        if (attachGroupWidthDp > 0) {
-            layoutParams.rightMargin += dp(attachGroupWidthDp + RIGHT_CLUSTER_GAP_DP);
+        int extraAttachGroupDp = attachGroupWidthDp;
+        // The 98/146dp base above already reserves the bot, bell and suggest slots; re-adding them shrank the tappable field (gift is not in the base and keeps its reserve).
+        if ((attachVisible == 1 || attachVisible == 2) && !dictTypingIntoField() && !(isStories && isLiveComment)) {
+            if (botButton != null && botButton.getVisibility() == VISIBLE) {
+                extraAttachGroupDp -= BOT_BUTTON_WIDTH_DP;
+            }
+            if (notifyButton != null && notifyButton.getVisibility() == VISIBLE) {
+                extraAttachGroupDp -= DEFAULT_HEIGHT;
+            }
+            if (suggestButtonVisible) {
+                extraAttachGroupDp -= DEFAULT_HEIGHT;
+            }
+            extraAttachGroupDp = Math.max(0, extraAttachGroupDp);
+        }
+        if (extraAttachGroupDp > 0) {
+            layoutParams.rightMargin += dp(extraAttachGroupDp + RIGHT_CLUSTER_GAP_DP);
         }
         boolean isBellVisible = notifyButton != null && notifyButton.getVisibility() == VISIBLE
                 && attachLayout != null && attachLayout.getVisibility() == VISIBLE;
