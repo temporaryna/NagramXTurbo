@@ -739,9 +739,30 @@ public class ActionBarPopupWindow extends PopupWindow {
         @Override
         protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
             super.onMeasure(widthMeasureSpec, heightMeasureSpec);
+            measureBottomPinnedView(heightMeasureSpec);
             if (swipeBackLayout != null) {
                 swipeBackLayout.invalidateTransforms(!startAnimationPending);
             }
+        }
+
+        private void measureBottomPinnedView(int heightMeasureSpec) {
+            if (bottomPinnedView == null) {
+                return;
+            }
+            final LayoutParams lp = (LayoutParams) bottomPinnedView.getLayoutParams();
+            if (lp.width != LayoutParams.MATCH_PARENT) {
+                return;
+            }
+            final int horizontalPadding = getPaddingLeft() + getPaddingRight() + lp.leftMargin + lp.rightMargin;
+            final int width = Math.max(0, getMeasuredWidth() - horizontalPadding);
+            if (bottomPinnedView.getMeasuredWidth() == width) {
+                return;
+            }
+            final int verticalPadding = getPaddingTop() + getPaddingBottom() + lp.topMargin + lp.bottomMargin;
+            final int childHeightSpec = lp.height == LayoutParams.MATCH_PARENT
+                    ? View.MeasureSpec.makeMeasureSpec(Math.max(0, getMeasuredHeight() - verticalPadding), View.MeasureSpec.EXACTLY)
+                    : getChildMeasureSpec(heightMeasureSpec, verticalPadding, lp.height);
+            bottomPinnedView.measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY), childHeightSpec);
         }
 
         public void setParentWindow(ActionBarPopupWindow popupWindow) {

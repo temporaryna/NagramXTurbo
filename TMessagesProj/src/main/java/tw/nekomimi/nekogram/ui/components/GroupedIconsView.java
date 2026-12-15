@@ -7,12 +7,14 @@ import android.content.Context;
 import android.graphics.PorterDuff;
 import android.graphics.PorterDuffColorFilter;
 import android.view.Gravity;
+import android.view.View;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 
 import androidx.core.content.ContextCompat;
 
+import org.telegram.messenger.LocaleController;
 import org.telegram.messenger.MessageObject;
 import org.telegram.messenger.R;
 import org.telegram.ui.ActionBar.Theme;
@@ -52,7 +54,40 @@ public class GroupedIconsView extends FrameLayout {
     ) {
         super(context);
 
-        linearLayout = new LinearLayout(context);
+        linearLayout = new LinearLayout(context) {
+            @Override
+            protected void onLayout(boolean changed, int left, int top, int right, int bottom) {
+                final int childCount = getChildCount();
+                if (childCount == 0) {
+                    return;
+                }
+                final int width = right - left - getPaddingLeft() - getPaddingRight();
+                final int height = bottom - top - getPaddingTop() - getPaddingBottom();
+                int contentWidth = 0;
+                for (int i = 0; i < childCount; i++) {
+                    View child = getChildAt(i);
+                    LinearLayout.LayoutParams lp = (LinearLayout.LayoutParams) child.getLayoutParams();
+                    contentWidth += child.getMeasuredWidth() + lp.leftMargin + lp.rightMargin;
+                }
+                final int extraWidth = Math.max(0, width - contentWidth);
+                final int gapCount = Math.max(1, childCount - 1);
+                int offset = 0;
+                for (int i = 0; i < childCount; i++) {
+                    View child = getChildAt(i);
+                    LinearLayout.LayoutParams lp = (LinearLayout.LayoutParams) child.getLayoutParams();
+                    final int cellWidth = child.getMeasuredWidth() + lp.leftMargin + lp.rightMargin;
+                    final int cellLeft = offset + extraWidth * i / gapCount;
+                    final int childLeft = LocaleController.isRTL
+                            ? width - cellLeft - cellWidth + lp.rightMargin
+                            : cellLeft + lp.leftMargin;
+                    final int childTop = lp.topMargin + (height - lp.topMargin - lp.bottomMargin - child.getMeasuredHeight()) / 2;
+                    child.layout(getPaddingLeft() + childLeft, getPaddingTop() + childTop,
+                            getPaddingLeft() + childLeft + child.getMeasuredWidth(),
+                            getPaddingTop() + childTop + child.getMeasuredHeight());
+                    offset += cellWidth;
+                }
+            }
+        };
         linearLayout.setOrientation(LinearLayout.HORIZONTAL);
         linearLayout.setGravity(Gravity.CENTER);
 
