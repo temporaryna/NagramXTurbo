@@ -11431,6 +11431,49 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
         }
     }
 
+    private static String insertNameBreakOpportunities(String name) {
+        StringBuilder builder = null;
+        int segmentLength = 0;
+        int lastBreak = -1;
+        for (int i = 0; i < name.length();) {
+            int codePoint = name.codePointAt(i);
+            int width = Character.charCount(codePoint);
+            if (Character.isWhitespace(codePoint)) {
+                if (builder != null) {
+                    builder.append(name, lastBreak, i).appendCodePoint(codePoint);
+                    lastBreak = i + width;
+                }
+                segmentLength = 0;
+            } else {
+                segmentLength++;
+                if (segmentLength >= 16) {
+                    int next = i + width;
+                    if (next < name.length()) {
+                        int nextCodePoint = name.codePointAt(next);
+                        int type = Character.getType(nextCodePoint);
+                        if (type != Character.NON_SPACING_MARK && type != Character.COMBINING_SPACING_MARK && type != Character.ENCLOSING_MARK && codePoint != 0x200D && nextCodePoint != 0x200D && !(nextCodePoint >= 0x1F1E6 && nextCodePoint <= 0x1F1FF) && !(nextCodePoint >= 0x1F3FB && nextCodePoint <= 0x1F3FF)) {
+                            if (builder == null) {
+                                builder = new StringBuilder(name.length() + name.length() / 16 + 1);
+                                builder.append(name, 0, next);
+                            } else {
+                                builder.append(name, lastBreak, next);
+                            }
+                            builder.append('\u200B');
+                            lastBreak = next;
+                            segmentLength = 0;
+                        }
+                    }
+                }
+            }
+            i += width;
+        }
+        if (builder == null) {
+            return name;
+        }
+        builder.append(name, lastBreak, name.length());
+        return builder.toString();
+    }
+
     int createDocumentLayout(int maxWidth, MessageObject messageObject) {
         if (messageObject.sponsoredMedia != null) {
             documentAttach = messageObject.sponsoredMedia.document;
@@ -11542,7 +11585,7 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
             if (name.length() == 0) {
                 name = getString("AttachDocument", R.string.AttachDocument);
             }
-            docTitleLayout = StaticLayoutEx.createStaticLayout(name, Theme.chat_docNamePaint, maxWidth, Layout.Alignment.ALIGN_NORMAL, 1.0f, 0.0f, false, TextUtils.TruncateAt.MIDDLE, maxWidth, 2, false);
+            docTitleLayout = StaticLayoutEx.createStaticLayout(insertNameBreakOpportunities(name), Theme.chat_docNamePaint, maxWidth, Layout.Alignment.ALIGN_NORMAL, 1.0f, 0.0f, false, null, maxWidth, Integer.MAX_VALUE, false);
             docTitleOffsetX = Integer.MIN_VALUE;
             int width;
             if (docTitleLayout != null && docTitleLayout.getLineCount() > 0) {
