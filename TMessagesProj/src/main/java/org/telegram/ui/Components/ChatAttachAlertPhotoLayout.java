@@ -114,6 +114,7 @@ import org.telegram.ui.ActionBar.ActionBar;
 import org.telegram.ui.ActionBar.ActionBarMenu;
 import org.telegram.ui.ActionBar.ActionBarMenuItem;
 import org.telegram.ui.ActionBar.ActionBarMenuSubItem;
+import org.telegram.ui.ActionBar.AlertDialog;
 import org.telegram.ui.ActionBar.BaseFragment;
 import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.ActionBar.ThemeBind;
@@ -825,6 +826,7 @@ public class ChatAttachAlertPhotoLayout extends ChatAttachAlert.AttachAlertLayou
         parentAlert.selectedMenuItem.addColoredGap(preview_gap);
         parentAlert.selectedMenuItem.addSubItem(open_in, R.drawable.msg_openin, LocaleController.getString(R.string.OpenInExternalApp));
         compressItem = parentAlert.selectedMenuItem.addSubItem(compress, R.drawable.msg_filehq, LocaleController.getString(R.string.SendWithoutCompression));
+        updateCompressItem(0);
         parentAlert.selectedMenuItem.addSubItem(group, R.drawable.msg_ungroup, LocaleController.getString(R.string.SendWithoutGrouping));
         parentAlert.selectedMenuItem.addColoredGap(media_gap);
         spoilerItem = parentAlert.selectedMenuItem.addSubItem(spoiler, R.drawable.msg_spoiler, LocaleController.getString(R.string.EnablePhotoSpoiler));
@@ -1923,6 +1925,7 @@ public class ChatAttachAlertPhotoLayout extends ChatAttachAlert.AttachAlertLayou
             }
         }
         onSelectedItemsCountChanged(getSelectedItemsCount());
+        parentAlert.invalidateHeaderSpec();
         if (checkSelectedCount(false)) {
             updateCheckedPhotos();
         }
@@ -2032,8 +2035,64 @@ public class ChatAttachAlertPhotoLayout extends ChatAttachAlert.AttachAlertLayou
         spec.title = dropDown != null ? dropDown.getText() : null;
         final boolean albums = dropDownAlbums != null && !dropDownAlbums.isEmpty();
         spec.titleClick = albums ? openAlbums : null;
+        if (documentsEnabled && isChatPhotoSendContext() && isDocumentDefaultActiveForSelection()) {
+            spec.subtitle = LocaleController.getString("PhotoSendModeDocumentHint");
+        }
         parentAlert.fillPhotoHeaderSpec(spec, false);
         return spec;
+    }
+
+    private boolean isChatPhotoSendContext() {
+        return parentAlert.baseFragment instanceof ChatActivity && parentAlert.avatarPicker == 0 && !parentAlert.storyMediaPicker && !parentAlert.isPhotoPicker && !parentAlert.isStickerMode && !parentAlert.isPollAttach && parentAlert.editingMessageObject == null;
+    }
+
+    private boolean isDocumentDefaultActiveForSelection() {
+        if (!SharedConfig.isPhotoSendAsDocumentDefault()) {
+            return false;
+        }
+        if (selectedPhotos.isEmpty()) {
+            return true;
+        }
+        for (HashMap.Entry<Object, Object> entry : selectedPhotos.entrySet()) {
+            if (!(entry.getValue() instanceof MediaController.PhotoEntry)) {
+                return false;
+            }
+            MediaController.PhotoEntry photoEntry = (MediaController.PhotoEntry) entry.getValue();
+            if (photoEntry.isVideo || photoEntry.isLivePhoto() || photoEntry.editedInfo != null || photoEntry.hasSpoiler || photoEntry.starsAmount > 0) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private void updateCompressItem(int count) {
+        if (compressItem == null) {
+            return;
+        }
+        if (isChatPhotoSendContext()) {
+            final boolean shouldSendAsDocument = !SharedConfig.isPhotoSendAsDocumentDefault();
+            compressItem.setText(LocaleController.getString(shouldSendAsDocument ? "SendPhotosAsDocument" : "SendPhotosAsPhoto"));
+            compressItem.setIcon(shouldSendAsDocument ? R.drawable.msg_filehq : R.drawable.msg_gallery);
+        } else if (count > 1) {
+            compressItem.setText(LocaleController.getString(R.string.SendAsFiles));
+        } else if (count != 0) {
+            compressItem.setText(LocaleController.getString(R.string.SendAsFile));
+        }
+    }
+
+    private void sendSelectedPhotosWithDocumentMode(boolean shouldSendAsDocument) {
+        final int button = shouldSendAsDocument ? 4 : ChatAttachAlert.BUTTON_SEND_AS_PHOTO;
+        if (parentAlert.editingMessageObject == null && parentAlert.baseFragment instanceof ChatActivity && ((ChatActivity) parentAlert.baseFragment).isInScheduleMode()) {
+            AlertsCreator.createScheduleDatePickerDialog(getContext(), ((ChatActivity) parentAlert.baseFragment).getDialogId(), (notify, scheduleDate, scheduleRepeatPeriod) -> {
+                parentAlert.applyCaption();
+                parentAlert.delegate.didPressedButton(button, true, notify, scheduleDate, 0, 0, parentAlert.isCaptionAbove(), false, 0);
+            }, resourcesProvider);
+        } else {
+            AlertsCreator.ensurePaidMessageConfirmation(parentAlert.currentAccount, parentAlert.getDialogId(), selectedPhotos.size() + parentAlert.getAdditionalMessagesCount(), payStars -> {
+                parentAlert.applyCaption();
+                parentAlert.delegate.didPressedButton(button, true, true, 0, 0, 0, parentAlert.isCaptionAbove(), false, payStars);
+            });
+        }
     }
 
     private ObjectAnimator fastScrollAlphaAnimator;
@@ -3610,17 +3669,22 @@ public class ChatAttachAlertPhotoLayout extends ChatAttachAlert.AttachAlertLayou
                 });
             }
         } else if (id == compress) {
-            if (parentAlert.editingMessageObject == null && parentAlert.baseFragment instanceof ChatActivity && ((ChatActivity) parentAlert.baseFragment).isInScheduleMode()) {
-                AlertsCreator.createScheduleDatePickerDialog(getContext(), ((ChatActivity) parentAlert.baseFragment).getDialogId(), (notify, scheduleDate, scheduleRepeatPeriod) -> {
-                    parentAlert.applyCaption();
-                    parentAlert.delegate.didPressedButton(4, true, notify, scheduleDate, 0, 0, parentAlert.isCaptionAbove(), false, 0);
-                }, resourcesProvider);
-            } else {
-                AlertsCreator.ensurePaidMessageConfirmation(parentAlert.currentAccount, parentAlert.getDialogId(), selectedPhotos.size() + parentAlert.getAdditionalMessagesCount(), payStars -> {
-                    parentAlert.applyCaption();
-                    parentAlert.delegate.didPressedButton(4, true, true, 0, 0, 0, parentAlert.isCaptionAbove(), false, payStars);
-                });
+            if (!isChatPhotoSendContext()) {
+                sendSelectedPhotosWithDocumentMode(true);
+                return;
             }
+            final boolean shouldSendAsDocument = !SharedConfig.isPhotoSendAsDocumentDefault();
+            AlertDialog.Builder builder = new AlertDialog.Builder(getContext(), resourcesProvider);
+            builder.setMessage(LocaleController.getString(shouldSendAsDocument ? "SendPhotosAsDocumentOnceOrAlways" : "SendPhotosAsPhotoOnceOrAlways"));
+            builder.setPositiveButton(LocaleController.getString("SendPhotosModeAlways"), (dialog, which) -> {
+                SharedConfig.setPhotoSendAsDocumentDefault(shouldSendAsDocument);
+                updateCompressItem(getSelectedItemsCount());
+                parentAlert.invalidateHeaderSpec();
+                sendSelectedPhotosWithDocumentMode(shouldSendAsDocument);
+            });
+            builder.setNegativeButton(LocaleController.getString("SendPhotosModeJustOnce"), (dialog, which) -> sendSelectedPhotosWithDocumentMode(shouldSendAsDocument));
+            builder.setNeutralButton(LocaleController.getString(R.string.Cancel), null);
+            builder.show();
         } else if (id == spoiler || id == spoiler_update) {
             if (parentAlert.getPhotoPreviewLayout() != null) {
                 parentAlert.getPhotoPreviewLayout().startMediaCrossfade();
@@ -3680,6 +3744,7 @@ public class ChatAttachAlertPhotoLayout extends ChatAttachAlert.AttachAlertLayou
             if (parentAlert.getPhotoPreviewLayout() != null) {
                 parentAlert.getPhotoPreviewLayout().invalidateGroupsView();
             }
+            parentAlert.invalidateHeaderSpec();
         } else if (id == quality) {
             if (parentAlert.getPhotoPreviewLayout() != null) {
                 parentAlert.getPhotoPreviewLayout().startMediaCrossfade();
@@ -3855,14 +3920,11 @@ public class ChatAttachAlertPhotoLayout extends ChatAttachAlert.AttachAlertLayou
         if (count > 1) {
             parentAlert.selectedMenuItem.showSubItem(preview_gap);
             parentAlert.selectedMenuItem.showSubItem(preview);
-            compressItem.setText(LocaleController.getString(R.string.SendAsFiles));
         } else {
             parentAlert.selectedMenuItem.hideSubItem(preview_gap);
             parentAlert.selectedMenuItem.hideSubItem(preview);
-            if (count != 0) {
-                compressItem.setText(LocaleController.getString(R.string.SendAsFile));
-            }
         }
+        updateCompressItem(count);
         final boolean hasSpoiler = count > 0 && getStarsPrice() <= 0 && (parentAlert == null || parentAlert.baseFragment instanceof ChatActivity && !((ChatActivity) parentAlert.baseFragment).isSecretChat());
         final boolean hasCaption = count > 0 && parentAlert != null && parentAlert.hasCaption() && parentAlert.baseFragment instanceof ChatActivity;
         final boolean hasStars = count > 0 && (parentAlert != null && parentAlert.baseFragment instanceof ChatActivity && ChatObject.isChannelAndNotMegaGroup(((ChatActivity) parentAlert.baseFragment).getCurrentChat()) && ((ChatActivity) parentAlert.baseFragment).getCurrentChatInfo() != null && ((ChatActivity) parentAlert.baseFragment).getCurrentChatInfo().paid_media_allowed);

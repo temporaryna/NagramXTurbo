@@ -182,6 +182,18 @@ public class SharedConfig {
                 .apply();
     }
 
+    public static boolean isPhotoSendAsDocumentDefault() {
+        return photoSendAsDocumentDefault;
+    }
+
+    public static void setPhotoSendAsDocumentDefault(boolean sendAsDocument) {
+        photoSendAsDocumentDefault = sendAsDocument;
+        ApplicationLoader.applicationContext.getSharedPreferences("mainconfig", Activity.MODE_PRIVATE)
+                .edit()
+                .putBoolean("photoSendAsDocumentDefault", photoSendAsDocumentDefault)
+                .apply();
+    }
+
     private static String goodHevcEncoder;
     private static HashSet<String> hevcEncoderWhitelist = new HashSet<>();
     static {
@@ -346,6 +358,7 @@ public class SharedConfig {
     public static boolean debugViewMetrics;
     public static boolean photoHighQualityDefault;
     public static boolean photoLiveDefault;
+    public static boolean photoSendAsDocumentDefault;
 
     public static TLRPC.TL_help_appUpdate pendingAppUpdate;
     public static int pendingAppUpdateBuildVersion;
@@ -715,6 +728,7 @@ public class SharedConfig {
             debugViewMetrics = preferences.getBoolean("debugViewMetrics", false);
             photoHighQualityDefault = preferences.getBoolean("photoHighQualityDefault", false);
             photoLiveDefault = preferences.getBoolean("photoLiveDefault", false);
+            photoSendAsDocumentDefault = preferences.getBoolean("photoSendAsDocumentDefault", false);
 
             loadDebugConfig(preferences);
 

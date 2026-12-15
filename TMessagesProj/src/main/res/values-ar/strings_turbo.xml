@@ -252,4 +252,11 @@
     <string name="OnlineStatusModeOnline">المتصلون فقط</string>
     <string name="OnlineStatusModeOnlineAndRecent">المتصلون + الأخيرون</string>
     <string name="DisableFolderSwipeSwitching">تعطيل التمرير بين تبويبات المجلدات</string>
+    <string name="SendPhotosAsDocument">إرسال كمستند</string>
+    <string name="SendPhotosAsPhoto">إرسال كصورة</string>
+    <string name="SendPhotosAsDocumentOnceOrAlways">إرسال كمستند مرة واحدة أم دائمًا؟</string>
+    <string name="SendPhotosAsPhotoOnceOrAlways">إرسال كصورة مرة واحدة أم دائمًا؟</string>
+    <string name="SendPhotosModeAlways">دائمًا</string>
+    <string name="SendPhotosModeJustOnce">مرة واحدة فقط</string>
+    <string name="PhotoSendModeDocumentHint">كمستند</string>
 </resources>

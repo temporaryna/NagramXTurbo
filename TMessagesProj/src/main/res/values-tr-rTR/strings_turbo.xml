@@ -248,4 +248,11 @@
     <string name="OnlineStatusModeOnline">Yalnızca çevrimiçi</string>
     <string name="OnlineStatusModeOnlineAndRecent">Çevrimiçi + son</string>
     <string name="DisableFolderSwipeSwitching">Klasör sekmeleri arasında kaydırmayı devre dışı bırak</string>
+    <string name="SendPhotosAsDocument">Belge olarak gönder</string>
+    <string name="SendPhotosAsPhoto">Fotoğraf olarak gönder</string>
+    <string name="SendPhotosAsDocumentOnceOrAlways">Belge olarak her zaman mı göndereyim, sadece bu sefer mi?</string>
+    <string name="SendPhotosAsPhotoOnceOrAlways">Fotoğraf olarak her zaman mı göndereyim, sadece bu sefer mi?</string>
+    <string name="SendPhotosModeAlways">Her zaman</string>
+    <string name="SendPhotosModeJustOnce">Sadece bu sefer</string>
+    <string name="PhotoSendModeDocumentHint">Belge olarak</string>
 </resources>

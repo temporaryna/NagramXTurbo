@@ -6800,6 +6800,7 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
                 for (int i = 0; i < dids.size(); i++) {
                     final long did = dids.get(i).dialogId;
                     final long topicId = dids.get(i).topicId;
+                    final boolean shouldSendPhotosAsDocument = forceDocument || (SharedConfig.isPhotoSendAsDocumentDefault() && areSharedPhotosPlain(photoPathsArray) && canSendDocumentsToDialog(account, did));
 
                     AccountInstance accountInstance = AccountInstance.getInstance(UserConfig.selectedAccount);
                     MessageObject replyToMsg = null;
@@ -6839,7 +6840,7 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
                                 photoPathsArray.get(0).caption = m[0].toString();
                                 sendingText = null;
                             }
-                            SendMessagesHelper.prepareSendingMedia(accountInstance, photoPathsArray, did, replyToMsg, replyToMsg, null, null, forceDocument, photoPathsArray.size() > 1, null, notify, scheduleDate, scheduleRepeatPeriod, 0, false, null, null, 0, false, 0, 0, null);
+                            SendMessagesHelper.prepareSendingMedia(accountInstance, photoPathsArray, did, replyToMsg, replyToMsg, null, null, shouldSendPhotosAsDocument, photoPathsArray.size() > 1, null, notify, scheduleDate, scheduleRepeatPeriod, 0, false, null, null, 0, false, 0, 0, null);
                         }
                     } else {
                         if (videoPath != null) {
@@ -6858,7 +6859,7 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
                                 photoPathsArray.get(0).caption = m[0].toString();
                                 sendingText = null;
                             }
-                            SendMessagesHelper.prepareSendingMedia(accountInstance, photoPathsArray, did, replyToMsg, replyToMsg, null, null, forceDocument, photoPathsArray.size() > 1, null, notify, scheduleDate, scheduleRepeatPeriod, 0, false, null, null, 0, false, 0, 0, null);
+                            SendMessagesHelper.prepareSendingMedia(accountInstance, photoPathsArray, did, replyToMsg, replyToMsg, null, null, shouldSendPhotosAsDocument, photoPathsArray.size() > 1, null, notify, scheduleDate, scheduleRepeatPeriod, 0, false, null, null, 0, false, 0, 0, null);
                         }
                     }
                     if (documentsPathsArray != null || documentsUrisArray != null) {
@@ -6979,6 +6980,29 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
             infos.add(info);
         }
         return infos;
+    }
+
+    private static boolean areSharedPhotosPlain(ArrayList<SendMessagesHelper.SendingMediaInfo> infos) {
+        if (infos == null || infos.isEmpty()) {
+            return false;
+        }
+        for (int a = 0; a < infos.size(); a++) {
+            SendMessagesHelper.SendingMediaInfo info = infos.get(a);
+            if (info.isVideo || info.isLivePhoto || info.videoEditedInfo != null || info.searchImage != null || info.inlineResult != null || info.hasMediaSpoilers || info.stars > 0 || info.masks != null && !info.masks.isEmpty()) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private static boolean canSendDocumentsToDialog(int account, long did) {
+        if (did < 0) {
+            TLRPC.Chat chat = MessagesController.getInstance(account).getChat(-did);
+            if (chat != null && !ChatObject.canSendDocument(chat)) {
+                return false;
+            }
+        }
+        return true;
     }
 
     private void onFinish() {

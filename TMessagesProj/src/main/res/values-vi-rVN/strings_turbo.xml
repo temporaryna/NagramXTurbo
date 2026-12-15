@@ -248,4 +248,11 @@
     <string name="OnlineStatusModeOnline">Chỉ trực tuyến</string>
     <string name="OnlineStatusModeOnlineAndRecent">Trực tuyến + gần đây</string>
     <string name="DisableFolderSwipeSwitching">Tắt vuốt giữa các tab thư mục</string>
+    <string name="SendPhotosAsDocument">Gửi dưới dạng tài liệu</string>
+    <string name="SendPhotosAsPhoto">Gửi dưới dạng ảnh</string>
+    <string name="SendPhotosAsDocumentOnceOrAlways">Gửi dưới dạng tài liệu luôn hay chỉ lần này?</string>
+    <string name="SendPhotosAsPhotoOnceOrAlways">Gửi dưới dạng ảnh luôn hay chỉ lần này?</string>
+    <string name="SendPhotosModeAlways">Luôn luôn</string>
+    <string name="SendPhotosModeJustOnce">Chỉ lần này</string>
+    <string name="PhotoSendModeDocumentHint">Dưới dạng tài liệu</string>
 </resources>

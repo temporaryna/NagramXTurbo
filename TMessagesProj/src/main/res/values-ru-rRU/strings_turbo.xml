@@ -250,4 +250,11 @@
     <string name="OnlineStatusModeOnline">Только онлайн</string>
     <string name="OnlineStatusModeOnlineAndRecent">Онлайн + недавний</string>
     <string name="DisableFolderSwipeSwitching">Отключить свайп между вкладками папок</string>
+    <string name="SendPhotosAsDocument">Отправить документом</string>
+    <string name="SendPhotosAsPhoto">Отправить как фото</string>
+    <string name="SendPhotosAsDocumentOnceOrAlways">Отправить документом один раз или всегда?</string>
+    <string name="SendPhotosAsPhotoOnceOrAlways">Отправить как фото один раз или всегда?</string>
+    <string name="SendPhotosModeAlways">Всегда</string>
+    <string name="SendPhotosModeJustOnce">Только этот раз</string>
+    <string name="PhotoSendModeDocumentHint">Документом</string>
 </resources>

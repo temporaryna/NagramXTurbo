@@ -225,6 +225,7 @@ public class ChatAttachAlert extends AttachSheetDialog implements NotificationCe
     public static final int LAYOUT_TYPE_LINK = 15;
     public static final int LAYOUT_TYPE_RICH = 16;
     public static final int LAYOUT_TYPE_MONEY = 17;
+    public static final int BUTTON_SEND_AS_PHOTO = 20;
 
     private static final int ANIMATOR_ID_CAPTION_ABOVE = 0;
     private static final int ANIMATOR_ID_CAPTION_VISIBLE = 1;
@@ -861,6 +862,7 @@ public class ChatAttachAlert extends AttachSheetDialog implements NotificationCe
         /** A done button ("Create" of the poll), shown in both states; doneEnabled: it can be done. */
         public boolean done, doneEnabled;
         public CharSequence doneText;
+        public CharSequence subtitle;
     }
 
     public static class AttachAlertLayout extends FrameLayout {
@@ -7259,6 +7261,7 @@ public class ChatAttachAlert extends AttachSheetDialog implements NotificationCe
     /** The layout whose spec the header shows now. */
     private AttachAlertLayout appliedSpecOwner;
     private CharSequence appliedTitle;
+    private CharSequence appliedSubtitle;
     private Runnable appliedTitleClick;
     private int appliedTitleArrow;
     private int appliedBackIcon;
@@ -7361,6 +7364,14 @@ public class ChatAttachAlert extends AttachSheetDialog implements NotificationCe
             appliedTitleClick = click;
             appliedTitleArrow = titleArrow;
             simpleActionBar.setTitleClickListener(click, titleArrow);
+        }
+        if (!TextUtils.equals(spec.subtitle, appliedSubtitle)) {
+            appliedSubtitle = spec.subtitle;
+            if (animated && simpleActionBar.getAlpha() > 0) {
+                simpleActionBar.setSubtitleAnimated(spec.subtitle);
+            } else {
+                simpleActionBar.setSubtitle(spec.subtitle);
+            }
         }
         final int backIcon = spec.backIcon != 0 ? spec.backIcon : R.drawable.ic_ab_back;
         if (backIcon != appliedBackIcon) {
@@ -7859,6 +7870,10 @@ public class ChatAttachAlert extends AttachSheetDialog implements NotificationCe
         halfShown = 0f;
         releaseHeaderOwner();
         appliedTitle = null;
+        appliedSubtitle = null;
+        if (simpleActionBar != null) {
+            simpleActionBar.setSubtitle(null);
+        }
         appliedTitleClick = null;
         appliedTitleArrow = SimpleActionBar.TITLE_ARROW_NONE;
         appliedBackIcon = 0;

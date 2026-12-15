@@ -248,4 +248,11 @@
     <string name="OnlineStatusModeOnline">僅線上</string>
     <string name="OnlineStatusModeOnlineAndRecent">線上 + 最近</string>
     <string name="DisableFolderSwipeSwitching">禁用資料夾分頁之間滑動</string>
+    <string name="SendPhotosAsDocument">以文件傳送</string>
+    <string name="SendPhotosAsPhoto">以相片傳送</string>
+    <string name="SendPhotosAsDocumentOnceOrAlways">一律以文件傳送，還是僅這一次？</string>
+    <string name="SendPhotosAsPhotoOnceOrAlways">一律以相片傳送，還是僅這一次？</string>
+    <string name="SendPhotosModeAlways">一律</string>
+    <string name="SendPhotosModeJustOnce">僅這一次</string>
+    <string name="PhotoSendModeDocumentHint">以文件傳送</string>
 </resources>

@@ -248,4 +248,11 @@
     <string name="OnlineStatusModeOnline">Solo en línea</string>
     <string name="OnlineStatusModeOnlineAndRecent">En línea + recientes</string>
     <string name="DisableFolderSwipeSwitching">Desactivar el deslizamiento entre pestañas de carpetas</string>
+    <string name="SendPhotosAsDocument">Enviar como documento</string>
+    <string name="SendPhotosAsPhoto">Enviar como foto</string>
+    <string name="SendPhotosAsDocumentOnceOrAlways">¿Enviar como documento siempre o solo esta vez?</string>
+    <string name="SendPhotosAsPhotoOnceOrAlways">¿Enviar como foto siempre o solo esta vez?</string>
+    <string name="SendPhotosModeAlways">Siempre</string>
+    <string name="SendPhotosModeJustOnce">Solo esta vez</string>
+    <string name="PhotoSendModeDocumentHint">Como documento</string>
 </resources>

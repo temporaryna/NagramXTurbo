@@ -248,4 +248,11 @@
     <string name="OnlineStatusModeOnline">온라인만</string>
     <string name="OnlineStatusModeOnlineAndRecent">온라인 + 최근</string>
     <string name="DisableFolderSwipeSwitching">폴더 탭 간 스와이프 비활성화</string>
+    <string name="SendPhotosAsDocument">문서로 전송</string>
+    <string name="SendPhotosAsPhoto">사진으로 전송</string>
+    <string name="SendPhotosAsDocumentOnceOrAlways">문서로 항상 전송할까요, 아니면 이번만 전송할까요?</string>
+    <string name="SendPhotosAsPhotoOnceOrAlways">사진으로 항상 전송할까요, 아니면 이번만 전송할까요?</string>
+    <string name="SendPhotosModeAlways">항상</string>
+    <string name="SendPhotosModeJustOnce">이번만</string>
+    <string name="PhotoSendModeDocumentHint">문서로</string>
 </resources>

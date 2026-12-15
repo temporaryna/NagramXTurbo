@@ -248,4 +248,11 @@
     <string name="OnlineStatusModeOnline">オンラインのみ</string>
     <string name="OnlineStatusModeOnlineAndRecent">オンライン + 最近</string>
     <string name="DisableFolderSwipeSwitching">フォルダータブ間のスワイプを無効にする</string>
+    <string name="SendPhotosAsDocument">ドキュメントとして送信</string>
+    <string name="SendPhotosAsPhoto">写真として送信</string>
+    <string name="SendPhotosAsDocumentOnceOrAlways">ドキュメントとして常に送信しますか、それとも今回だけにしますか？</string>
+    <string name="SendPhotosAsPhotoOnceOrAlways">写真として常に送信しますか、それとも今回だけにしますか？</string>
+    <string name="SendPhotosModeAlways">常に</string>
+    <string name="SendPhotosModeJustOnce">今回だけ</string>
+    <string name="PhotoSendModeDocumentHint">ドキュメントとして</string>
 </resources>

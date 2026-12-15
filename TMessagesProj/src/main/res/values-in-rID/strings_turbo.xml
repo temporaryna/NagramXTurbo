@@ -248,4 +248,11 @@
     <string name="OnlineStatusModeOnline">Online saja</string>
     <string name="OnlineStatusModeOnlineAndRecent">Online + terbaru</string>
     <string name="DisableFolderSwipeSwitching">Nonaktifkan geser antar tab folder</string>
+    <string name="SendPhotosAsDocument">Kirim sebagai dokumen</string>
+    <string name="SendPhotosAsPhoto">Kirim sebagai foto</string>
+    <string name="SendPhotosAsDocumentOnceOrAlways">Kirim sebagai dokumen selalu, atau hanya kali ini?</string>
+    <string name="SendPhotosAsPhotoOnceOrAlways">Kirim sebagai foto selalu, atau hanya kali ini?</string>
+    <string name="SendPhotosModeAlways">Selalu</string>
+    <string name="SendPhotosModeJustOnce">Hanya kali ini</string>
+    <string name="PhotoSendModeDocumentHint">Sebagai dokumen</string>
 </resources>

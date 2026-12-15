@@ -250,4 +250,11 @@
     <string name="OnlineStatusModeOnline">Tylko online</string>
     <string name="OnlineStatusModeOnlineAndRecent">Online + ostatnio</string>
     <string name="DisableFolderSwipeSwitching">Wyłącz przesuwanie między zakładkami folderów</string>
+    <string name="SendPhotosAsDocument">Wyślij jako dokument</string>
+    <string name="SendPhotosAsPhoto">Wyślij jako zdjęcie</string>
+    <string name="SendPhotosAsDocumentOnceOrAlways">Wysłać jako dokument zawsze czy tylko tym razem?</string>
+    <string name="SendPhotosAsPhotoOnceOrAlways">Wysłać jako zdjęcie zawsze czy tylko tym razem?</string>
+    <string name="SendPhotosModeAlways">Zawsze</string>
+    <string name="SendPhotosModeJustOnce">Tylko tym razem</string>
+    <string name="PhotoSendModeDocumentHint">Jako dokument</string>
 </resources>

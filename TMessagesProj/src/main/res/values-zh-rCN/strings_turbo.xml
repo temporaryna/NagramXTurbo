@@ -248,4 +248,11 @@
     <string name="OnlineStatusModeOnline">仅在线</string>
     <string name="OnlineStatusModeOnlineAndRecent">在线 + 最近</string>
     <string name="DisableFolderSwipeSwitching">禁用分组标签间滑动</string>
+    <string name="SendPhotosAsDocument">以文档发送</string>
+    <string name="SendPhotosAsPhoto">以照片发送</string>
+    <string name="SendPhotosAsDocumentOnceOrAlways">始终以文档发送，还是仅这一次？</string>
+    <string name="SendPhotosAsPhotoOnceOrAlways">始终以照片发送，还是仅这一次？</string>
+    <string name="SendPhotosModeAlways">总是</string>
+    <string name="SendPhotosModeJustOnce">仅这一次</string>
+    <string name="PhotoSendModeDocumentHint">以文档发送</string>
 </resources>

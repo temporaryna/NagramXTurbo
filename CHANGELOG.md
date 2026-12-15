@@ -42,6 +42,7 @@ Synced with Telegram 13.0.3. User-visible from upstream since 13.0.2:
 - Bots: new type labels (Agent, Game, App, AI)
 
 ## Features
+- Photos as documents on demand: the attach menu item for photos now offers "Send as document" or "Send as photo" depending on the saved mode; tapping it asks "Just this once" or "Always". With the document mode saved, the regular Send button sends photos without compression, and a gray hint in the picker header shows the active mode. The default stays regular photos
 - An "Online Status" setting (Turbo → Chat Settings, off by default): one selector picks no status dots, only the green online dots, or both the online and the colored recently-online dots in the chat list
 - An **Avatar corners** section in Turbo settings: a slider sets how much avatars are rounded across the app — 100% keeps the circle (default), 0% makes them square. A live preview and four presets (Circle, Rounded, Almost square, Square) sit right in the section
 - Forums and communities keep their own shape; the "Same shape for forums" toggle applies the slider to them too

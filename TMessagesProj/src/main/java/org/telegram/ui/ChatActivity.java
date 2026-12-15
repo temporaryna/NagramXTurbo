@@ -14421,13 +14421,14 @@ public class ChatActivity extends BaseFragment implements
                     if (editingMessageObject != null && editingMessageObject.messageOwner != null) {
                         editingMessageObject.messageOwner.invert_media = invertMedia;
                     }
-                    if (button == 8 || button == 7 || button == 4 && !chatAttachAlert.getPhotoLayout().getSelectedPhotos().isEmpty()) {
+                    if (button == 8 || button == 7 || button == ChatAttachAlert.BUTTON_SEND_AS_PHOTO || button == 4 && !chatAttachAlert.getPhotoLayout().getSelectedPhotos().isEmpty()) {
                         if (chatAttachAlert != null && button != 8) {
                             chatAttachAlert.dismiss(true);
                         }
                         final HashMap<Object, Object> selectedPhotos = chatAttachAlert.getPhotoLayout().getSelectedPhotos();
                         final ArrayList<Object> selectedPhotosOrder = chatAttachAlert.getPhotoLayout().getSelectedPhotosOrder();
                         if (!selectedPhotos.isEmpty()) {
+                            final boolean shouldSendAsDocument = button == 4 || forceDocument || (button != ChatAttachAlert.BUTTON_SEND_AS_PHOTO && editingMessageObject == null && !isStickerMode && SharedConfig.isPhotoSendAsDocumentDefault() && canSendDocuments() && areSelectedPhotosPlain(selectedPhotos, selectedPhotosOrder));
                             beforeMessageSend(notify, scheduleDate, true, payStars);
                             final int albumsCount = (int) Math.ceil(selectedPhotos.size() / 10f);
                             for (int i = 0; i < albumsCount; ++i) {
@@ -14484,9 +14485,9 @@ public class ChatActivity extends BaseFragment implements
                                 if (editingMessageObject != null && editingMessageObject.needResendWhenEdit()) {
                                     MessageSuggestionParams params = messageSuggestionParams != null ?
                                         messageSuggestionParams : MessageSuggestionParams.of(editingMessageObject.messageOwner.suggested_post);
-                                    SendMessagesHelper.prepareSendingMedia(getAccountInstance(), photos, dialog_id, editingMessageObject, getThreadMessage(), null, replyingQuote, button == 4 || forceDocument, arg, null, notify, scheduleDate, scheduleRepeatPeriod, chatMode, updateStickersOrder, null, getMessageChatSendParams(), effectId, invertMedia, payStars, getSendMonoForumPeerId(), params);
+                                    SendMessagesHelper.prepareSendingMedia(getAccountInstance(), photos, dialog_id, editingMessageObject, getThreadMessage(), null, replyingQuote, shouldSendAsDocument, arg, null, notify, scheduleDate, scheduleRepeatPeriod, chatMode, updateStickersOrder, null, getMessageChatSendParams(), effectId, invertMedia, payStars, getSendMonoForumPeerId(), params);
                                 } else {
-                                    SendMessagesHelper.prepareSendingMedia(getAccountInstance(), photos, dialog_id, replyingMessageObject, getThreadMessage(), null, replyingQuote, button == 4 || forceDocument, arg, editingMessageObject, notify, scheduleDate, scheduleRepeatPeriod, chatMode, updateStickersOrder, null, getMessageChatSendParams(), effectId, invertMedia, payStars, getSendMonoForumPeerId(), messageSuggestionParams);
+                                    SendMessagesHelper.prepareSendingMedia(getAccountInstance(), photos, dialog_id, replyingMessageObject, getThreadMessage(), null, replyingQuote, shouldSendAsDocument, arg, editingMessageObject, notify, scheduleDate, scheduleRepeatPeriod, chatMode, updateStickersOrder, null, getMessageChatSendParams(), effectId, invertMedia, payStars, getSendMonoForumPeerId(), messageSuggestionParams);
                                 }
                             }
                             afterMessageSend();
@@ -22390,6 +22391,7 @@ public class ChatActivity extends BaseFragment implements
     private void sendPhotosGroup(ArrayList<MediaController.PhotoEntry> entries, boolean notify, int scheduleDate, boolean forceDocument) {
         if (!entries.isEmpty()) {
             beforeMessageSend(notify, scheduleDate, true, 0);
+            final boolean shouldSendAsDocument = forceDocument || (editingMessageObject == null && SharedConfig.isPhotoSendAsDocumentDefault() && canSendDocuments() && areSelectedPhotoEntriesPlain(entries));
             ArrayList<SendMessagesHelper.SendingMediaInfo> photos = new ArrayList<>();
             for (MediaController.PhotoEntry entry : entries) {
                 SendMessagesHelper.SendingMediaInfo info = new SendMessagesHelper.SendingMediaInfo();
@@ -22417,7 +22419,7 @@ public class ChatActivity extends BaseFragment implements
                 entry.reset();
             }
             fillEditingMediaWithCaption(photos.get(0).caption, photos.get(0).entities);
-            SendMessagesHelper.prepareSendingMedia(getAccountInstance(), photos, dialog_id, replyingMessageObject, getThreadMessage(), null, replyingQuote, forceDocument, true, null, notify, scheduleDate, 0, chatMode, photos.get(0).updateStickersOrder, null, getMessageChatSendParams(), 0, false, 0, getSendMonoForumPeerId(), messageSuggestionParams);
+            SendMessagesHelper.prepareSendingMedia(getAccountInstance(), photos, dialog_id, replyingMessageObject, getThreadMessage(), null, replyingQuote, shouldSendAsDocument, true, null, notify, scheduleDate, 0, chatMode, photos.get(0).updateStickersOrder, null, getMessageChatSendParams(), 0, false, 0, getSendMonoForumPeerId(), messageSuggestionParams);
             afterMessageSend();
             if (chatActivityEnterView != null) {
                 chatActivityEnterView.setFieldText("");
@@ -22430,6 +22432,40 @@ public class ChatActivity extends BaseFragment implements
             scheduledMessagesCount += entries.size();
             updateScheduledInterface(true);
         }
+    }
+
+    private static boolean isPlainPhotoEntry(MediaController.PhotoEntry entry) {
+        return entry != null && !entry.isVideo && !entry.isLivePhoto() && entry.editedInfo == null && !entry.hasSpoiler && entry.starsAmount <= 0;
+    }
+
+    private static boolean areSelectedPhotosPlain(HashMap<Object, Object> selectedPhotos, ArrayList<Object> selectedPhotosOrder) {
+        if (selectedPhotosOrder.isEmpty()) {
+            return false;
+        }
+        for (int a = 0; a < selectedPhotosOrder.size(); a++) {
+            Object object = selectedPhotos.get(selectedPhotosOrder.get(a));
+            if (!(object instanceof MediaController.PhotoEntry) || !isPlainPhotoEntry((MediaController.PhotoEntry) object)) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private static boolean areSelectedPhotoEntriesPlain(ArrayList<MediaController.PhotoEntry> entries) {
+        if (entries.isEmpty()) {
+            return false;
+        }
+        for (int a = 0; a < entries.size(); a++) {
+            if (!isPlainPhotoEntry(entries.get(a))) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private boolean canSendDocuments() {
+        TLRPC.Chat chat = getCurrentChat();
+        return chat == null || ChatObject.canSendDocument(chat);
     }
 
     private void openEditingMessageInPhotoEditor() {

@@ -248,4 +248,11 @@
     <string name="OnlineStatusModeOnline">Apenas online</string>
     <string name="OnlineStatusModeOnlineAndRecent">Online + recentes</string>
     <string name="DisableFolderSwipeSwitching">Desativar o deslize entre abas de pastas</string>
+    <string name="SendPhotosAsDocument">Enviar como documento</string>
+    <string name="SendPhotosAsPhoto">Enviar como foto</string>
+    <string name="SendPhotosAsDocumentOnceOrAlways">Enviar como documento sempre ou apenas desta vez?</string>
+    <string name="SendPhotosAsPhotoOnceOrAlways">Enviar como foto sempre ou apenas desta vez?</string>
+    <string name="SendPhotosModeAlways">Sempre</string>
+    <string name="SendPhotosModeJustOnce">Apenas desta vez</string>
+    <string name="PhotoSendModeDocumentHint">Como documento</string>
 </resources>

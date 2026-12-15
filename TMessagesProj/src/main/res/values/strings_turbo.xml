@@ -249,4 +249,11 @@
     <string name="OnlineStatusModeOnline">Online only</string>
     <string name="OnlineStatusModeOnlineAndRecent">Online + recent</string>
     <string name="DisableFolderSwipeSwitching">Disable swipe between folders</string>
+    <string name="SendPhotosAsDocument">Send as document</string>
+    <string name="SendPhotosAsPhoto">Send as photo</string>
+    <string name="SendPhotosAsDocumentOnceOrAlways">Send as document once or always?</string>
+    <string name="SendPhotosAsPhotoOnceOrAlways">Send as photo once or always?</string>
+    <string name="SendPhotosModeAlways">Always</string>
+    <string name="SendPhotosModeJustOnce">Just this once</string>
+    <string name="PhotoSendModeDocumentHint">As document</string>
 </resources>

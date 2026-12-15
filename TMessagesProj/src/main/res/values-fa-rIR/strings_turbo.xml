@@ -248,4 +248,11 @@
     <string name="OnlineStatusModeOnline">فقط آنلاین</string>
     <string name="OnlineStatusModeOnlineAndRecent">آنلاین + اخیر</string>
     <string name="DisableFolderSwipeSwitching">غیرفعال کردن کشیدن بین پوشه‌ها</string>
+    <string name="SendPhotosAsDocument">ارسال به‌عنوان سند</string>
+    <string name="SendPhotosAsPhoto">ارسال به‌عنوان عکس</string>
+    <string name="SendPhotosAsDocumentOnceOrAlways">ارسال به‌عنوان سند همیشه یا فقط این بار؟</string>
+    <string name="SendPhotosAsPhotoOnceOrAlways">ارسال به‌عنوان عکس همیشه یا فقط این بار؟</string>
+    <string name="SendPhotosModeAlways">همیشه</string>
+    <string name="SendPhotosModeJustOnce">فقط این بار</string>
+    <string name="PhotoSendModeDocumentHint">به‌عنوان سند</string>
 </resources>
