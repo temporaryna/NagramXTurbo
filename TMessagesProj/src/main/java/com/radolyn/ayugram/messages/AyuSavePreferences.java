@@ -117,6 +117,10 @@ public class AyuSavePreferences {
         if (!AyuMessageUtils.deletedCategoryEnabled(accountId, dialogId)) {
             return false;
         }
+        return isBotMessageSavingAllowedFor(accountId, dialogId, userId);
+    }
+
+    public static boolean isBotMessageSavingAllowedFor(int accountId, long dialogId, long userId) {
         if (userId != 0) {
             TLRPC.User fromUser = getCachedOrStoredUser(accountId, userId);
             if (fromUser != null && fromUser.bot && !NaConfig.INSTANCE.getSaveDeletedMessageForBotUser().Bool()) {
@@ -136,7 +140,10 @@ public class AyuSavePreferences {
         if (!NaConfig.INSTANCE.getEnableSaveEditsHistory().Bool()) {
             return false;
         }
-        return AyuSaveExclusions.isSavingAllowedFor(accountId, dialogId, userId);
+        if (!AyuSaveExclusions.isSavingAllowedFor(accountId, dialogId, userId)) {
+            return false;
+        }
+        return isBotMessageSavingAllowedFor(accountId, dialogId, userId);
     }
 
     private static TLRPC.User getCachedOrStoredUser(int accountId, long userId) {

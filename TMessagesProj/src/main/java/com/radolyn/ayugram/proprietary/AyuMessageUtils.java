@@ -758,10 +758,17 @@ public abstract class AyuMessageUtils {
                 && NaConfig.INSTANCE.getMessageSavingSaveMedia().Bool()
                 && prefs.getMessage().media != null
                 && AyuSaveExclusions.isSavingAllowedFor(prefs.getAccountId(), prefs.getDialogId(), prefs.getFromUserId())
-                && mediaCategoryEnabled(prefs.getAccountId(), prefs.getDialogId());
+                && mediaCategoryEnabled(prefs.getAccountId(), prefs.getDialogId())
+                && AyuSavePreferences.isBotMessageSavingAllowedFor(prefs.getAccountId(), prefs.getDialogId(), prefs.getFromUserId());
     }
 
     public static boolean shouldSaveMedia(int accountId, long dialogId) {
+        if (DialogObject.isUserDialog(dialogId)) {
+            TLRPC.User dialogUser = MessagesController.getInstance(accountId).getUser(dialogId);
+            if (dialogUser != null && dialogUser.bot && (!NaConfig.INSTANCE.getSaveDeletedMessageForBotUser().Bool() || !NaConfig.INSTANCE.getSaveDeletedMessageForBot().Bool())) {
+                return false;
+            }
+        }
         return NaConfig.INSTANCE.getEnableSaveDeletedMessages().Bool()
                 && NaConfig.INSTANCE.getMessageSavingSaveMedia().Bool()
                 && AyuSaveExclusions.isSavingAllowedFor(accountId, dialogId, 0)
