@@ -767,7 +767,7 @@ public abstract class AyuMessageUtils {
                 && NaConfig.INSTANCE.getMessageSavingSaveMedia().Bool()
                 && AyuSaveExclusions.isSavingAllowedFor(accountId, dialogId, 0)
                 && mediaCategoryEnabled(accountId, dialogId)
-                && AyuSavePreferences.isBotMessageSavingAllowedFor(accountId, dialogId, 0);
+                && AyuSavePreferences.isDialogBotMessageSavingAllowedFor(accountId, dialogId);
     }
 
     public static boolean shouldDownloadMediaEagerly(int accountId, long dialogId) {

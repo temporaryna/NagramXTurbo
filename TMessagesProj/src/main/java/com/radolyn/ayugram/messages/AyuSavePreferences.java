@@ -136,6 +136,16 @@ public class AyuSavePreferences {
         return true;
     }
 
+    public static boolean isDialogBotMessageSavingAllowedFor(int accountId, long dialogId) {
+        if (DialogObject.isUserDialog(dialogId)) {
+            TLRPC.User dialogUser = getCachedOrStoredUser(accountId, dialogId);
+            if (dialogUser != null && dialogUser.bot && (!NaConfig.INSTANCE.getSaveDeletedMessageForBot().Bool() || !NaConfig.INSTANCE.getSaveDeletedMessageForBotUser().Bool())) {
+                return false;
+            }
+        }
+        return true;
+    }
+
     public static boolean saveEditedMessageFor(int accountId, long dialogId, long userId) {
         if (!NaConfig.INSTANCE.getEnableSaveEditsHistory().Bool()) {
             return false;
