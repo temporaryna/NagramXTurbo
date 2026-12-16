@@ -754,7 +754,14 @@ public class ActionBarPopupWindow extends PopupWindow {
                 return;
             }
             final int horizontalPadding = getPaddingLeft() + getPaddingRight() + lp.leftMargin + lp.rightMargin;
-            final int width = Math.max(0, getMeasuredWidth() - horizontalPadding);
+            int popupWidth = getMeasuredWidth();
+            if (swipeBackLayout != null && swipeBackLayout.getChildCount() > 0) {
+                final View backgroundPage = swipeBackLayout.getChildAt(0);
+                if (backgroundPage.getMeasuredWidth() > 0) {
+                    popupWidth = Math.min(popupWidth, backgroundPage.getMeasuredWidth() + getPaddingLeft() + getPaddingRight());
+                }
+            }
+            final int width = Math.max(0, popupWidth - horizontalPadding);
             if (bottomPinnedView.getMeasuredWidth() == width) {
                 return;
             }
