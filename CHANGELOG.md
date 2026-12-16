@@ -164,7 +164,10 @@ Synced with Telegram 13.0.3. User-visible from upstream since 13.0.2:
 - Builds for `arm64-v8a` (64-bit) and `armeabi-v7a` (32-bit); in-app update auto-picks the matching APK by device arch
 
 ## Fixes
-- Message menu: the bottom action bar with the reply, copy, delete and forward buttons now spans the full popup width and the buttons are evenly spaced — with long menu items the bar no longer stops short of the popup's right edge
+- Message menu: the bottom action bar with the reply, copy, delete and forward buttons now spans the full popup width and the buttons are evenly spaced — with long menu items the bar no longer stops short of the popup's right edge, and with a submenu it stays inside the popup instead of stretching past it
+- Fixed: turning off "Save Bot Messages" now also stops saving edited bot messages and bot media — before, it only blocked deleted bot messages; turning off "Save in Bot Chats" now also blocks saving bot media in that chat
+- Fixed: document messages now show the full file name — long names wrap onto extra lines inside the bubble instead of being cut off with an ellipsis, and a document with a preview grows taller to fit so its caption, time and bottom edge no longer overlap the name
+- Fixed: tapping the empty part of the message input field in chats with the bot command button now opens the keyboard — part of the field no longer ignores taps
 - Fixed: round video messages failed to send right after recording — the upload rejected recordings from the app's own cache as internal files
 - Fixed: media downloads no longer stall when a datacenter's temporary addresses don't answer — the app falls back to the usual addresses, and the Download Speed Boost toggle now runs downloads at full parallel speed without the byte-budget cap
 - Fixed: regional translations are complete again (fully translated locales no longer fall back to the base language)
