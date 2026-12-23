@@ -4020,7 +4020,16 @@ public class TopicsFragment extends BaseFragment implements NotificationCenter.N
     }
 
     private void prepareBlurBitmap() {
-        if (blurredView == null || parentLayout == null || NaConfig.INSTANCE.getDisableComplexAnimations().Bool()) {
+        if (blurredView == null || parentLayout == null) {
+            return;
+        }
+        if (NaConfig.INSTANCE.getDisableComplexAnimations().Bool()) {
+            blurredView.setBackground(new ColorDrawable(ColorUtils.setAlphaComponent(getThemedColor(Theme.key_windowBackgroundWhite), 140)));
+            blurredView.setAlpha(0.0f);
+            if (blurredView.getParent() != null) {
+                ((ViewGroup) blurredView.getParent()).removeView(blurredView);
+            }
+            parentLayout.getOverlayContainerView().addView(blurredView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));
             return;
         }
         int w = (int) (fragmentView.getMeasuredWidth() / 6.0f);
