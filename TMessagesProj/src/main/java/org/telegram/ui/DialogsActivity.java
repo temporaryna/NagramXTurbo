@@ -9239,7 +9239,14 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
     }
 
     private void prepareBlurBitmap() {
-        if (blurredView == null || NaConfig.INSTANCE.getDisableComplexAnimations().Bool()) {
+        if (blurredView == null) {
+            return;
+        }
+        if (NaConfig.INSTANCE.getDisableComplexAnimations().Bool()) {
+            blurredView.setBackground(new ColorDrawable(ColorUtils.setAlphaComponent(getThemedColor(Theme.key_windowBackgroundWhite), 140)));
+            blurredView.setAlpha(0.0f);
+            blurredView.setVisibility(View.VISIBLE);
+            checkUi_mainTabsVisible();
             return;
         }
         int w = (int) (fragmentView.getMeasuredWidth() / 9.0f);
