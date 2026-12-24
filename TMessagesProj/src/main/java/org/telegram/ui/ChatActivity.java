@@ -35514,7 +35514,15 @@ public class ChatActivity extends BaseFragment implements
 
                 if (GroupedIconsView.useGroupedIcons()) {
                     var groupedIconsView = new GroupedIconsView(getContext(), ChatActivity.this, selectedObject, this.lastMessageMenuStatus.allowReply, this.lastMessageMenuStatus.allowReplyPm, this.lastMessageMenuStatus.allowEdit, this.lastMessageMenuStatus.allowDelete, this.lastMessageMenuStatus.allowForward, this.lastMessageMenuStatus.allowCopy, this.lastMessageMenuStatus.allowCopyPhoto, this.lastMessageMenuStatus.allowCopyLink, this.lastMessageMenuStatus.allowCopyLinkPm);
-                    LinearLayout stickyBottomBar = new LinearLayout(contentView.getContext());
+                    LinearLayout stickyBottomBar = new LinearLayout(contentView.getContext()) {
+                        @Override
+                        public boolean dispatchTouchEvent(MotionEvent ev) {
+                            if (getVisibility() != View.VISIBLE || getAlpha() < 0.5f) {
+                                return false;
+                            }
+                            return super.dispatchTouchEvent(ev);
+                        }
+                    };
                     stickyBottomBar.setOrientation(LinearLayout.VERTICAL);
                     stickyBottomBar.addView(new ActionBarPopupWindow.GapView(contentView.getContext(), themeDelegate), LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 8));
                     stickyBottomBar.addView(groupedIconsView.linearLayout);
@@ -35533,7 +35541,10 @@ public class ChatActivity extends BaseFragment implements
                     popupLayout.addView(stickyBottomBar, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.BOTTOM));
                     popupLayout.setBottomPinnedView(stickyBottomBar);
                     if (popupLayout.getSwipeBack() != null) {
-                        popupLayout.getSwipeBack().addOnSwipeBackProgressListener((layout, toProgress, progress) -> stickyBottomBar.setAlpha(1f - progress));
+                        popupLayout.getSwipeBack().addOnSwipeBackProgressListener((layout, toProgress, progress) -> {
+                            stickyBottomBar.setAlpha(1f - progress);
+                            stickyBottomBar.setVisibility(progress >= 1f ? View.INVISIBLE : View.VISIBLE);
+                        });
                     }
                 }
 
