@@ -3707,7 +3707,15 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
 
     private boolean resolveAndOpenUserChat(int account, long userId, int messageId) {
         MessagesController messagesController = MessagesController.getInstance(account);
-        if (messagesController.getUser(userId) != null) {
+        TLRPC.User cachedUser = messagesController.getUser(userId);
+        if (cachedUser == null) {
+            TLRPC.User dbUser = MessagesStorage.getInstance(account).getUserSync(userId);
+            if (dbUser != null && !(dbUser instanceof TLRPC.TL_userEmpty) && (dbUser.access_hash != 0 || dbUser.self)) {
+                messagesController.putUser(dbUser, true);
+                cachedUser = dbUser;
+            }
+        }
+        if (cachedUser != null) {
             Bundle args = new Bundle();
             args.putLong("user_id", userId);
             if (messageId != 0) {
@@ -3823,7 +3831,7 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
     private void showDeepLinkNotFoundBulletin() {
         BaseFragment lastFragment = getLastFragment();
         BulletinFactory bulletinFactory = lastFragment != null ? BulletinFactory.of(lastFragment) : BulletinFactory.global();
-        bulletinFactory.createErrorBulletin(LocaleController.getString(R.string.NoUsernameFound)).show();
+        bulletinFactory.createErrorBulletin(LocaleController.getString(R.string.UserIdLinkNotFound)).show();
     }
 
     private void showDeepLinkErrorBulletin() {
