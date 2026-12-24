@@ -257,4 +257,5 @@
     <string name="SendPhotosModeAlways">Всегда</string>
     <string name="SendPhotosModeJustOnce">Только этот раз</string>
     <string name="PhotoSendModeDocumentHint">Документом</string>
+    <string name="UserIdLinkNotFound">Не удалось найти пользователя по ID.</string>
 </resources>

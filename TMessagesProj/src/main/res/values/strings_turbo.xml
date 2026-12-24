@@ -256,4 +256,5 @@
     <string name="SendPhotosModeAlways">Always</string>
     <string name="SendPhotosModeJustOnce">Just this once</string>
     <string name="PhotoSendModeDocumentHint">As document</string>
+    <string name="UserIdLinkNotFound">Couldn't find this user by ID.</string>
 </resources>
