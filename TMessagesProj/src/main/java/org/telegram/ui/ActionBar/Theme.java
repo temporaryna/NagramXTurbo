@@ -1396,7 +1396,7 @@ public class Theme {
             if (isDark != UNKNOWN) {
                 return isDark == DARK;
             }
-            if ("Dark Blue".equals(name) || "Night".equals(name) || "AMOLED".equals(name) || "Monet Dark".equals(name) || "Monet AMOLED".equals(name)) {
+            if ("Dark Blue".equals(name) || "Night".equals(name) || "AMOLED".equals(name) || "NGram Matte Glass".equals(name) || "Monet Dark".equals(name) || "Monet AMOLED".equals(name)) {
                 isDark = DARK;
             } else if ("Blue".equals(name) || "Arctic Blue".equals(name) || "Day".equals(name) || "Monet Light".equals(name)) {
                 isDark = LIGHT;
@@ -3778,6 +3778,16 @@ public class Theme {
         themesDict.put("Dark Blue", currentNightTheme = themeInfo);
 
         themeInfo = new ThemeInfo();
+        themeInfo.name = "NGram Matte Glass";
+        themeInfo.assetName = "ngram_glass.attheme";
+        themeInfo.previewBackgroundColor = 0xff11131a;
+        themeInfo.previewInColor = 0xff1d2029;
+        themeInfo.previewOutColor = 0xff2f4a73;
+        themeInfo.sortIndex = 6;
+        themes.add(themeInfo);
+        themesDict.put("NGram Matte Glass", themeInfo);
+
+        themeInfo = new ThemeInfo();
         themeInfo.name = "Arctic Blue";
         themeInfo.assetName = "arctic.attheme";
         themeInfo.previewBackgroundColor = 0xffe1e9f0;
@@ -4155,7 +4165,7 @@ public class Theme {
                 oldEditorNew.commit();
             }
 
-            selectedAutoNightType = preferences.getInt("selectedAutoNightType", Build.VERSION.SDK_INT >= 29 ? AUTO_NIGHT_TYPE_SYSTEM : AUTO_NIGHT_TYPE_NONE);
+            selectedAutoNightType = preferences.getInt("selectedAutoNightType", AUTO_NIGHT_TYPE_NONE);
             autoNightScheduleByLocation = preferences.getBoolean("autoNightScheduleByLocation", false);
             autoNightBrighnessThreshold = preferences.getFloat("autoNightBrighnessThreshold", 0.25f);
             autoNightDayStartTime = preferences.getInt("autoNightDayStartTime", 22 * 60);

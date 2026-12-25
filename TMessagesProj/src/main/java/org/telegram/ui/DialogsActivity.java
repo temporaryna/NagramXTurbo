@@ -11484,9 +11484,9 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         MessagesController messagesController = AccountInstance.getInstance(currentAccount).getMessagesController();
         if (dialogsType == DIALOGS_TYPE_DEFAULT) {
             if (folderId == 0 && isAllChatsUnreadOnlyList()) {
-                return messagesController.dialogsUnreadOnly;
+                return org.telegram.messenger.NkFolders.filterAll(currentAccount, messagesController.dialogsUnreadOnly);
             }
-            return messagesController.getDialogs(folderId);
+            return folderId == 0 ? org.telegram.messenger.NkFolders.filterAll(currentAccount, messagesController.getDialogs(folderId)) : messagesController.getDialogs(folderId);
         } else if (dialogsType == DIALOGS_TYPE_WIDGET || dialogsType == DIALOGS_TYPE_IMPORT_HISTORY) {
             return messagesController.dialogsServerOnly;
         } else if (dialogsType == DIALOGS_TYPE_ADD_USERS_TO) {

@@ -1213,6 +1213,7 @@ public class MessagesController extends BaseController implements NotificationCe
                     !ignoreRead && (flags & DIALOG_FILTER_FLAG_EXCLUDE_READ) != 0 && isReadForFilter(messagesController, d)) {
                 return false;
             }
+
             if (dialogId > 0) {
                 TLRPC.User user = messagesController.getUser(dialogId);
                 if (user != null) {
@@ -1249,6 +1250,9 @@ public class MessagesController extends BaseController implements NotificationCe
                             return true;
                         }
                     } else {
+                        if (NkFolders.belongsTo(accountInstance.getCurrentAccount(), dialogId, name)) {
+                            return true;
+                        }
                         if ((flags & DIALOG_FILTER_FLAG_GROUPS) != 0) {
                             return true;
                         }

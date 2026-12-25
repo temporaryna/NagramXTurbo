@@ -71,6 +71,7 @@ public class AvatarDrawable extends Drawable {
     private int gradientColor21, gradientColor22;
     private LinearGradient gradient2;
     private boolean drawAvatarBackground = true;
+    private static final Paint frost = new Paint(Paint.ANTI_ALIAS_FLAG);
     private boolean rotate45Background = false;
 
     public static final int AVATAR_TYPE_NORMAL = 0;
@@ -631,7 +632,13 @@ public class AvatarDrawable extends Drawable {
             int color = ColorUtils.setAlphaComponent(getColor(), alpha);
             int color2 = ColorUtils.setAlphaComponent(getColor2(), alpha);
             if (gradient == null || gradientBottom != bounds.height() || gradientColor1 != color || gradientColor2 != color2) {
-                gradient = new LinearGradient(0, 0, 0, gradientBottom = bounds.height(), gradientColor1 = color, gradientColor2 = color2, Shader.TileMode.CLAMP);
+                gradientBottom = bounds.height();
+                gradientColor1 = color;
+                gradientColor2 = color2;
+                // NGram: diagonal four-tone matte blend (primary, soft slate, secondary, ink)
+                gradient = new LinearGradient(0, 0, gradientBottom, gradientBottom,
+                        new int[]{color, ColorUtils.blendARGB(color, ColorUtils.setAlphaComponent(0xFFB9B4C0, alpha), 0.16f), color2, ColorUtils.blendARGB(color2, ColorUtils.setAlphaComponent(0xFF14141C, alpha), 0.28f)},
+                        new float[]{0f, 0.34f, 0.70f, 1f}, Shader.TileMode.CLAMP);
             }
             backgroundPaint.setShader(gradient);
             backgroundPaint.setAlpha(alpha);
@@ -652,6 +659,13 @@ public class AvatarDrawable extends Drawable {
                 canvas.drawRoundRect(AndroidUtilities.rectTmp, roundRadius, roundRadius, backgroundPaint);
             } else {
                 canvas.drawCircle(size / 2.0f, size / 2.0f, size / 2.0f, backgroundPaint);
+            }
+            // NKgram frost: translucent white veil over the default avatar colour
+            frost.setColor(Color.argb(0x0E * alpha / 255, 255, 255, 255));
+            if (roundRadius > 0) {
+                canvas.drawRoundRect(AndroidUtilities.rectTmp, roundRadius, roundRadius, frost);
+            } else {
+                canvas.drawCircle(size / 2.0f, size / 2.0f, size / 2.0f, frost);
             }
             if (rotate45Background) {
                 canvas.restore();
