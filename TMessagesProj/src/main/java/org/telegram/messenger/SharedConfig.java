@@ -1554,6 +1554,23 @@ public class SharedConfig {
             ProxyInfo info = currentProxy = new ProxyInfo(proxySettings);
             proxyList.add(0, info);
         }
+        if (!preferences.getBoolean("nk_local_proxy_added", false)) {
+            preferences.edit().putBoolean("nk_local_proxy_added", true).apply();
+            // listed only; the user switches it on when a local proxy app is running
+            addProxy(new ProxyInfo(ProxySettings.builder()
+                    .setAddress("127.0.0.1")
+                    .setPort(1080)
+                    .setType(ProxySettings.Type.SOCKS5)
+                    .build()));
+        }
+        if (!preferences.getBoolean("nk_local_proxy_1081_added", false)) {
+            preferences.edit().putBoolean("nk_local_proxy_1081_added", true).apply();
+            addProxy(new ProxyInfo(ProxySettings.builder()
+                    .setAddress("127.0.0.1")
+                    .setPort(1081)
+                    .setType(ProxySettings.Type.SOCKS5)
+                    .build()));
+        }
     }
 
     public static void saveProxyList() {

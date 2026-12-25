@@ -400,7 +400,7 @@ object NaConfig {
         addConfig(
             "DisableStories",
             ConfigItem.configTypeBool,
-            false
+            true
         )
     val useLocalQuoteColorData =
         addConfig(

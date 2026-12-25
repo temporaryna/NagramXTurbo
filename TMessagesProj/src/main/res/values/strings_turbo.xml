@@ -94,6 +94,11 @@
     <string name="AppIconPaperFire">Paper Fire</string>
     <string name="AppIconPixel">Pixel</string>
     <string name="AppIconGlitch">Glitch</string>
+    <string name="AppIconSoft">Soft</string>
+    <string name="AppIconSquircle">Squircle</string>
+    <string name="AppIconTilt">Tilt</string>
+    <string name="AppIconGlass">Liquid Glass</string>
+    <string name="AppIconGlassSoft">Glass Matte</string>
     <string name="AppIconSectionStandard">Standard</string>
     <string name="AppIconSectionTurbo">Turbo</string>
     <string name="AppIconSectionHidden">Hidden</string>
